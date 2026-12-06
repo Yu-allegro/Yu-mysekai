@@ -184,6 +184,7 @@ function createWindow() {
     minWidth: 380,
     minHeight: 620,
     title: '烤森资源工具 · MySekai',
+    icon: path.join(__dirname, 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

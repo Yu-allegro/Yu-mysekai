@@ -178,9 +178,11 @@ export function OnboardingModal() {
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-4 border-b border-[var(--md-outline-variant)]">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-2xl bg-[var(--md-primary)] text-[var(--md-on-primary)] flex items-center justify-center font-black text-base shadow-xs shrink-0">
-              森
-            </span>
+            <img
+              src="./app-icon.png"
+              alt="烤森资源工具"
+              className="w-10 h-10 rounded-2xl object-cover shadow-xs shrink-0"
+            />
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-bold leading-tight">
                 欢迎使用烤森资源工具 · 新手引导

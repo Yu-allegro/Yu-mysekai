@@ -74,9 +74,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--md-outline-variant)]">
           {railExpanded ? (
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-[var(--md-primary)] text-[var(--md-on-primary)] flex items-center justify-center font-black text-sm shadow-xs shrink-0">
-                森
-              </div>
+              <img
+                src="./app-icon.png"
+                alt="烤森资源工具"
+                className="w-8 h-8 rounded-xl object-cover shadow-xs shrink-0"
+              />
               <div className="min-w-0">
                 <div className="text-sm font-bold truncate">烤森资源工具</div>
                 <div className="text-[11px] text-[var(--md-on-surface-variant)] truncate">
@@ -85,9 +87,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           ) : (
-            <div className="w-9 h-9 mx-auto rounded-xl bg-[var(--md-primary)] text-[var(--md-on-primary)] flex items-center justify-center font-black text-sm shadow-xs">
-              森
-            </div>
+            <img
+              src="./app-icon.png"
+              alt="烤森资源工具"
+              className="w-9 h-9 mx-auto rounded-xl object-cover shadow-xs"
+            />
           )}
         </div>
 
@@ -147,9 +151,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Top Floating Header Capsule */}
         <header className="shrink-0 px-3 sm:px-5 pt-2.5 pb-2 flex items-center justify-between gap-2 z-20">
           <div className="glass rounded-full px-3.5 py-1.5 flex items-center gap-2.5 min-w-0">
-            <span className="md:hidden w-6 h-6 rounded-lg bg-[var(--md-primary)] text-[var(--md-on-primary)] flex items-center justify-center text-xs font-black shrink-0">
-              森
-            </span>
+            <img
+              src="./app-icon.png"
+              alt="烤森资源工具"
+              className="md:hidden w-6 h-6 rounded-lg object-cover shrink-0"
+            />
             <span className="text-sm font-bold truncate">
               {NAV_ITEMS.find((n) => n.id === navTab)?.label}
             </span>
