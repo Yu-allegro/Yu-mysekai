@@ -1,0 +1,4307 @@
+{
+  "mysekaiSites": [
+    {
+      "id": 1,
+      "mysekaiSiteType": "home_site",
+      "mysekaiSiteCategory": "housing_home",
+      "assetbundleName": "home",
+      "name": "我的家",
+      "positionX": 0,
+      "positionY": 0,
+      "positionZ": 0,
+      "isBase": true,
+      "isEnabledForMulti": true,
+      "presetGroupId": 1
+    },
+    {
+      "id": 2,
+      "mysekaiSiteType": "first_floor",
+      "mysekaiSiteCategory": "housing_room",
+      "assetbundleName": "first_floor",
+      "name": "1楼",
+      "positionX": 400,
+      "positionY": 0,
+      "positionZ": 0,
+      "isBase": false,
+      "isEnabledForMulti": true,
+      "presetGroupId": 2
+    },
+    {
+      "id": 3,
+      "mysekaiSiteType": "second_floor",
+      "mysekaiSiteCategory": "housing_room",
+      "assetbundleName": "first_floor",
+      "name": "2楼",
+      "positionX": 400,
+      "positionY": 500,
+      "positionZ": 0,
+      "isBase": false,
+      "isEnabledForMulti": true,
+      "presetGroupId": 3
+    },
+    {
+      "id": 4,
+      "mysekaiSiteType": "third_floor",
+      "mysekaiSiteCategory": "housing_room",
+      "assetbundleName": "first_floor",
+      "name": "3楼",
+      "positionX": 400,
+      "positionY": 1000,
+      "positionZ": 0,
+      "isBase": false,
+      "isEnabledForMulti": true,
+      "presetGroupId": 3
+    },
+    {
+      "id": 5,
+      "mysekaiSiteType": "grassland",
+      "mysekaiSiteCategory": "harvest",
+      "assetbundleName": "grasslands",
+      "name": "初始空地",
+      "positionX": 600,
+      "positionY": 0,
+      "positionZ": 0,
+      "isBase": true,
+      "isEnabledForMulti": false
+    },
+    {
+      "id": 6,
+      "mysekaiSiteType": "shore",
+      "mysekaiSiteCategory": "harvest",
+      "assetbundleName": "beach",
+      "name": "心愿沙滩",
+      "positionX": -200,
+      "positionY": 0,
+      "positionZ": 600,
+      "isBase": false,
+      "isEnabledForMulti": false
+    },
+    {
+      "id": 7,
+      "mysekaiSiteType": "flower_garden",
+      "mysekaiSiteCategory": "harvest",
+      "assetbundleName": "flowergarden",
+      "name": "烂漫花田",
+      "positionX": -200,
+      "positionY": 0,
+      "positionZ": -200,
+      "isBase": false,
+      "isEnabledForMulti": false
+    },
+    {
+      "id": 8,
+      "mysekaiSiteType": "memorial_place",
+      "mysekaiSiteCategory": "harvest",
+      "assetbundleName": "memorialplace",
+      "name": "忘却之所",
+      "positionX": -600,
+      "positionY": 0,
+      "positionZ": 600,
+      "isBase": false,
+      "isEnabledForMulti": false
+    },
+    {
+      "id": 9,
+      "mysekaiSiteType": "festival_garden",
+      "mysekaiSiteCategory": "delivery",
+      "assetbundleName": "festivalgarden",
+      "name": "庆典庭院",
+      "positionX": 400,
+      "positionY": 0,
+      "positionZ": 400,
+      "isBase": false,
+      "isEnabledForMulti": false
+    }
+  ],
+  "mysekaiSiteLevels": [
+    {
+      "id": 1,
+      "mysekaiSiteId": 1,
+      "level": 1,
+      "characterEntryMaxNum": 1
+    },
+    {
+      "id": 2,
+      "mysekaiSiteId": 1,
+      "level": 2,
+      "characterEntryMaxNum": 2
+    },
+    {
+      "id": 3,
+      "mysekaiSiteId": 1,
+      "level": 3,
+      "characterEntryMaxNum": 3
+    },
+    {
+      "id": 4,
+      "mysekaiSiteId": 1,
+      "level": 4,
+      "characterEntryMaxNum": 4
+    },
+    {
+      "id": 5,
+      "mysekaiSiteId": 1,
+      "level": 5,
+      "characterEntryMaxNum": 5
+    },
+    {
+      "id": 6,
+      "mysekaiSiteId": 2,
+      "level": 1,
+      "characterEntryMaxNum": 1
+    },
+    {
+      "id": 7,
+      "mysekaiSiteId": 2,
+      "level": 2,
+      "characterEntryMaxNum": 2
+    },
+    {
+      "id": 8,
+      "mysekaiSiteId": 2,
+      "level": 3,
+      "characterEntryMaxNum": 3
+    },
+    {
+      "id": 9,
+      "mysekaiSiteId": 2,
+      "level": 4,
+      "characterEntryMaxNum": 4
+    },
+    {
+      "id": 10,
+      "mysekaiSiteId": 2,
+      "level": 5,
+      "characterEntryMaxNum": 5
+    },
+    {
+      "id": 11,
+      "mysekaiSiteId": 3,
+      "level": 5,
+      "characterEntryMaxNum": 5
+    },
+    {
+      "id": 12,
+      "mysekaiSiteId": 4,
+      "level": 5,
+      "characterEntryMaxNum": 5
+    },
+    {
+      "id": 13,
+      "mysekaiSiteId": 5,
+      "level": 1
+    },
+    {
+      "id": 14,
+      "mysekaiSiteId": 6,
+      "level": 1
+    },
+    {
+      "id": 15,
+      "mysekaiSiteId": 7,
+      "level": 1
+    },
+    {
+      "id": 16,
+      "mysekaiSiteId": 8,
+      "level": 1
+    },
+    {
+      "id": 17,
+      "mysekaiSiteId": 9,
+      "level": 1
+    }
+  ],
+  "mysekaiSiteLayouts": [
+    {
+      "id": 1,
+      "mysekaiSiteLevelId": 1,
+      "mysekaiLayoutType": "floor",
+      "width": 36,
+      "height": 15,
+      "depth": 36
+    },
+    {
+      "id": 2,
+      "mysekaiSiteLevelId": 1,
+      "mysekaiLayoutType": "rug",
+      "width": 36,
+      "height": 1,
+      "depth": 36
+    },
+    {
+      "id": 3,
+      "mysekaiSiteLevelId": 1,
+      "mysekaiLayoutType": "road",
+      "width": 36,
+      "height": 1,
+      "depth": 36
+    },
+    {
+      "id": 4,
+      "mysekaiSiteLevelId": 2,
+      "mysekaiLayoutType": "floor",
+      "width": 36,
+      "height": 15,
+      "depth": 36
+    },
+    {
+      "id": 5,
+      "mysekaiSiteLevelId": 2,
+      "mysekaiLayoutType": "rug",
+      "width": 36,
+      "height": 1,
+      "depth": 36
+    },
+    {
+      "id": 6,
+      "mysekaiSiteLevelId": 2,
+      "mysekaiLayoutType": "road",
+      "width": 36,
+      "height": 1,
+      "depth": 36
+    },
+    {
+      "id": 7,
+      "mysekaiSiteLevelId": 3,
+      "mysekaiLayoutType": "floor",
+      "width": 70,
+      "height": 15,
+      "depth": 70
+    },
+    {
+      "id": 8,
+      "mysekaiSiteLevelId": 3,
+      "mysekaiLayoutType": "rug",
+      "width": 70,
+      "height": 1,
+      "depth": 70
+    },
+    {
+      "id": 9,
+      "mysekaiSiteLevelId": 3,
+      "mysekaiLayoutType": "road",
+      "width": 70,
+      "height": 1,
+      "depth": 70
+    },
+    {
+      "id": 10,
+      "mysekaiSiteLevelId": 4,
+      "mysekaiLayoutType": "floor",
+      "width": 90,
+      "height": 15,
+      "depth": 90
+    },
+    {
+      "id": 11,
+      "mysekaiSiteLevelId": 4,
+      "mysekaiLayoutType": "rug",
+      "width": 90,
+      "height": 1,
+      "depth": 90
+    },
+    {
+      "id": 12,
+      "mysekaiSiteLevelId": 4,
+      "mysekaiLayoutType": "road",
+      "width": 90,
+      "height": 1,
+      "depth": 90
+    },
+    {
+      "id": 13,
+      "mysekaiSiteLevelId": 5,
+      "mysekaiLayoutType": "floor",
+      "width": 100,
+      "height": 15,
+      "depth": 100
+    },
+    {
+      "id": 14,
+      "mysekaiSiteLevelId": 5,
+      "mysekaiLayoutType": "rug",
+      "width": 100,
+      "height": 1,
+      "depth": 100
+    },
+    {
+      "id": 15,
+      "mysekaiSiteLevelId": 5,
+      "mysekaiLayoutType": "road",
+      "width": 100,
+      "height": 1,
+      "depth": 100
+    },
+    {
+      "id": 20,
+      "mysekaiSiteLevelId": 6,
+      "mysekaiLayoutType": "floor",
+      "width": 10,
+      "height": 10,
+      "depth": 10
+    },
+    {
+      "id": 21,
+      "mysekaiSiteLevelId": 6,
+      "mysekaiLayoutType": "rug",
+      "width": 10,
+      "height": 1,
+      "depth": 10
+    },
+    {
+      "id": 22,
+      "mysekaiSiteLevelId": 6,
+      "mysekaiLayoutType": "wall_right",
+      "width": 10,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 23,
+      "mysekaiSiteLevelId": 6,
+      "mysekaiLayoutType": "wall_back",
+      "width": 10,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 24,
+      "mysekaiSiteLevelId": 6,
+      "mysekaiLayoutType": "wall_left",
+      "width": 10,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 25,
+      "mysekaiSiteLevelId": 6,
+      "mysekaiLayoutType": "wall_front",
+      "width": 10,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 26,
+      "mysekaiSiteLevelId": 7,
+      "mysekaiLayoutType": "floor",
+      "width": 12,
+      "height": 10,
+      "depth": 12
+    },
+    {
+      "id": 27,
+      "mysekaiSiteLevelId": 7,
+      "mysekaiLayoutType": "rug",
+      "width": 12,
+      "height": 1,
+      "depth": 12
+    },
+    {
+      "id": 28,
+      "mysekaiSiteLevelId": 7,
+      "mysekaiLayoutType": "wall_right",
+      "width": 12,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 29,
+      "mysekaiSiteLevelId": 7,
+      "mysekaiLayoutType": "wall_back",
+      "width": 12,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 30,
+      "mysekaiSiteLevelId": 7,
+      "mysekaiLayoutType": "wall_left",
+      "width": 12,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 31,
+      "mysekaiSiteLevelId": 7,
+      "mysekaiLayoutType": "wall_front",
+      "width": 12,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 32,
+      "mysekaiSiteLevelId": 8,
+      "mysekaiLayoutType": "floor",
+      "width": 16,
+      "height": 10,
+      "depth": 12
+    },
+    {
+      "id": 33,
+      "mysekaiSiteLevelId": 8,
+      "mysekaiLayoutType": "rug",
+      "width": 16,
+      "height": 1,
+      "depth": 12
+    },
+    {
+      "id": 34,
+      "mysekaiSiteLevelId": 8,
+      "mysekaiLayoutType": "wall_right",
+      "width": 12,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 35,
+      "mysekaiSiteLevelId": 8,
+      "mysekaiLayoutType": "wall_back",
+      "width": 16,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 36,
+      "mysekaiSiteLevelId": 8,
+      "mysekaiLayoutType": "wall_left",
+      "width": 12,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 37,
+      "mysekaiSiteLevelId": 8,
+      "mysekaiLayoutType": "wall_front",
+      "width": 16,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 38,
+      "mysekaiSiteLevelId": 9,
+      "mysekaiLayoutType": "floor",
+      "width": 20,
+      "height": 10,
+      "depth": 16
+    },
+    {
+      "id": 39,
+      "mysekaiSiteLevelId": 9,
+      "mysekaiLayoutType": "rug",
+      "width": 20,
+      "height": 1,
+      "depth": 16
+    },
+    {
+      "id": 40,
+      "mysekaiSiteLevelId": 9,
+      "mysekaiLayoutType": "wall_right",
+      "width": 16,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 41,
+      "mysekaiSiteLevelId": 9,
+      "mysekaiLayoutType": "wall_back",
+      "width": 20,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 42,
+      "mysekaiSiteLevelId": 9,
+      "mysekaiLayoutType": "wall_left",
+      "width": 16,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 43,
+      "mysekaiSiteLevelId": 9,
+      "mysekaiLayoutType": "wall_front",
+      "width": 20,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 44,
+      "mysekaiSiteLevelId": 10,
+      "mysekaiLayoutType": "floor",
+      "width": 24,
+      "height": 10,
+      "depth": 20
+    },
+    {
+      "id": 45,
+      "mysekaiSiteLevelId": 10,
+      "mysekaiLayoutType": "rug",
+      "width": 24,
+      "height": 1,
+      "depth": 20
+    },
+    {
+      "id": 46,
+      "mysekaiSiteLevelId": 10,
+      "mysekaiLayoutType": "wall_right",
+      "width": 20,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 47,
+      "mysekaiSiteLevelId": 10,
+      "mysekaiLayoutType": "wall_back",
+      "width": 24,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 48,
+      "mysekaiSiteLevelId": 10,
+      "mysekaiLayoutType": "wall_left",
+      "width": 20,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 49,
+      "mysekaiSiteLevelId": 10,
+      "mysekaiLayoutType": "wall_front",
+      "width": 24,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 50,
+      "mysekaiSiteLevelId": 11,
+      "mysekaiLayoutType": "floor",
+      "width": 24,
+      "height": 10,
+      "depth": 20
+    },
+    {
+      "id": 51,
+      "mysekaiSiteLevelId": 11,
+      "mysekaiLayoutType": "rug",
+      "width": 24,
+      "height": 1,
+      "depth": 20
+    },
+    {
+      "id": 52,
+      "mysekaiSiteLevelId": 11,
+      "mysekaiLayoutType": "wall_right",
+      "width": 20,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 53,
+      "mysekaiSiteLevelId": 11,
+      "mysekaiLayoutType": "wall_back",
+      "width": 24,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 54,
+      "mysekaiSiteLevelId": 11,
+      "mysekaiLayoutType": "wall_left",
+      "width": 20,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 55,
+      "mysekaiSiteLevelId": 11,
+      "mysekaiLayoutType": "wall_front",
+      "width": 24,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 56,
+      "mysekaiSiteLevelId": 12,
+      "mysekaiLayoutType": "floor",
+      "width": 24,
+      "height": 10,
+      "depth": 20
+    },
+    {
+      "id": 57,
+      "mysekaiSiteLevelId": 12,
+      "mysekaiLayoutType": "rug",
+      "width": 24,
+      "height": 1,
+      "depth": 20
+    },
+    {
+      "id": 58,
+      "mysekaiSiteLevelId": 12,
+      "mysekaiLayoutType": "wall_right",
+      "width": 20,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 59,
+      "mysekaiSiteLevelId": 12,
+      "mysekaiLayoutType": "wall_back",
+      "width": 24,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 60,
+      "mysekaiSiteLevelId": 12,
+      "mysekaiLayoutType": "wall_left",
+      "width": 20,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 61,
+      "mysekaiSiteLevelId": 12,
+      "mysekaiLayoutType": "wall_front",
+      "width": 24,
+      "height": 10,
+      "depth": 1
+    },
+    {
+      "id": 62,
+      "mysekaiSiteLevelId": 13,
+      "mysekaiLayoutType": "floor",
+      "width": 120,
+      "height": 1,
+      "depth": 120
+    },
+    {
+      "id": 63,
+      "mysekaiSiteLevelId": 14,
+      "mysekaiLayoutType": "floor",
+      "width": 150,
+      "height": 2,
+      "depth": 150
+    },
+    {
+      "id": 64,
+      "mysekaiSiteLevelId": 15,
+      "mysekaiLayoutType": "floor",
+      "width": 100,
+      "height": 1,
+      "depth": 100
+    },
+    {
+      "id": 65,
+      "mysekaiSiteLevelId": 16,
+      "mysekaiLayoutType": "floor",
+      "width": 100,
+      "height": 1,
+      "depth": 100
+    },
+    {
+      "id": 66,
+      "mysekaiSiteLevelId": 17,
+      "mysekaiLayoutType": "floor",
+      "width": 100,
+      "height": 1,
+      "depth": 100
+    }
+  ],
+  "mysekaiSiteHarvestFixtures": [
+    {
+      "id": 111,
+      "mysekaiSiteHarvestFixtureType": "treasure_box_transport",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "treasure_box"
+    },
+    {
+      "id": 112,
+      "mysekaiSiteHarvestFixtureType": "treasure_box_fixed",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "treasure_box1"
+    },
+    {
+      "id": 1001,
+      "mysekaiSiteHarvestFixtureType": "wood",
+      "hp": 90,
+      "lastAttackStamina": 10,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_wood_common_fieldtree01"
+    },
+    {
+      "id": 1002,
+      "mysekaiSiteHarvestFixtureType": "wood",
+      "hp": 90,
+      "lastAttackStamina": 10,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_wood_common_conifer01"
+    },
+    {
+      "id": 1003,
+      "mysekaiSiteHarvestFixtureType": "wood",
+      "hp": 90,
+      "lastAttackStamina": 10,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_wood_common_palmtree01"
+    },
+    {
+      "id": 1004,
+      "mysekaiSiteHarvestFixtureType": "wood",
+      "hp": 90,
+      "lastAttackStamina": 10,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_wood_common_luxurytree01"
+    },
+    {
+      "id": 2001,
+      "mysekaiSiteHarvestFixtureType": "mineral",
+      "hp": 90,
+      "lastAttackStamina": 10,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_rock_common_stone01"
+    },
+    {
+      "id": 2002,
+      "mysekaiSiteHarvestFixtureType": "mineral",
+      "hp": 90,
+      "lastAttackStamina": 10,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_rock_common_stone02"
+    },
+    {
+      "id": 2003,
+      "mysekaiSiteHarvestFixtureType": "mineral",
+      "hp": 90,
+      "lastAttackStamina": 10,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_rock_common_stone03"
+    },
+    {
+      "id": 2004,
+      "mysekaiSiteHarvestFixtureType": "mineral",
+      "hp": 90,
+      "lastAttackStamina": 10,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_rock_common_stone04"
+    },
+    {
+      "id": 2005,
+      "mysekaiSiteHarvestFixtureType": "mineral",
+      "hp": 90,
+      "lastAttackStamina": 10,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_rock_common_stone05"
+    },
+    {
+      "id": 2006,
+      "mysekaiSiteHarvestFixtureType": "mineral",
+      "hp": 90,
+      "lastAttackStamina": 10,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_rock_common_stone01"
+    },
+    {
+      "id": 3001,
+      "mysekaiSiteHarvestFixtureType": "toolbox",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_tool_toolbox01"
+    },
+    {
+      "id": 4001,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_whiteflower01"
+    },
+    {
+      "id": 4002,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_flower_common_whiteflower01"
+    },
+    {
+      "id": 4003,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_tulip01"
+    },
+    {
+      "id": 4004,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_tulip02"
+    },
+    {
+      "id": 4005,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_tulip03"
+    },
+    {
+      "id": 4006,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_pansy01"
+    },
+    {
+      "id": 4007,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_pansy02"
+    },
+    {
+      "id": 4008,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_pansy03"
+    },
+    {
+      "id": 4009,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_hydrangea01"
+    },
+    {
+      "id": 4010,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_hydrangea02"
+    },
+    {
+      "id": 4011,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_hydrangea03"
+    },
+    {
+      "id": 4012,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_lilyofthevalley01"
+    },
+    {
+      "id": 4013,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_lilyofthevalley02"
+    },
+    {
+      "id": 4014,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_lilyofthevalley03"
+    },
+    {
+      "id": 4015,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_rose01"
+    },
+    {
+      "id": 4016,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_rose02"
+    },
+    {
+      "id": 4017,
+      "mysekaiSiteHarvestFixtureType": "plant",
+      "hp": 0,
+      "lastAttackStamina": 20,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_flower_common_rose03"
+    },
+    {
+      "id": 5001,
+      "mysekaiSiteHarvestFixtureType": "other",
+      "hp": 0,
+      "lastAttackStamina": 50,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_lostitem_common_leafmountain01"
+    },
+    {
+      "id": 5002,
+      "mysekaiSiteHarvestFixtureType": "other",
+      "hp": 0,
+      "lastAttackStamina": 50,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_lostitem_common_flowermountain01"
+    },
+    {
+      "id": 5003,
+      "mysekaiSiteHarvestFixtureType": "other",
+      "hp": 0,
+      "lastAttackStamina": 50,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_lostitem_common_sandmountain01"
+    },
+    {
+      "id": 5004,
+      "mysekaiSiteHarvestFixtureType": "other",
+      "hp": 0,
+      "lastAttackStamina": 50,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_1",
+      "assetbundleName": "mdl_site_lostitem_common_junkmountain01"
+    },
+    {
+      "id": 5101,
+      "mysekaiSiteHarvestFixtureType": "other",
+      "hp": 0,
+      "lastAttackStamina": 50,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_lostitem_common_leafmountain01"
+    },
+    {
+      "id": 5102,
+      "mysekaiSiteHarvestFixtureType": "other",
+      "hp": 0,
+      "lastAttackStamina": 50,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_lostitem_common_flowermountain01"
+    },
+    {
+      "id": 5103,
+      "mysekaiSiteHarvestFixtureType": "other",
+      "hp": 0,
+      "lastAttackStamina": 50,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_lostitem_common_sandmountain01"
+    },
+    {
+      "id": 5104,
+      "mysekaiSiteHarvestFixtureType": "other",
+      "hp": 0,
+      "lastAttackStamina": 50,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_lostitem_common_junkmountain01"
+    },
+    {
+      "id": 6001,
+      "mysekaiSiteHarvestFixtureType": "driftage",
+      "hp": 0,
+      "lastAttackStamina": 50,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_tool_barrel01"
+    },
+    {
+      "id": 7001,
+      "mysekaiSiteHarvestFixtureType": "tone",
+      "hp": 0,
+      "lastAttackStamina": 100,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "tone_gust"
+    },
+    {
+      "id": 8001,
+      "mysekaiSiteHarvestFixtureType": "birthday_plant",
+      "hp": 0,
+      "lastAttackStamina": 250,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_dewdrop_birthday_plant106"
+    },
+    {
+      "id": 8002,
+      "mysekaiSiteHarvestFixtureType": "birthday_plant",
+      "hp": 0,
+      "lastAttackStamina": 250,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_dewdrop_birthday_plant103"
+    },
+    {
+      "id": 8003,
+      "mysekaiSiteHarvestFixtureType": "birthday_plant",
+      "hp": 0,
+      "lastAttackStamina": 250,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_dewdrop_birthday_plant149"
+    },
+    {
+      "id": 8004,
+      "mysekaiSiteHarvestFixtureType": "birthday_plant",
+      "hp": 0,
+      "lastAttackStamina": 250,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_dewdrop_birthday_plant111"
+    },
+    {
+      "id": 8005,
+      "mysekaiSiteHarvestFixtureType": "birthday_plant",
+      "hp": 0,
+      "lastAttackStamina": 250,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_dewdrop_birthday_plant108"
+    },
+    {
+      "id": 8006,
+      "mysekaiSiteHarvestFixtureType": "birthday_plant",
+      "hp": 0,
+      "lastAttackStamina": 250,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_dewdrop_birthday_plant133"
+    },
+    {
+      "id": 8007,
+      "mysekaiSiteHarvestFixtureType": "birthday_plant",
+      "hp": 0,
+      "lastAttackStamina": 250,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_dewdrop_birthday_plant139"
+    },
+    {
+      "id": 8008,
+      "mysekaiSiteHarvestFixtureType": "birthday_plant",
+      "hp": 0,
+      "lastAttackStamina": 250,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_dewdrop_birthday_plant104"
+    },
+    {
+      "id": 8009,
+      "mysekaiSiteHarvestFixtureType": "birthday_plant",
+      "hp": 0,
+      "lastAttackStamina": 250,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_dewdrop_birthday_plant118"
+    },
+    {
+      "id": 8010,
+      "mysekaiSiteHarvestFixtureType": "birthday_plant",
+      "hp": 0,
+      "lastAttackStamina": 250,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_dewdrop_birthday_plant142"
+    },
+    {
+      "id": 8011,
+      "mysekaiSiteHarvestFixtureType": "birthday_plant",
+      "hp": 0,
+      "lastAttackStamina": 250,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_dewdrop_birthday_plant117"
+    },
+    {
+      "id": 8012,
+      "mysekaiSiteHarvestFixtureType": "birthday_plant",
+      "hp": 0,
+      "lastAttackStamina": 250,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_dewdrop_birthday_plant155"
+    },
+    {
+      "id": 8013,
+      "mysekaiSiteHarvestFixtureType": "birthday_plant",
+      "hp": 0,
+      "lastAttackStamina": 250,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_dewdrop_birthday_plant109"
+    },
+    {
+      "id": 8014,
+      "mysekaiSiteHarvestFixtureType": "birthday_plant",
+      "hp": 0,
+      "lastAttackStamina": 250,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_dewdrop_birthday_plant107"
+    },
+    {
+      "id": 8015,
+      "mysekaiSiteHarvestFixtureType": "birthday_plant",
+      "hp": 0,
+      "lastAttackStamina": 250,
+      "mysekaiSiteHarvestFixtureRarityType": "rarity_2",
+      "assetbundleName": "mdl_site_dewdrop_birthday_plant105"
+    }
+  ],
+  "mysekaiSiteHarvestUnavailableSpots": [
+    {
+      "id": 1,
+      "mysekaiSiteId": 5,
+      "seq": 1,
+      "startX": -30,
+      "startZ": 30,
+      "width": 60,
+      "height": 7
+    },
+    {
+      "id": 2,
+      "mysekaiSiteId": 5,
+      "seq": 2,
+      "startX": 13,
+      "startZ": 23,
+      "width": 17,
+      "height": 53
+    },
+    {
+      "id": 3,
+      "mysekaiSiteId": 5,
+      "seq": 3,
+      "startX": -30,
+      "startZ": -23,
+      "width": 43,
+      "height": 7
+    },
+    {
+      "id": 4,
+      "mysekaiSiteId": 5,
+      "seq": 4,
+      "startX": -30,
+      "startZ": 23,
+      "width": 12,
+      "height": 46
+    },
+    {
+      "id": 5,
+      "mysekaiSiteId": 5,
+      "seq": 5,
+      "startX": 5,
+      "startZ": 23,
+      "width": 8,
+      "height": 9
+    },
+    {
+      "id": 6,
+      "mysekaiSiteId": 5,
+      "seq": 6,
+      "startX": 5,
+      "startZ": 14,
+      "width": 8,
+      "height": 1
+    },
+    {
+      "id": 7,
+      "mysekaiSiteId": 5,
+      "seq": 7,
+      "startX": 6,
+      "startZ": 13,
+      "width": 7,
+      "height": 2
+    },
+    {
+      "id": 8,
+      "mysekaiSiteId": 5,
+      "seq": 8,
+      "startX": 8,
+      "startZ": 11,
+      "width": 5,
+      "height": 1
+    },
+    {
+      "id": 9,
+      "mysekaiSiteId": 5,
+      "seq": 9,
+      "startX": 10,
+      "startZ": 10,
+      "width": 3,
+      "height": 3
+    },
+    {
+      "id": 10,
+      "mysekaiSiteId": 5,
+      "seq": 10,
+      "startX": 11,
+      "startZ": 7,
+      "width": 2,
+      "height": 3
+    },
+    {
+      "id": 11,
+      "mysekaiSiteId": 5,
+      "seq": 11,
+      "startX": 9,
+      "startZ": -5,
+      "width": 4,
+      "height": 4
+    },
+    {
+      "id": 12,
+      "mysekaiSiteId": 5,
+      "seq": 12,
+      "startX": 10,
+      "startZ": -9,
+      "width": 3,
+      "height": 7
+    },
+    {
+      "id": 13,
+      "mysekaiSiteId": 5,
+      "seq": 13,
+      "startX": 10,
+      "startZ": -15,
+      "width": 3,
+      "height": 8
+    },
+    {
+      "id": 14,
+      "mysekaiSiteId": 5,
+      "seq": 14,
+      "startX": 5,
+      "startZ": -19,
+      "width": 5,
+      "height": 4
+    },
+    {
+      "id": 15,
+      "mysekaiSiteId": 5,
+      "seq": 15,
+      "startX": 5,
+      "startZ": -17,
+      "width": 5,
+      "height": 2
+    },
+    {
+      "id": 16,
+      "mysekaiSiteId": 5,
+      "seq": 16,
+      "startX": 8,
+      "startZ": -12,
+      "width": 2,
+      "height": 5
+    },
+    {
+      "id": 17,
+      "mysekaiSiteId": 5,
+      "seq": 17,
+      "startX": 9,
+      "startZ": -11,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 18,
+      "mysekaiSiteId": 5,
+      "seq": 18,
+      "startX": 4,
+      "startZ": 17,
+      "width": 1,
+      "height": 2
+    },
+    {
+      "id": 19,
+      "mysekaiSiteId": 5,
+      "seq": 19,
+      "startX": -18,
+      "startZ": -15,
+      "width": 6,
+      "height": 8
+    },
+    {
+      "id": 20,
+      "mysekaiSiteId": 5,
+      "seq": 20,
+      "startX": -4,
+      "startZ": -19,
+      "width": 5,
+      "height": 4
+    },
+    {
+      "id": 21,
+      "mysekaiSiteId": 5,
+      "seq": 21,
+      "startX": -12,
+      "startZ": -20,
+      "width": 2,
+      "height": 3
+    },
+    {
+      "id": 22,
+      "mysekaiSiteId": 5,
+      "seq": 22,
+      "startX": -10,
+      "startZ": -21,
+      "width": 1,
+      "height": 2
+    },
+    {
+      "id": 23,
+      "mysekaiSiteId": 5,
+      "seq": 23,
+      "startX": -9,
+      "startZ": -22,
+      "width": 5,
+      "height": 1
+    },
+    {
+      "id": 24,
+      "mysekaiSiteId": 5,
+      "seq": 24,
+      "startX": -10,
+      "startZ": -5,
+      "width": 3,
+      "height": 3
+    },
+    {
+      "id": 25,
+      "mysekaiSiteId": 5,
+      "seq": 25,
+      "startX": -18,
+      "startZ": 23,
+      "width": 7,
+      "height": 4
+    },
+    {
+      "id": 26,
+      "mysekaiSiteId": 5,
+      "seq": 26,
+      "startX": -18,
+      "startZ": 19,
+      "width": 4,
+      "height": 2
+    },
+    {
+      "id": 27,
+      "mysekaiSiteId": 5,
+      "seq": 27,
+      "startX": -14,
+      "startZ": 18,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 28,
+      "mysekaiSiteId": 5,
+      "seq": 28,
+      "startX": -16,
+      "startZ": 17,
+      "width": 2,
+      "height": 1
+    },
+    {
+      "id": 29,
+      "mysekaiSiteId": 5,
+      "seq": 29,
+      "startX": 4,
+      "startZ": 22,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 30,
+      "mysekaiSiteId": 5,
+      "seq": 30,
+      "startX": -18,
+      "startZ": 5,
+      "width": 3,
+      "height": 7
+    },
+    {
+      "id": 31,
+      "mysekaiSiteId": 5,
+      "seq": 31,
+      "startX": -18,
+      "startZ": -2,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 32,
+      "mysekaiSiteId": 5,
+      "seq": 32,
+      "startX": -18,
+      "startZ": 9,
+      "width": 1,
+      "height": 4
+    },
+    {
+      "id": 33,
+      "mysekaiSiteId": 5,
+      "seq": 33,
+      "startX": -14,
+      "startZ": 16,
+      "width": 3,
+      "height": 2
+    },
+    {
+      "id": 34,
+      "mysekaiSiteId": 5,
+      "seq": 34,
+      "startX": -12,
+      "startZ": 14,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 35,
+      "mysekaiSiteId": 5,
+      "seq": 35,
+      "startX": -11,
+      "startZ": 12,
+      "width": 5,
+      "height": 2
+    },
+    {
+      "id": 36,
+      "mysekaiSiteId": 5,
+      "seq": 36,
+      "startX": -9,
+      "startZ": 10,
+      "width": 4,
+      "height": 2
+    },
+    {
+      "id": 37,
+      "mysekaiSiteId": 5,
+      "seq": 37,
+      "startX": -7,
+      "startZ": 8,
+      "width": 3,
+      "height": 2
+    },
+    {
+      "id": 38,
+      "mysekaiSiteId": 5,
+      "seq": 38,
+      "startX": -6,
+      "startZ": 6,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 39,
+      "mysekaiSiteId": 5,
+      "seq": 39,
+      "startX": -6,
+      "startZ": 4,
+      "width": 3,
+      "height": 4
+    },
+    {
+      "id": 40,
+      "mysekaiSiteId": 5,
+      "seq": 40,
+      "startX": -6,
+      "startZ": 0,
+      "width": 5,
+      "height": 3
+    },
+    {
+      "id": 41,
+      "mysekaiSiteId": 5,
+      "seq": 41,
+      "startX": -5,
+      "startZ": -3,
+      "width": 4,
+      "height": 4
+    },
+    {
+      "id": 42,
+      "mysekaiSiteId": 5,
+      "seq": 42,
+      "startX": -3,
+      "startZ": -7,
+      "width": 2,
+      "height": 8
+    },
+    {
+      "id": 43,
+      "mysekaiSiteId": 5,
+      "seq": 43,
+      "startX": -3,
+      "startZ": -15,
+      "width": 3,
+      "height": 4
+    },
+    {
+      "id": 44,
+      "mysekaiSiteId": 5,
+      "seq": 44,
+      "startX": 1,
+      "startZ": -19,
+      "width": 4,
+      "height": 4
+    },
+    {
+      "id": 45,
+      "mysekaiSiteId": 5,
+      "seq": 45,
+      "startX": -13,
+      "startZ": 14,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 46,
+      "mysekaiSiteId": 5,
+      "seq": 46,
+      "startX": -11,
+      "startZ": 15,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 47,
+      "mysekaiSiteId": 5,
+      "seq": 47,
+      "startX": -15,
+      "startZ": 16,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 48,
+      "mysekaiSiteId": 5,
+      "seq": 48,
+      "startX": -10,
+      "startZ": 14,
+      "width": 1,
+      "height": 2
+    },
+    {
+      "id": 49,
+      "mysekaiSiteId": 5,
+      "seq": 49,
+      "startX": 0,
+      "startZ": -18,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 50,
+      "mysekaiSiteId": 5,
+      "seq": 50,
+      "startX": -10,
+      "startZ": 5,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 51,
+      "mysekaiSiteId": 5,
+      "seq": 51,
+      "startX": 0,
+      "startZ": -15,
+      "width": 1,
+      "height": 2
+    },
+    {
+      "id": 52,
+      "mysekaiSiteId": 5,
+      "seq": 52,
+      "startX": -1,
+      "startZ": -13,
+      "width": 1,
+      "height": 2
+    },
+    {
+      "id": 53,
+      "mysekaiSiteId": 6,
+      "seq": 1,
+      "startX": 18,
+      "startZ": 10,
+      "width": 12,
+      "height": 40
+    },
+    {
+      "id": 54,
+      "mysekaiSiteId": 6,
+      "seq": 2,
+      "startX": -30,
+      "startZ": -9,
+      "width": 16,
+      "height": 21
+    },
+    {
+      "id": 55,
+      "mysekaiSiteId": 6,
+      "seq": 3,
+      "startX": -14,
+      "startZ": -16,
+      "width": 6,
+      "height": 14
+    },
+    {
+      "id": 56,
+      "mysekaiSiteId": 6,
+      "seq": 4,
+      "startX": -4,
+      "startZ": -20,
+      "width": 22,
+      "height": 10
+    },
+    {
+      "id": 57,
+      "mysekaiSiteId": 6,
+      "seq": 5,
+      "startX": 9,
+      "startZ": -15,
+      "width": 9,
+      "height": 5
+    },
+    {
+      "id": 58,
+      "mysekaiSiteId": 6,
+      "seq": 6,
+      "startX": -30,
+      "startZ": 30,
+      "width": 7,
+      "height": 39
+    },
+    {
+      "id": 59,
+      "mysekaiSiteId": 6,
+      "seq": 7,
+      "startX": -23,
+      "startZ": 30,
+      "width": 53,
+      "height": 5
+    },
+    {
+      "id": 60,
+      "mysekaiSiteId": 6,
+      "seq": 8,
+      "startX": 25,
+      "startZ": 25,
+      "width": 5,
+      "height": 15
+    },
+    {
+      "id": 61,
+      "mysekaiSiteId": 6,
+      "seq": 9,
+      "startX": -23,
+      "startZ": 25,
+      "width": 15,
+      "height": 9
+    },
+    {
+      "id": 62,
+      "mysekaiSiteId": 6,
+      "seq": 10,
+      "startX": -23,
+      "startZ": 16,
+      "width": 3,
+      "height": 13
+    },
+    {
+      "id": 63,
+      "mysekaiSiteId": 6,
+      "seq": 11,
+      "startX": -8,
+      "startZ": 25,
+      "width": 6,
+      "height": 5
+    },
+    {
+      "id": 64,
+      "mysekaiSiteId": 6,
+      "seq": 12,
+      "startX": 9,
+      "startZ": 25,
+      "width": 16,
+      "height": 4
+    },
+    {
+      "id": 65,
+      "mysekaiSiteId": 6,
+      "seq": 13,
+      "startX": 10,
+      "startZ": 21,
+      "width": 7,
+      "height": 4
+    },
+    {
+      "id": 66,
+      "mysekaiSiteId": 6,
+      "seq": 14,
+      "startX": 17,
+      "startZ": 21,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 67,
+      "mysekaiSiteId": 6,
+      "seq": 15,
+      "startX": 23,
+      "startZ": 21,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 68,
+      "mysekaiSiteId": 6,
+      "seq": 16,
+      "startX": 23,
+      "startZ": 12,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 69,
+      "mysekaiSiteId": 6,
+      "seq": 17,
+      "startX": -19,
+      "startZ": 15,
+      "width": 4,
+      "height": 3
+    },
+    {
+      "id": 70,
+      "mysekaiSiteId": 6,
+      "seq": 18,
+      "startX": 8,
+      "startZ": 9,
+      "width": 4,
+      "height": 3
+    },
+    {
+      "id": 71,
+      "mysekaiSiteId": 6,
+      "seq": 19,
+      "startX": 6,
+      "startZ": 6,
+      "width": 3,
+      "height": 2
+    },
+    {
+      "id": 72,
+      "mysekaiSiteId": 6,
+      "seq": 20,
+      "startX": 2,
+      "startZ": -1,
+      "width": 5,
+      "height": 3
+    },
+    {
+      "id": 73,
+      "mysekaiSiteId": 6,
+      "seq": 21,
+      "startX": 7,
+      "startZ": -3,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 74,
+      "mysekaiSiteId": 6,
+      "seq": 22,
+      "startX": -2,
+      "startZ": -5,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 75,
+      "mysekaiSiteId": 6,
+      "seq": 23,
+      "startX": -14,
+      "startZ": 5,
+      "width": 4,
+      "height": 4
+    },
+    {
+      "id": 76,
+      "mysekaiSiteId": 6,
+      "seq": 24,
+      "startX": -17,
+      "startZ": 11,
+      "width": 5,
+      "height": 3
+    },
+    {
+      "id": 77,
+      "mysekaiSiteId": 6,
+      "seq": 25,
+      "startX": -7,
+      "startZ": 3,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 78,
+      "mysekaiSiteId": 6,
+      "seq": 26,
+      "startX": 1,
+      "startZ": -5,
+      "width": 3,
+      "height": 1
+    },
+    {
+      "id": 79,
+      "mysekaiSiteId": 7,
+      "seq": 1,
+      "startX": -30,
+      "startZ": 30,
+      "width": 60,
+      "height": 7
+    },
+    {
+      "id": 80,
+      "mysekaiSiteId": 7,
+      "seq": 2,
+      "startX": 22,
+      "startZ": 23,
+      "width": 8,
+      "height": 53
+    },
+    {
+      "id": 81,
+      "mysekaiSiteId": 7,
+      "seq": 3,
+      "startX": -30,
+      "startZ": -28,
+      "width": 52,
+      "height": 2
+    },
+    {
+      "id": 82,
+      "mysekaiSiteId": 7,
+      "seq": 4,
+      "startX": -30,
+      "startZ": 23,
+      "width": 9,
+      "height": 51
+    },
+    {
+      "id": 83,
+      "mysekaiSiteId": 7,
+      "seq": 5,
+      "startX": -21,
+      "startZ": 0,
+      "width": 6,
+      "height": 28
+    },
+    {
+      "id": 84,
+      "mysekaiSiteId": 7,
+      "seq": 6,
+      "startX": 14,
+      "startZ": -5,
+      "width": 8,
+      "height": 23
+    },
+    {
+      "id": 85,
+      "mysekaiSiteId": 7,
+      "seq": 7,
+      "startX": -21,
+      "startZ": 6,
+      "width": 2,
+      "height": 6
+    },
+    {
+      "id": 86,
+      "mysekaiSiteId": 7,
+      "seq": 8,
+      "startX": -21,
+      "startZ": 13,
+      "width": 1,
+      "height": 7
+    },
+    {
+      "id": 87,
+      "mysekaiSiteId": 7,
+      "seq": 9,
+      "startX": -21,
+      "startZ": 23,
+      "width": 5,
+      "height": 10
+    },
+    {
+      "id": 88,
+      "mysekaiSiteId": 7,
+      "seq": 10,
+      "startX": -16,
+      "startZ": 23,
+      "width": 21,
+      "height": 2
+    },
+    {
+      "id": 89,
+      "mysekaiSiteId": 7,
+      "seq": 11,
+      "startX": -16,
+      "startZ": 21,
+      "width": 1,
+      "height": 3
+    },
+    {
+      "id": 90,
+      "mysekaiSiteId": 7,
+      "seq": 12,
+      "startX": -13,
+      "startZ": 21,
+      "width": 7,
+      "height": 1
+    },
+    {
+      "id": 91,
+      "mysekaiSiteId": 7,
+      "seq": 13,
+      "startX": -12,
+      "startZ": 20,
+      "width": 4,
+      "height": 1
+    },
+    {
+      "id": 92,
+      "mysekaiSiteId": 7,
+      "seq": 14,
+      "startX": -11,
+      "startZ": 19,
+      "width": 2,
+      "height": 1
+    },
+    {
+      "id": 93,
+      "mysekaiSiteId": 7,
+      "seq": 15,
+      "startX": -6,
+      "startZ": 21,
+      "width": 9,
+      "height": 1
+    },
+    {
+      "id": 94,
+      "mysekaiSiteId": 7,
+      "seq": 16,
+      "startX": -5,
+      "startZ": 20,
+      "width": 7,
+      "height": 1
+    },
+    {
+      "id": 95,
+      "mysekaiSiteId": 7,
+      "seq": 17,
+      "startX": 12,
+      "startZ": 23,
+      "width": 10,
+      "height": 2
+    },
+    {
+      "id": 96,
+      "mysekaiSiteId": 7,
+      "seq": 18,
+      "startX": 13,
+      "startZ": 21,
+      "width": 9,
+      "height": 4
+    },
+    {
+      "id": 97,
+      "mysekaiSiteId": 7,
+      "seq": 19,
+      "startX": 5,
+      "startZ": 23,
+      "width": 2,
+      "height": 1
+    },
+    {
+      "id": 98,
+      "mysekaiSiteId": 7,
+      "seq": 20,
+      "startX": 14,
+      "startZ": 17,
+      "width": 8,
+      "height": 1
+    },
+    {
+      "id": 99,
+      "mysekaiSiteId": 7,
+      "seq": 21,
+      "startX": 20,
+      "startZ": 16,
+      "width": 2,
+      "height": 1
+    },
+    {
+      "id": 100,
+      "mysekaiSiteId": 7,
+      "seq": 22,
+      "startX": 20,
+      "startZ": 8,
+      "width": 2,
+      "height": 7
+    },
+    {
+      "id": 101,
+      "mysekaiSiteId": 7,
+      "seq": 23,
+      "startX": 20,
+      "startZ": 1,
+      "width": 2,
+      "height": 6
+    },
+    {
+      "id": 102,
+      "mysekaiSiteId": 7,
+      "seq": 24,
+      "startX": 18,
+      "startZ": -3,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 103,
+      "mysekaiSiteId": 7,
+      "seq": 25,
+      "startX": 19,
+      "startZ": 0,
+      "width": 1,
+      "height": 3
+    },
+    {
+      "id": 104,
+      "mysekaiSiteId": 7,
+      "seq": 26,
+      "startX": 18,
+      "startZ": -2,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 105,
+      "mysekaiSiteId": 7,
+      "seq": 27,
+      "startX": 17,
+      "startZ": -4,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 106,
+      "mysekaiSiteId": 7,
+      "seq": 28,
+      "startX": 1,
+      "startZ": -4,
+      "width": 13,
+      "height": 5
+    },
+    {
+      "id": 107,
+      "mysekaiSiteId": 7,
+      "seq": 29,
+      "startX": 3,
+      "startZ": 1,
+      "width": 8,
+      "height": 5
+    },
+    {
+      "id": 108,
+      "mysekaiSiteId": 7,
+      "seq": 30,
+      "startX": 4,
+      "startZ": 3,
+      "width": 6,
+      "height": 2
+    },
+    {
+      "id": 109,
+      "mysekaiSiteId": 7,
+      "seq": 31,
+      "startX": 5,
+      "startZ": 5,
+      "width": 4,
+      "height": 2
+    },
+    {
+      "id": 110,
+      "mysekaiSiteId": 7,
+      "seq": 32,
+      "startX": 11,
+      "startZ": 0,
+      "width": 2,
+      "height": 4
+    },
+    {
+      "id": 111,
+      "mysekaiSiteId": 7,
+      "seq": 33,
+      "startX": 2,
+      "startZ": -9,
+      "width": 12,
+      "height": 1
+    },
+    {
+      "id": 112,
+      "mysekaiSiteId": 7,
+      "seq": 34,
+      "startX": 3,
+      "startZ": -10,
+      "width": 11,
+      "height": 1
+    },
+    {
+      "id": 113,
+      "mysekaiSiteId": 7,
+      "seq": 35,
+      "startX": 7,
+      "startZ": -11,
+      "width": 7,
+      "height": 1
+    },
+    {
+      "id": 114,
+      "mysekaiSiteId": 7,
+      "seq": 36,
+      "startX": 9,
+      "startZ": -12,
+      "width": 5,
+      "height": 1
+    },
+    {
+      "id": 115,
+      "mysekaiSiteId": 7,
+      "seq": 37,
+      "startX": 13,
+      "startZ": -2,
+      "width": 1,
+      "height": 2
+    },
+    {
+      "id": 116,
+      "mysekaiSiteId": 7,
+      "seq": 38,
+      "startX": 14,
+      "startZ": -3,
+      "width": 1,
+      "height": 2
+    },
+    {
+      "id": 117,
+      "mysekaiSiteId": 7,
+      "seq": 39,
+      "startX": 15,
+      "startZ": -4,
+      "width": 2,
+      "height": 1
+    },
+    {
+      "id": 118,
+      "mysekaiSiteId": 7,
+      "seq": 40,
+      "startX": -12,
+      "startZ": 2,
+      "width": 5,
+      "height": 6
+    },
+    {
+      "id": 119,
+      "mysekaiSiteId": 7,
+      "seq": 41,
+      "startX": -12,
+      "startZ": -4,
+      "width": 12,
+      "height": 2
+    },
+    {
+      "id": 120,
+      "mysekaiSiteId": 7,
+      "seq": 42,
+      "startX": -15,
+      "startZ": 0,
+      "width": 3,
+      "height": 8
+    },
+    {
+      "id": 121,
+      "mysekaiSiteId": 7,
+      "seq": 43,
+      "startX": -7,
+      "startZ": 1,
+      "width": 2,
+      "height": 5
+    },
+    {
+      "id": 122,
+      "mysekaiSiteId": 7,
+      "seq": 44,
+      "startX": -5,
+      "startZ": 0,
+      "width": 2,
+      "height": 4
+    },
+    {
+      "id": 123,
+      "mysekaiSiteId": 7,
+      "seq": 45,
+      "startX": -3,
+      "startZ": -1,
+      "width": 2,
+      "height": 3
+    },
+    {
+      "id": 124,
+      "mysekaiSiteId": 7,
+      "seq": 46,
+      "startX": -15,
+      "startZ": -8,
+      "width": 2,
+      "height": 8
+    },
+    {
+      "id": 125,
+      "mysekaiSiteId": 7,
+      "seq": 47,
+      "startX": -15,
+      "startZ": -21,
+      "width": 8,
+      "height": 7
+    },
+    {
+      "id": 126,
+      "mysekaiSiteId": 7,
+      "seq": 48,
+      "startX": -7,
+      "startZ": -25,
+      "width": 2,
+      "height": 3
+    },
+    {
+      "id": 127,
+      "mysekaiSiteId": 7,
+      "seq": 49,
+      "startX": -5,
+      "startZ": -26,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 128,
+      "mysekaiSiteId": 7,
+      "seq": 50,
+      "startX": -3,
+      "startZ": -27,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 129,
+      "mysekaiSiteId": 7,
+      "seq": 51,
+      "startX": 12,
+      "startZ": -18,
+      "width": 2,
+      "height": 7
+    },
+    {
+      "id": 130,
+      "mysekaiSiteId": 7,
+      "seq": 52,
+      "startX": 13,
+      "startZ": -25,
+      "width": 1,
+      "height": 3
+    },
+    {
+      "id": 131,
+      "mysekaiSiteId": 7,
+      "seq": 53,
+      "startX": 11,
+      "startZ": -27,
+      "width": 2,
+      "height": 1
+    },
+    {
+      "id": 132,
+      "mysekaiSiteId": 7,
+      "seq": 54,
+      "startX": 3,
+      "startZ": -27,
+      "width": 6,
+      "height": 1
+    },
+    {
+      "id": 133,
+      "mysekaiSiteId": 7,
+      "seq": 55,
+      "startX": 4,
+      "startZ": -26,
+      "width": 2,
+      "height": 1
+    },
+    {
+      "id": 134,
+      "mysekaiSiteId": 7,
+      "seq": 56,
+      "startX": -10,
+      "startZ": -20,
+      "width": 2,
+      "height": 1
+    },
+    {
+      "id": 135,
+      "mysekaiSiteId": 7,
+      "seq": 57,
+      "startX": -15,
+      "startZ": -19,
+      "width": 1,
+      "height": 2
+    },
+    {
+      "id": 136,
+      "mysekaiSiteId": 7,
+      "seq": 58,
+      "startX": -9,
+      "startZ": -6,
+      "width": 9,
+      "height": 2
+    },
+    {
+      "id": 137,
+      "mysekaiSiteId": 7,
+      "seq": 59,
+      "startX": -7,
+      "startZ": -8,
+      "width": 7,
+      "height": 1
+    },
+    {
+      "id": 138,
+      "mysekaiSiteId": 7,
+      "seq": 60,
+      "startX": -4,
+      "startZ": -9,
+      "width": 4,
+      "height": 1
+    },
+    {
+      "id": 139,
+      "mysekaiSiteId": 7,
+      "seq": 61,
+      "startX": 21,
+      "startZ": 11,
+      "width": 1,
+      "height": 3
+    },
+    {
+      "id": 140,
+      "mysekaiSiteId": 7,
+      "seq": 62,
+      "startX": -20,
+      "startZ": 13,
+      "width": 1,
+      "height": 2
+    },
+    {
+      "id": 141,
+      "mysekaiSiteId": 7,
+      "seq": 63,
+      "startX": -13,
+      "startZ": 1,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 142,
+      "mysekaiSiteId": 7,
+      "seq": 64,
+      "startX": 11,
+      "startZ": -13,
+      "width": 3,
+      "height": 2
+    },
+    {
+      "id": 143,
+      "mysekaiSiteId": 7,
+      "seq": 65,
+      "startX": 12,
+      "startZ": -15,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 144,
+      "mysekaiSiteId": 7,
+      "seq": 66,
+      "startX": 13,
+      "startZ": -17,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 145,
+      "mysekaiSiteId": 7,
+      "seq": 67,
+      "startX": 18,
+      "startZ": 12,
+      "width": 2,
+      "height": 7
+    },
+    {
+      "id": 146,
+      "mysekaiSiteId": 7,
+      "seq": 68,
+      "startX": 17,
+      "startZ": 10,
+      "width": 1,
+      "height": 5
+    },
+    {
+      "id": 147,
+      "mysekaiSiteId": 7,
+      "seq": 69,
+      "startX": 3,
+      "startZ": 7,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 148,
+      "mysekaiSiteId": 7,
+      "seq": 70,
+      "startX": -5,
+      "startZ": 18,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 149,
+      "mysekaiSiteId": 7,
+      "seq": 71,
+      "startX": -13,
+      "startZ": 19,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 150,
+      "mysekaiSiteId": 7,
+      "seq": 72,
+      "startX": 14,
+      "startZ": 1,
+      "width": 2,
+      "height": 3
+    },
+    {
+      "id": 151,
+      "mysekaiSiteId": 7,
+      "seq": 73,
+      "startX": 18,
+      "startZ": 5,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 152,
+      "mysekaiSiteId": 8,
+      "seq": 1,
+      "startX": -30,
+      "startZ": 30,
+      "width": 13,
+      "height": 41
+    },
+    {
+      "id": 153,
+      "mysekaiSiteId": 8,
+      "seq": 2,
+      "startX": -17,
+      "startZ": 30,
+      "width": 38,
+      "height": 6
+    },
+    {
+      "id": 154,
+      "mysekaiSiteId": 8,
+      "seq": 3,
+      "startX": -17,
+      "startZ": 24,
+      "width": 38,
+      "height": 5
+    },
+    {
+      "id": 155,
+      "mysekaiSiteId": 8,
+      "seq": 4,
+      "startX": -17,
+      "startZ": 19,
+      "width": 27,
+      "height": 3
+    },
+    {
+      "id": 156,
+      "mysekaiSiteId": 8,
+      "seq": 5,
+      "startX": -17,
+      "startZ": 16,
+      "width": 3,
+      "height": 5
+    },
+    {
+      "id": 157,
+      "mysekaiSiteId": 8,
+      "seq": 6,
+      "startX": -17,
+      "startZ": 11,
+      "width": 2,
+      "height": 19
+    },
+    {
+      "id": 158,
+      "mysekaiSiteId": 8,
+      "seq": 7,
+      "startX": -15,
+      "startZ": 11,
+      "width": 1,
+      "height": 5
+    },
+    {
+      "id": 159,
+      "mysekaiSiteId": 8,
+      "seq": 8,
+      "startX": -14,
+      "startZ": 16,
+      "width": 5,
+      "height": 3
+    },
+    {
+      "id": 160,
+      "mysekaiSiteId": 8,
+      "seq": 9,
+      "startX": -14,
+      "startZ": 13,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 161,
+      "mysekaiSiteId": 8,
+      "seq": 10,
+      "startX": 10,
+      "startZ": 19,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 162,
+      "mysekaiSiteId": 8,
+      "seq": 11,
+      "startX": 4,
+      "startZ": 16,
+      "width": 5,
+      "height": 1
+    },
+    {
+      "id": 163,
+      "mysekaiSiteId": 8,
+      "seq": 12,
+      "startX": -9,
+      "startZ": 16,
+      "width": 8,
+      "height": 2
+    },
+    {
+      "id": 164,
+      "mysekaiSiteId": 8,
+      "seq": 13,
+      "startX": 21,
+      "startZ": 29,
+      "width": 2,
+      "height": 10
+    },
+    {
+      "id": 165,
+      "mysekaiSiteId": 8,
+      "seq": 14,
+      "startX": 23,
+      "startZ": 27,
+      "width": 1,
+      "height": 6
+    },
+    {
+      "id": 166,
+      "mysekaiSiteId": 8,
+      "seq": 15,
+      "startX": 16,
+      "startZ": 19,
+      "width": 5,
+      "height": 1
+    },
+    {
+      "id": 167,
+      "mysekaiSiteId": 8,
+      "seq": 16,
+      "startX": -28,
+      "startZ": -11,
+      "width": 11,
+      "height": 1
+    },
+    {
+      "id": 168,
+      "mysekaiSiteId": 8,
+      "seq": 17,
+      "startX": -26,
+      "startZ": -12,
+      "width": 9,
+      "height": 1
+    },
+    {
+      "id": 169,
+      "mysekaiSiteId": 8,
+      "seq": 18,
+      "startX": -23,
+      "startZ": -13,
+      "width": 3,
+      "height": 1
+    },
+    {
+      "id": 170,
+      "mysekaiSiteId": 8,
+      "seq": 19,
+      "startX": -17,
+      "startZ": -8,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 171,
+      "mysekaiSiteId": 8,
+      "seq": 20,
+      "startX": -15,
+      "startZ": 0,
+      "width": 1,
+      "height": 7
+    },
+    {
+      "id": 172,
+      "mysekaiSiteId": 8,
+      "seq": 21,
+      "startX": -20,
+      "startZ": -21,
+      "width": 4,
+      "height": 3
+    },
+    {
+      "id": 173,
+      "mysekaiSiteId": 8,
+      "seq": 22,
+      "startX": -11,
+      "startZ": -20,
+      "width": 4,
+      "height": 4
+    },
+    {
+      "id": 174,
+      "mysekaiSiteId": 8,
+      "seq": 23,
+      "startX": 3,
+      "startZ": -14,
+      "width": 3,
+      "height": 5
+    },
+    {
+      "id": 175,
+      "mysekaiSiteId": 8,
+      "seq": 24,
+      "startX": 6,
+      "startZ": -15,
+      "width": 3,
+      "height": 2
+    },
+    {
+      "id": 176,
+      "mysekaiSiteId": 8,
+      "seq": 25,
+      "startX": 8,
+      "startZ": -14,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 177,
+      "mysekaiSiteId": 8,
+      "seq": 26,
+      "startX": 9,
+      "startZ": -15,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 178,
+      "mysekaiSiteId": 8,
+      "seq": 27,
+      "startX": 12,
+      "startZ": -3,
+      "width": 7,
+      "height": 7
+    },
+    {
+      "id": 179,
+      "mysekaiSiteId": 8,
+      "seq": 28,
+      "startX": 18,
+      "startZ": 4,
+      "width": 2,
+      "height": 4
+    },
+    {
+      "id": 180,
+      "mysekaiSiteId": 8,
+      "seq": 29,
+      "startX": 20,
+      "startZ": 1,
+      "width": 3,
+      "height": 2
+    },
+    {
+      "id": 181,
+      "mysekaiSiteId": 8,
+      "seq": 30,
+      "startX": 20,
+      "startZ": -1,
+      "width": 2,
+      "height": 3
+    },
+    {
+      "id": 182,
+      "mysekaiSiteId": 8,
+      "seq": 31,
+      "startX": 23,
+      "startZ": 8,
+      "width": 4,
+      "height": 4
+    },
+    {
+      "id": 183,
+      "mysekaiSiteId": 8,
+      "seq": 32,
+      "startX": 25,
+      "startZ": 12,
+      "width": 3,
+      "height": 3
+    },
+    {
+      "id": 184,
+      "mysekaiSiteId": 8,
+      "seq": 33,
+      "startX": 28,
+      "startZ": 12,
+      "width": 2,
+      "height": 3
+    },
+    {
+      "id": 185,
+      "mysekaiSiteId": 8,
+      "seq": 34,
+      "startX": 27,
+      "startZ": 13,
+      "width": 2,
+      "height": 1
+    },
+    {
+      "id": 186,
+      "mysekaiSiteId": 8,
+      "seq": 35,
+      "startX": 14,
+      "startZ": 15,
+      "width": 3,
+      "height": 3
+    },
+    {
+      "id": 187,
+      "mysekaiSiteId": 8,
+      "seq": 36,
+      "startX": 27,
+      "startZ": 24,
+      "width": 3,
+      "height": 3
+    },
+    {
+      "id": 188,
+      "mysekaiSiteId": 8,
+      "seq": 37,
+      "startX": 27,
+      "startZ": 21,
+      "width": 3,
+      "height": 1
+    },
+    {
+      "id": 189,
+      "mysekaiSiteId": 8,
+      "seq": 38,
+      "startX": 11,
+      "startZ": -18,
+      "width": 4,
+      "height": 5
+    },
+    {
+      "id": 190,
+      "mysekaiSiteId": 8,
+      "seq": 39,
+      "startX": 2,
+      "startZ": -23,
+      "width": 5,
+      "height": 4
+    },
+    {
+      "id": 191,
+      "mysekaiSiteId": 8,
+      "seq": 40,
+      "startX": -22,
+      "startZ": -14,
+      "width": 3,
+      "height": 3
+    },
+    {
+      "id": 192,
+      "mysekaiSiteId": 8,
+      "seq": 41,
+      "startX": -20,
+      "startZ": -13,
+      "width": 4,
+      "height": 1
+    },
+    {
+      "id": 193,
+      "mysekaiSiteId": 8,
+      "seq": 42,
+      "startX": -17,
+      "startZ": -9,
+      "width": 2,
+      "height": 4
+    },
+    {
+      "id": 194,
+      "mysekaiSiteId": 8,
+      "seq": 43,
+      "startX": -15,
+      "startZ": -12,
+      "width": 2,
+      "height": 3
+    },
+    {
+      "id": 195,
+      "mysekaiSiteId": 8,
+      "seq": 44,
+      "startX": -13,
+      "startZ": -15,
+      "width": 3,
+      "height": 4
+    },
+    {
+      "id": 196,
+      "mysekaiSiteId": 8,
+      "seq": 45,
+      "startX": -9,
+      "startZ": -15,
+      "width": 4,
+      "height": 4
+    },
+    {
+      "id": 197,
+      "mysekaiSiteId": 8,
+      "seq": 46,
+      "startX": -11,
+      "startZ": -14,
+      "width": 2,
+      "height": 1
+    },
+    {
+      "id": 198,
+      "mysekaiSiteId": 8,
+      "seq": 47,
+      "startX": -10,
+      "startZ": -15,
+      "width": 1,
+      "height": 4
+    },
+    {
+      "id": 199,
+      "mysekaiSiteId": 8,
+      "seq": 48,
+      "startX": -1,
+      "startZ": -17,
+      "width": 3,
+      "height": 3
+    },
+    {
+      "id": 200,
+      "mysekaiSiteId": 8,
+      "seq": 49,
+      "startX": -14,
+      "startZ": -4,
+      "width": 2,
+      "height": 4
+    },
+    {
+      "id": 201,
+      "mysekaiSiteId": 8,
+      "seq": 50,
+      "startX": -15,
+      "startZ": -7,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": 202,
+      "mysekaiSiteId": 8,
+      "seq": 51,
+      "startX": -14,
+      "startZ": 7,
+      "width": 3,
+      "height": 7
+    },
+    {
+      "id": 203,
+      "mysekaiSiteId": 8,
+      "seq": 52,
+      "startX": -15,
+      "startZ": 3,
+      "width": 1,
+      "height": 3
+    },
+    {
+      "id": 204,
+      "mysekaiSiteId": 8,
+      "seq": 53,
+      "startX": -14,
+      "startZ": 13,
+      "width": 3,
+      "height": 4
+    },
+    {
+      "id": 205,
+      "mysekaiSiteId": 8,
+      "seq": 54,
+      "startX": -15,
+      "startZ": 9,
+      "width": 4,
+      "height": 1
+    },
+    {
+      "id": 206,
+      "mysekaiSiteId": 8,
+      "seq": 55,
+      "startX": 12,
+      "startZ": 19,
+      "width": 4,
+      "height": 1
+    },
+    {
+      "id": 207,
+      "mysekaiSiteId": 8,
+      "seq": 56,
+      "startX": 13,
+      "startZ": 19,
+      "width": 7,
+      "height": 4
+    },
+    {
+      "id": 208,
+      "mysekaiSiteId": 8,
+      "seq": 57,
+      "startX": 17,
+      "startZ": 15,
+      "width": 3,
+      "height": 1
+    },
+    {
+      "id": 209,
+      "mysekaiSiteId": 8,
+      "seq": 58,
+      "startX": 10,
+      "startZ": 13,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 210,
+      "mysekaiSiteId": 8,
+      "seq": 59,
+      "startX": -4,
+      "startZ": -23,
+      "width": 3,
+      "height": 2
+    },
+    {
+      "id": 211,
+      "mysekaiSiteId": 8,
+      "seq": 60,
+      "startX": -15,
+      "startZ": 6,
+      "width": 1,
+      "height": 3
+    },
+    {
+      "id": 212,
+      "mysekaiSiteId": 8,
+      "seq": 61,
+      "startX": -1,
+      "startZ": 16,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 213,
+      "mysekaiSiteId": 8,
+      "seq": 62,
+      "startX": -6,
+      "startZ": 14,
+      "width": 3,
+      "height": 1
+    },
+    {
+      "id": 214,
+      "mysekaiSiteId": 8,
+      "seq": 63,
+      "startX": -3,
+      "startZ": 14,
+      "width": 2,
+      "height": 1
+    },
+    {
+      "id": 215,
+      "mysekaiSiteId": 8,
+      "seq": 64,
+      "startX": 14,
+      "startZ": 11,
+      "width": 3,
+      "height": 4
+    },
+    {
+      "id": 216,
+      "mysekaiSiteId": 8,
+      "seq": 65,
+      "startX": 13,
+      "startZ": 7,
+      "width": 3,
+      "height": 2
+    },
+    {
+      "id": 217,
+      "mysekaiSiteId": 8,
+      "seq": 66,
+      "startX": -9,
+      "startZ": -29,
+      "width": 2,
+      "height": 1
+    },
+    {
+      "id": 218,
+      "mysekaiSiteId": 8,
+      "seq": 67,
+      "startX": -30,
+      "startZ": -29,
+      "width": 10,
+      "height": 1
+    },
+    {
+      "id": 219,
+      "mysekaiSiteId": 8,
+      "seq": 68,
+      "startX": -30,
+      "startZ": -26,
+      "width": 1,
+      "height": 3
+    },
+    {
+      "id": 220,
+      "mysekaiSiteId": 8,
+      "seq": 69,
+      "startX": -29,
+      "startZ": -26,
+      "width": 8,
+      "height": 3
+    },
+    {
+      "id": 221,
+      "mysekaiSiteId": 8,
+      "seq": 70,
+      "startX": -30,
+      "startZ": -21,
+      "width": 2,
+      "height": 5
+    },
+    {
+      "id": 222,
+      "mysekaiSiteId": 8,
+      "seq": 71,
+      "startX": -28,
+      "startZ": -24,
+      "width": 3,
+      "height": 2
+    },
+    {
+      "id": 223,
+      "mysekaiSiteId": 8,
+      "seq": 72,
+      "startX": 23,
+      "startZ": -28,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 224,
+      "mysekaiSiteId": 8,
+      "seq": 73,
+      "startX": 25,
+      "startZ": -28,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 225,
+      "mysekaiSiteId": 8,
+      "seq": 74,
+      "startX": 27,
+      "startZ": -28,
+      "width": 2,
+      "height": 2
+    },
+    {
+      "id": 226,
+      "mysekaiSiteId": 8,
+      "seq": 75,
+      "startX": 29,
+      "startZ": -28,
+      "width": 1,
+      "height": 2
+    },
+    {
+      "id": 227,
+      "mysekaiSiteId": 8,
+      "seq": 76,
+      "startX": 27,
+      "startZ": -24,
+      "width": 3,
+      "height": 4
+    },
+    {
+      "id": 228,
+      "mysekaiSiteId": 8,
+      "seq": 77,
+      "startX": 26,
+      "startZ": 30,
+      "width": 2,
+      "height": 1
+    },
+    {
+      "id": 229,
+      "mysekaiSiteId": 8,
+      "seq": 78,
+      "startX": 28,
+      "startZ": 30,
+      "width": 2,
+      "height": 1
+    },
+    {
+      "id": 230,
+      "mysekaiSiteId": 8,
+      "seq": 79,
+      "startX": 29,
+      "startZ": 29,
+      "width": 1,
+      "height": 2
+    },
+    {
+      "id": 231,
+      "mysekaiSiteId": 8,
+      "seq": 80,
+      "startX": 29,
+      "startZ": 27,
+      "width": 1,
+      "height": 3
+    },
+    {
+      "id": 232,
+      "mysekaiSiteId": 8,
+      "seq": 81,
+      "startX": 28,
+      "startZ": 26,
+      "width": 1,
+      "height": 2
+    }
+  ],
+  "mysekaiMaterials": [
+    {
+      "id": 1,
+      "seq": 1,
+      "mysekaiMaterialType": "wood",
+      "name": "心愿木材",
+      "pronunciation": "おもいのもくざい",
+      "description": "这是从你的心愿中诞生的类似木材一样的东西。\n可通过砍伐树木获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_wood_1",
+      "modelAssetbundleName": "mdl_site_wood_common_logdrop01",
+      "mysekaiSiteIds": [
+        5,
+        7,
+        6
+      ]
+    },
+    {
+      "id": 2,
+      "seq": 2,
+      "mysekaiMaterialType": "wood",
+      "name": "硬质木材",
+      "pronunciation": "おもたいもくざい",
+      "description": "质地坚硬，可以承受一定重量而不会折断的木材。\n可通过砍伐阔叶树获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_wood_2",
+      "modelAssetbundleName": "mdl_site_wood_common_logdrop03",
+      "mysekaiSiteIds": [
+        5
+      ]
+    },
+    {
+      "id": 3,
+      "seq": 3,
+      "mysekaiMaterialType": "wood",
+      "name": "轻质木材",
+      "pronunciation": "かるいもくざい",
+      "description": "质地柔软便于加工的木材。\n最适合作为造纸的材料。\n可通过砍伐针叶树获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_wood_3",
+      "modelAssetbundleName": "mdl_site_wood_common_logdrop02",
+      "mysekaiSiteIds": [
+        7
+      ]
+    },
+    {
+      "id": 4,
+      "seq": 4,
+      "mysekaiMaterialType": "wood",
+      "name": "粘稠的树液",
+      "pronunciation": "べたべたのじゅえき",
+      "description": "非常粘稠很容易凝固的树液。\n能作为橡胶的替代品。\n可通过砍伐热带树获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_wood_4",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop01",
+      "mysekaiSiteIds": [
+        6
+      ]
+    },
+    {
+      "id": 5,
+      "seq": 5,
+      "mysekaiMaterialType": "wood",
+      "name": "夕桐",
+      "pronunciation": "ゆうぎり",
+      "description": "一种珍贵的高级木材。\n可通过砍伐在黄昏时偶然发现的夕桐获得。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_wood_5",
+      "modelAssetbundleName": "mdl_site_wood_common_logdrop04",
+      "mysekaiSiteIds": [
+        5,
+        7,
+        6
+      ]
+    },
+    {
+      "id": 6,
+      "seq": 101,
+      "mysekaiMaterialType": "mineral",
+      "name": "心愿石块",
+      "pronunciation": "おもいのいしころ",
+      "description": "看上去像是随处可见的石块，但其实是从你的心愿中诞生的东西。\n可通过敲击岩石获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_mineral_1",
+      "modelAssetbundleName": "mdl_site_rock_common_stonedrop01",
+      "mysekaiSiteIds": [
+        5,
+        7,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 7,
+      "seq": 102,
+      "mysekaiMaterialType": "mineral",
+      "name": "铜",
+      "pronunciation": "どう",
+      "description": "能够导电的矿石。\n可通过敲击铜矿石获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_mineral_2",
+      "modelAssetbundleName": "mdl_site_rock_common_stonedrop02",
+      "mysekaiSiteIds": [
+        5,
+        8
+      ]
+    },
+    {
+      "id": 8,
+      "seq": 103,
+      "mysekaiMaterialType": "mineral",
+      "name": "铁",
+      "pronunciation": "てつ",
+      "description": "非常坚硬的矿石。\n可通过敲击铁矿石获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_mineral_3",
+      "modelAssetbundleName": "mdl_site_rock_common_stonedrop03",
+      "mysekaiSiteIds": [
+        7,
+        8
+      ]
+    },
+    {
+      "id": 9,
+      "seq": 104,
+      "mysekaiMaterialType": "mineral",
+      "name": "粘土",
+      "pronunciation": "ねんど",
+      "description": "能用在各种东西上的粘土。\n可通过敲击岩石获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_mineral_4",
+      "modelAssetbundleName": "mdl_site_rock_common_claydrop01",
+      "mysekaiSiteIds": [
+        5,
+        7,
+        8
+      ]
+    },
+    {
+      "id": 10,
+      "seq": 105,
+      "mysekaiMaterialType": "mineral",
+      "name": "漂亮的玻璃",
+      "pronunciation": "きれいながらす",
+      "description": "透明的玻璃。\n可通过敲击玻璃石获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_mineral_5",
+      "modelAssetbundleName": "mdl_site_rock_common_stonedrop04",
+      "mysekaiSiteIds": [
+        6,
+        8
+      ]
+    },
+    {
+      "id": 11,
+      "seq": 106,
+      "mysekaiMaterialType": "mineral",
+      "name": "闪耀石英",
+      "pronunciation": "きらきらくぉーつ",
+      "description": "外观神秘的天然水晶。\n可通过敲击水晶石获得。\n容易在夜晚发现。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_mineral_6",
+      "modelAssetbundleName": "mdl_site_rock_common_stonedrop05",
+      "mysekaiSiteIds": [
+        5,
+        7,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 12,
+      "seq": 107,
+      "mysekaiMaterialType": "mineral",
+      "name": "钻石",
+      "pronunciation": "だいやもんど",
+      "description": "散发令人陶醉的耀眼光芒的珍贵宝石。\n有极低概率通过敲击矿石获得。",
+      "mysekaiMaterialRarityType": "rarity_3",
+      "iconAssetbundleName": "item_mineral_7",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop03",
+      "mysekaiSiteIds": [
+        5,
+        7,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 13,
+      "seq": 201,
+      "mysekaiMaterialType": "junk",
+      "name": "螺丝",
+      "pronunciation": "ねじ",
+      "description": "所有家电都会用到的零件。\n可通过打开工具箱获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_junk_1",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop01",
+      "mysekaiSiteIds": [
+        5,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 14,
+      "seq": 202,
+      "mysekaiMaterialType": "junk",
+      "name": "钉子",
+      "pronunciation": "くぎ",
+      "description": "可以用来粘合家具。\n可通过打开工具箱获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_junk_2",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop01",
+      "mysekaiSiteIds": [
+        5,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 15,
+      "seq": 203,
+      "mysekaiMaterialType": "junk",
+      "name": "塑料",
+      "pronunciation": "ぷらすちっく",
+      "description": "容易塑形，还能防水的万能材料。\n可通过打开工具箱获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_junk_3",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop01",
+      "mysekaiSiteIds": [
+        5,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 16,
+      "seq": 204,
+      "mysekaiMaterialType": "junk",
+      "name": "马达",
+      "pronunciation": "もーたー",
+      "description": "让所有东西通电运行起来的关键物品。\n可通过打开工具箱获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_junk_4",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop01",
+      "mysekaiSiteIds": [
+        5,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 17,
+      "seq": 205,
+      "mysekaiMaterialType": "junk",
+      "name": "电池",
+      "pronunciation": "でんち",
+      "description": "电器产品的必备之物。\n可通过打开工具箱获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_junk_5",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop01",
+      "mysekaiSiteIds": [
+        5,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 18,
+      "seq": 206,
+      "mysekaiMaterialType": "junk",
+      "name": "灯泡",
+      "pronunciation": "らいと",
+      "description": "通电后会发光。\n可通过打开工具箱获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_junk_6",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop01",
+      "mysekaiSiteIds": [
+        5,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 19,
+      "seq": 207,
+      "mysekaiMaterialType": "junk",
+      "name": "电路板",
+      "pronunciation": "でんしきばん",
+      "description": "用来控制复杂电路的线路板。\n可通过打开工具箱获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_junk_7",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop01",
+      "mysekaiSiteIds": [
+        5,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 20,
+      "seq": 301,
+      "mysekaiMaterialType": "plant",
+      "name": "四叶草",
+      "pronunciation": "よつばのくろーばー",
+      "description": "遇见后会带来幸运。\n可通过采集植物偶然获得。\n雨天容易发现。",
+      "mysekaiMaterialRarityType": "rarity_3",
+      "iconAssetbundleName": "item_plant_1",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop03",
+      "mysekaiSiteIds": [
+        5,
+        7
+      ]
+    },
+    {
+      "id": 21,
+      "seq": 302,
+      "mysekaiMaterialType": "plant",
+      "name": "顺滑的亚麻",
+      "pronunciation": "さらさらりねん",
+      "description": "布的原料。手感顺滑。\n可通过采集植物获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_plant_2",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop01",
+      "mysekaiSiteIds": [
+        7
+      ]
+    },
+    {
+      "id": 22,
+      "seq": 303,
+      "mysekaiMaterialType": "plant",
+      "name": "蓬松的棉花",
+      "pronunciation": "ふわふわこっとん",
+      "description": "柔软的棉花。在阳光下晒干后效果加倍。\n可通过采集植物获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_plant_3",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop01",
+      "mysekaiSiteIds": [
+        5
+      ]
+    },
+    {
+      "id": 23,
+      "seq": 304,
+      "mysekaiMaterialType": "plant",
+      "name": "花瓣",
+      "pronunciation": "はなびら",
+      "description": "各种各样的花卉，让生活充满色彩。\n可通过采集花卉获得。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_plant_4",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop01",
+      "mysekaiSiteIds": [
+        7
+      ]
+    },
+    {
+      "id": 24,
+      "seq": 401,
+      "mysekaiMaterialType": "tone",
+      "name": "空白的音色",
+      "pronunciation": "まっさらなねいろ",
+      "description": "没有被任何东西感染的音色。\n可在忘却之所侧耳倾听后获得。\n可通过转换器转换成各种各样的材料。",
+      "mysekaiMaterialRarityType": "rarity_1",
+      "iconAssetbundleName": "item_tone_8",
+      "modelAssetbundleName": "mdl_site_tone_common_tonedrop08",
+      "mysekaiSiteIds": [
+        8
+      ]
+    },
+    {
+      "id": 32,
+      "seq": 501,
+      "mysekaiMaterialType": "junk",
+      "name": "蓝天海玻璃",
+      "pronunciation": "あおぞらしーぐらす",
+      "description": "吸收了大量阳光的玻璃。\n会在夏天出现在地面上。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_junk_8",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop02",
+      "mysekaiPhenomenaGroupId": 4,
+      "mysekaiSiteIds": [
+        5,
+        7,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 33,
+      "seq": 502,
+      "mysekaiMaterialType": "mineral",
+      "name": "月光石",
+      "pronunciation": "げっこうせき",
+      "description": "散发月光般美丽光芒的神秘石头。\n会在满月的日子出现在地面上。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_mineral_8",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop02",
+      "mysekaiPhenomenaGroupId": 5,
+      "mysekaiSiteIds": [
+        5,
+        7,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 34,
+      "seq": 503,
+      "mysekaiMaterialType": "junk",
+      "name": "流星碎片",
+      "pronunciation": "ながれぼしのかけら",
+      "description": "从流星剥落下来的充满浪漫的碎片。\n会在流星雨的夜晚出现在地面上。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_junk_9",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop02",
+      "mysekaiPhenomenaGroupId": 9,
+      "mysekaiSiteIds": [
+        5,
+        7,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 35,
+      "seq": 601,
+      "mysekaiMaterialType": "game_character",
+      "name": "天空蓝记忆",
+      "pronunciation": "すかいぶるーめもりあ",
+      "description": "和星乃一歌的回忆碎片。\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_1",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 36,
+      "seq": 602,
+      "mysekaiMaterialType": "game_character",
+      "name": "热情黄记忆",
+      "pronunciation": "ぱっしょんいえろーめもりあ",
+      "description": "和天马咲希的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_2",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 37,
+      "seq": 603,
+      "mysekaiMaterialType": "game_character",
+      "name": "虞美人红记忆",
+      "pronunciation": "ぽぴーれっどめもりあ",
+      "description": "和望月穗波的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_3",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 38,
+      "seq": 604,
+      "mysekaiMaterialType": "game_character",
+      "name": "黄绿色记忆",
+      "pronunciation": "いえろーぐりーんめもりあ",
+      "description": "和日野森志步的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_4",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 39,
+      "seq": 605,
+      "mysekaiMaterialType": "game_character",
+      "name": "杏黄色记忆",
+      "pronunciation": "あぷりこっとめもりあ",
+      "description": "和花里实乃理的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_5",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 40,
+      "seq": 606,
+      "mysekaiMaterialType": "game_character",
+      "name": "冷峻蓝记忆",
+      "pronunciation": "すとりくとぶるーめもりあ",
+      "description": "和桐谷遥的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_6",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 41,
+      "seq": 607,
+      "mysekaiMaterialType": "game_character",
+      "name": "可爱粉记忆",
+      "pronunciation": "らぶりーぴんくめもりあ",
+      "description": "和桃井爱莉的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_7",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 42,
+      "seq": 608,
+      "mysekaiMaterialType": "game_character",
+      "name": "蛋白石绿记忆",
+      "pronunciation": "おぱーるぐりーんめもりあ",
+      "description": "和日野森雫的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_8",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 43,
+      "seq": 609,
+      "mysekaiMaterialType": "game_character",
+      "name": "樱桃红记忆",
+      "pronunciation": "すりーずめもりあ",
+      "description": "和小豆泽心羽的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_9",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 44,
+      "seq": 610,
+      "mysekaiMaterialType": "game_character",
+      "name": "绿松石蓝记忆",
+      "pronunciation": "たーこいずぶるーめもりあ",
+      "description": "和白石杏的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_10",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 45,
+      "seq": 611,
+      "mysekaiMaterialType": "game_character",
+      "name": "珊瑚橙记忆",
+      "pronunciation": "じょりーこーらるめもりあ",
+      "description": "和东云彰人的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_11",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 46,
+      "seq": 612,
+      "mysekaiMaterialType": "game_character",
+      "name": "皇家蓝记忆",
+      "pronunciation": "ろいやるぶるーめもりあ",
+      "description": "和青柳冬弥的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_12",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 47,
+      "seq": 613,
+      "mysekaiMaterialType": "game_character",
+      "name": "向日葵黄记忆",
+      "pronunciation": "さんふらわーめもりあ",
+      "description": "和天马司的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_13",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 48,
+      "seq": 614,
+      "mysekaiMaterialType": "game_character",
+      "name": "温馨粉记忆",
+      "pronunciation": "ぽかぽかぴんくめもりあ",
+      "description": "和凤笑梦的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_14",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 49,
+      "seq": 615,
+      "mysekaiMaterialType": "game_character",
+      "name": "春绿色记忆",
+      "pronunciation": "すぷりんぐぐりーんめもりあ",
+      "description": "和草薙宁宁的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_15",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 50,
+      "seq": 616,
+      "mysekaiMaterialType": "game_character",
+      "name": "风铃草紫记忆",
+      "pronunciation": "かんぱぬらぱーぷるめもりあ",
+      "description": "和神代类的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_16",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 51,
+      "seq": 617,
+      "mysekaiMaterialType": "game_character",
+      "name": "粉紫色记忆",
+      "pronunciation": "ふぁりだめもりあ",
+      "description": "和宵崎奏的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_17",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 52,
+      "seq": 618,
+      "mysekaiMaterialType": "game_character",
+      "name": "紫藤色记忆",
+      "pronunciation": "うぃすたりあめもりあ",
+      "description": "和朝比奈真冬的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_18",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 53,
+      "seq": 619,
+      "mysekaiMaterialType": "game_character",
+      "name": "沙驼色记忆",
+      "pronunciation": "きゃらめるめもりあ",
+      "description": "和东云绘名的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_19",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 54,
+      "seq": 620,
+      "mysekaiMaterialType": "game_character",
+      "name": "蓟色记忆",
+      "pronunciation": "しっするめもりあ",
+      "description": "和晓山瑞希的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_20",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 55,
+      "seq": 621,
+      "mysekaiMaterialType": "game_character",
+      "name": "蓝绿色记忆",
+      "pronunciation": "ぶるーぐりーんめもりあ",
+      "description": "和初音未来的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_21",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 56,
+      "seq": 622,
+      "mysekaiMaterialType": "game_character",
+      "name": "橙色记忆",
+      "pronunciation": "おれんじめもりあ",
+      "description": "和镜音铃的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_22",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 57,
+      "seq": 623,
+      "mysekaiMaterialType": "game_character",
+      "name": "黄色记忆",
+      "pronunciation": "いえろーめもりあ",
+      "description": "和镜音连的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_23",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 58,
+      "seq": 624,
+      "mysekaiMaterialType": "game_character",
+      "name": "粉色记忆",
+      "pronunciation": "ぴんくめもりあ",
+      "description": "和巡音流歌的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_24",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 59,
+      "seq": 625,
+      "mysekaiMaterialType": "game_character",
+      "name": "红色记忆",
+      "pronunciation": "れっどめもりあ",
+      "description": "和MEIKO的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_25",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 60,
+      "seq": 626,
+      "mysekaiMaterialType": "game_character",
+      "name": "蓝色记忆",
+      "pronunciation": "ぶるーめもりあ",
+      "description": "和KAITO的回忆碎片\n可用来制作特定的家具。",
+      "mysekaiMaterialRarityType": "rarity_4",
+      "iconAssetbundleName": "item_memoria_26",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 61,
+      "seq": 504,
+      "mysekaiMaterialType": "junk",
+      "name": "雪之结晶",
+      "pronunciation": "ゆきのけっしょう",
+      "description": "落下的雪没有融化并凝固而成的结晶。\n会在下雪的日子出现在地面上。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_junk_10",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop02",
+      "mysekaiPhenomenaGroupId": 10,
+      "mysekaiSiteIds": [
+        5,
+        7,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 62,
+      "seq": 701,
+      "mysekaiMaterialType": "junk",
+      "name": "最棒斧子的斧刃",
+      "pronunciation": "さいこうのおののは",
+      "description": "制作最棒的斧子所需的材料。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_junk_11",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop02",
+      "mysekaiSiteIds": [
+        8
+      ]
+    },
+    {
+      "id": 63,
+      "seq": 702,
+      "mysekaiMaterialType": "junk",
+      "name": "最棒十字镐的镐尖",
+      "pronunciation": "さいこうのつるはしのせんたん",
+      "description": "制作最棒的十字镐所需的材料。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_junk_12",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop02",
+      "mysekaiSiteIds": [
+        8
+      ]
+    },
+    {
+      "id": 64,
+      "seq": 505,
+      "mysekaiMaterialType": "junk",
+      "name": "雷光石",
+      "pronunciation": "らいこうせき",
+      "description": "吸收了雷之力量的神秘石头。\n会在打雷的日子出现在地面上。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_mineral_9",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop02",
+      "mysekaiPhenomenaGroupId": 8,
+      "mysekaiSiteIds": [
+        5,
+        7,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 65,
+      "seq": 506,
+      "mysekaiMaterialType": "junk",
+      "name": "彩虹玻璃",
+      "pronunciation": "さいこうのびーどろ",
+      "description": "从彩虹上滴落的水滴凝固而成的玻璃。\n会在出彩虹的日子出现在地面上。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_mineral_10",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop02",
+      "mysekaiPhenomenaGroupId": 17,
+      "mysekaiSiteIds": [
+        5,
+        7,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 66,
+      "seq": 507,
+      "mysekaiMaterialType": "junk",
+      "name": "蓬松柔软的棉花云",
+      "pronunciation": "ふわもこわたぐも",
+      "description": "以剪下的云朵碎片作为材料的棉花。\n会在多云的日子出现在地面上。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_junk_13",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop02",
+      "mysekaiPhenomenaGroupId": 15,
+      "mysekaiSiteIds": [
+        5,
+        7,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 69,
+      "seq": 703,
+      "mysekaiMaterialType": "birthday_party",
+      "name": "穗波的祝福之花",
+      "pronunciation": "ほなみのせれぶれーしょんふらわー",
+      "description": "用于制作庆祝穗波生日的家具的材料。\n*仅限2026年生日活动使用。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_birthday_flower_3",
+      "modelAssetbundleName": "mdl_site_birthday_flowerdrop103",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 70,
+      "seq": 704,
+      "mysekaiMaterialType": "birthday_party",
+      "name": "志步的祝福之花",
+      "pronunciation": "しほのせれぶれーしょんふらわー",
+      "description": "用于制作庆祝志步生日的家具的材料。\n*仅限2027年生日活动使用。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_birthday_flower_4",
+      "modelAssetbundleName": "mdl_site_birthday_flowerdrop104",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 72,
+      "seq": 706,
+      "mysekaiMaterialType": "birthday_party",
+      "name": "遥的祝福之花",
+      "pronunciation": "はるかのせれぶれーしょんふらわー",
+      "description": "用于制作庆祝遥生日的家具的材料。\n*仅限2026年生日活动使用。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_birthday_flower_6",
+      "modelAssetbundleName": "mdl_site_birthday_flowerdrop106",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 73,
+      "seq": 707,
+      "mysekaiMaterialType": "birthday_party",
+      "name": "爱莉的祝福之花",
+      "pronunciation": "あいりのせれぶれーしょんふらわー",
+      "description": "用于制作庆祝爱莉生日的家具的材料。\n*仅限2027年生日活动使用。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_birthday_flower_7",
+      "modelAssetbundleName": "mdl_site_birthday_flowerdrop107",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 74,
+      "seq": 708,
+      "mysekaiMaterialType": "birthday_party",
+      "name": "雫的祝福之花",
+      "pronunciation": "しずくのせれぶれーしょんふらわー",
+      "description": "用于制作庆祝雫生日的家具的材料。\n*仅限2026年生日活动使用。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_birthday_flower_8",
+      "modelAssetbundleName": "mdl_site_birthday_flowerdrop108",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 75,
+      "seq": 709,
+      "mysekaiMaterialType": "birthday_party",
+      "name": "心羽的祝福之花",
+      "pronunciation": "こはねのせれぶれーしょんふらわー",
+      "description": "用于制作庆祝心羽生日的家具的材料。\n*仅限2027年生日活动使用。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_birthday_flower_9",
+      "modelAssetbundleName": "mdl_site_birthday_flowerdrop109",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 77,
+      "seq": 711,
+      "mysekaiMaterialType": "birthday_party",
+      "name": "彰人的祝福之花",
+      "pronunciation": "あきとのせれぶれーしょんふらわー",
+      "description": "用于制作庆祝彰人生日的家具的材料。\n*仅限2026年生日活动使用。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_birthday_flower_11",
+      "modelAssetbundleName": "mdl_site_birthday_flowerdrop111",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 83,
+      "seq": 717,
+      "mysekaiMaterialType": "birthday_party",
+      "name": "奏的祝福之花",
+      "pronunciation": "かなでのせれぶれーしょんふらわー",
+      "description": "用于制作庆祝奏生日的家具的材料。\n*仅限2027年生日活动使用。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_birthday_flower_17",
+      "modelAssetbundleName": "mdl_site_birthday_flowerdrop117",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 84,
+      "seq": 718,
+      "mysekaiMaterialType": "birthday_party",
+      "name": "真冬的祝福之花",
+      "pronunciation": "まふゆのせれぶれーしょんふらわー",
+      "description": "用于制作庆祝真冬生日的家具的材料。\n*仅限2027年生日活动使用。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_birthday_flower_18",
+      "modelAssetbundleName": "mdl_site_birthday_flowerdrop118",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 88,
+      "seq": 722,
+      "mysekaiMaterialType": "birthday_party",
+      "name": "镜音铃的祝福之花",
+      "pronunciation": "りんのせれぶれーしょんふらわー",
+      "description": "用于制作庆祝铃生日的家具的材料。\n*仅限2026年生日活动使用。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_birthday_flower_22",
+      "modelAssetbundleName": "mdl_site_birthday_flowerdrop133",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 89,
+      "seq": 723,
+      "mysekaiMaterialType": "birthday_party",
+      "name": "镜音连的祝福之花",
+      "pronunciation": "れんのせれぶれーしょんふらわー",
+      "description": "用于制作庆祝连生日的家具的材料。\n*仅限2026年生日活动使用。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_birthday_flower_23",
+      "modelAssetbundleName": "mdl_site_birthday_flowerdrop139",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 90,
+      "seq": 724,
+      "mysekaiMaterialType": "birthday_party",
+      "name": "巡音流歌的祝福之花",
+      "pronunciation": "るかのせれぶれーしょんふらわー",
+      "description": "用于制作庆祝流歌生日的家具的材料。\n*仅限2027年生日活动使用。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_birthday_flower_24",
+      "modelAssetbundleName": "mdl_site_birthday_flowerdrop142",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 91,
+      "seq": 725,
+      "mysekaiMaterialType": "birthday_party",
+      "name": "MEIKO的祝福之花",
+      "pronunciation": "めいこのせれぶれーしょんふらわー",
+      "description": "用于制作庆祝MEIKO生日的家具的材料。\n*仅限2026年生日活动使用。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_birthday_flower_25",
+      "modelAssetbundleName": "mdl_site_birthday_flowerdrop149",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 92,
+      "seq": 726,
+      "mysekaiMaterialType": "birthday_party",
+      "name": "KAITO的祝福之花",
+      "pronunciation": "かいとのせれぶれーしょんふらわー",
+      "description": "用于制作庆祝KAITO生日的家具的材料。\n*仅限2027年生日活动使用。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_birthday_flower_26",
+      "modelAssetbundleName": "mdl_site_birthday_flowerdrop155",
+      "mysekaiSiteIds": []
+    },
+    {
+      "id": 93,
+      "seq": 508,
+      "mysekaiMaterialType": "junk",
+      "name": "「世界」晶粒",
+      "pronunciation": "せかいびっつ",
+      "description": "我的「世界」的心愿在结晶化后形成的晶粒。\n会在「世界」之日出现在地面上。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_junk_14",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop02",
+      "mysekaiPhenomenaGroupId": 14,
+      "mysekaiSiteIds": [
+        5,
+        7,
+        6,
+        8
+      ]
+    },
+    {
+      "id": 94,
+      "seq": 508,
+      "mysekaiMaterialType": "junk",
+      "name": "太空零件",
+      "pronunciation": "すぺーすこんぽーねんと",
+      "description": "在宇宙中飘浮的某种零件。\n会在宇宙的日子出现在地面上。",
+      "mysekaiMaterialRarityType": "rarity_2",
+      "iconAssetbundleName": "item_junk_15",
+      "modelAssetbundleName": "mdl_site_glassball_common_glassballdrop02",
+      "mysekaiPhenomenaGroupId": 13,
+      "mysekaiSiteIds": [
+        5,
+        7,
+        6,
+        8
+      ]
+    }
+  ],
+  "mysekaiItems": [
+    {
+      "id": 1,
+      "seq": 1,
+      "mysekaiItemType": "white_blueprint",
+      "name": "空白设计图",
+      "pronunciation": "はくしのせっけいず",
+      "description": "没有任何内容的设计图。可以用来绘制其他人「世界」中的家具。",
+      "iconAssetbundleName": "item_blank_blueprint"
+    },
+    {
+      "id": 2,
+      "seq": 2,
+      "mysekaiItemType": "surplus_blueprint",
+      "name": "多余设计图",
+      "pronunciation": "あまったせっけいず",
+      "description": "已经拥有过的设计图。可通过转换器转换成其他设计图。",
+      "iconAssetbundleName": "item_surplus_blueprint"
+    },
+    {
+      "id": 5,
+      "seq": 5,
+      "mysekaiItemType": "surplus_music_record",
+      "name": "多余唱片",
+      "pronunciation": "あまったれこーど",
+      "description": "已经拥有过的唱片。可通过转换器转换成其他唱片。",
+      "iconAssetbundleName": "item_surplus_music_record"
+    },
+    {
+      "id": 6,
+      "seq": 6,
+      "mysekaiItemType": "mysekai_photo_film",
+      "name": "胶卷",
+      "pronunciation": "ふぉとふぃるむ",
+      "description": "照片显影所需的胶卷。拍照时需要用到。",
+      "iconAssetbundleName": "item_photofilm"
+    },
+    {
+      "id": 7,
+      "seq": 7,
+      "mysekaiItemType": "blueprint_fragment",
+      "name": "设计图碎片",
+      "pronunciation": "せっけいずのきれはし",
+      "description": "设计图的碎片。收集起来可通过转换器随机转换成其他设计图。",
+      "iconAssetbundleName": "item_blueprint_fragment"
+    }
+  ]
+}

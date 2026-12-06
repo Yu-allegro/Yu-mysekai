@@ -1,0 +1,42 @@
+# Explicitly excluded per user request ("push的不写README")
+README.md
+HANDOVER.md
+
+# Secrets, private keys, personal captures & logs
+config.json
+data/
+mitm-ca/
+*.log
+*.bak*
+mitm-addon.py*
+decrypt-captured.py
+sniff8823.js
+screenshot.js
+map-screenshot.png
+
+# Build artifacts, dependencies, local verification & deploy scripts
+node_modules/
+__pycache__/
+analysis/
+releases/
+app/node_modules/
+app/dist/
+app/release/
+app/public/static/
+app/android/.gradle/
+app/android/build/
+app/android/app/build/
+app/android/local.properties
+app/.vite/
+app/tsconfig.tsbuildinfo
+
+# Legacy Windows local-only batch/pull/deploy helpers
+start.bat
+start.ps1
+打开地图.bat
+拉取最新数据.bat
+pull_latest.py
+test_pull_latest.py
+test-event-drop.cjs
+scripts/deploy_server_v2.py
+scripts/SERVER-UPDATES-GUIDE.md

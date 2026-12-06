@@ -1,0 +1,249 @@
+import type {
+  HarvestDropNode,
+  HarvestFixtureNode,
+  HarvestMapSite,
+  HarvestSiteId,
+  MasterData,
+  MasterMaterial,
+  MasterSiteLayout,
+  MySekaiState,
+} from '../types/mysekai';
+
+export const HARVEST_SITES: HarvestSiteId[] = [5, 6, 7, 8];
+
+export const SITE_NAMES: Record<HarvestSiteId, string> = {
+  5: '初始空地',
+  6: '心愿沙滩',
+  7: '烂漫花田',
+  8: '忘却之所',
+};
+
+export const SITE_THEME: Record<
+  HarvestSiteId,
+  { bg1: string; bg2: string; accent: string; water: string; path: string }
+> = {
+  5: { bg1: '#6dbb63', bg2: '#8ed27f', accent: '#3b8a4c', water: '#57b8d4', path: '#c7a878' },
+  6: { bg1: '#e8d29a', bg2: '#f5e5b8', accent: '#d9b96a', water: '#4fb3d9', path: '#c9a36b' },
+  7: { bg1: '#e7a6c8', bg2: '#f6c8de', accent: '#d879ad', water: '#74c6d8', path: '#d99a86' },
+  8: { bg1: '#7f8fa6', bg2: '#9aabc0', accent: '#5e6f86', water: '#6fa8c9', path: '#8a95a5' },
+};
+
+export interface AffineCal {
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  e: number;
+  f: number;
+}
+
+// Preserved exact 3-point affine calibrations from public/index.html
+export const BG_CAL: Record<HarvestSiteId, AffineCal> = {
+  5: { a: 0.0603, b: -33.3237, c: 958.8977, d: -33.1724, e: 0.0685, f: 500.4428 },
+  6: { a: 20.539, b: 0.1748, c: 955.8642, d: 0.0421, e: -20.6465, f: 621.7887 },
+  7: { a: -0.2917, b: -24.9333, c: 894.525, d: -24.3208, e: 0.2458, f: 562.4125 },
+  8: { a: 31.3038, b: -6.5589, c: 1345.1316, d: 0.3777, e: -32.578, f: 513.5287 },
+};
+
+export const CALIB_MARKS: Record<HarvestSiteId, Array<[string, number, number]>> = {
+  5: [
+    ['#00f', 4, -11],
+    ['#f00', -1, 10],
+    ['#a0f', -13, 9],
+  ],
+  6: [
+    ['#00f', 1, 20],
+    ['#a0f', -8, 14],
+    ['#f00', 26, 19],
+  ],
+  7: [
+    ['#00f', 1, -2],
+    ['#a0f', 5, -22],
+    ['#f00', -7, -10],
+  ],
+  8: [
+    ['#00f', -3, -7],
+    ['#f00', 7, -3],
+    ['#a0f', -12, -7],
+  ],
+};
+
+export const TYPE_CN: Record<string, string> = {
+  wood: '木材',
+  mineral: '矿石',
+  plant: '植物',
+  birthday_plant: '生日祝福花',
+  toolbox: '工具箱',
+  treasure_box_transport: '宝箱·运输',
+  treasure_box_fixed: '宝箱·固定',
+  other: '其他',
+  driftage: '漂流物',
+  tone: '音色',
+};
+
+export const TYPE_EMOJI: Record<string, string> = {
+  wood: '🌲',
+  mineral: '🪨',
+  plant: '🌸',
+  birthday_plant: '💐',
+  toolbox: '🧰',
+  treasure_box_transport: '🎁',
+  treasure_box_fixed: '🎁',
+  other: '✨',
+  driftage: '🍃',
+  tone: '🎵',
+  '': '❔',
+};
+
+export const EVENT_MATERIALS: MasterMaterial[] = [
+  {
+    id: 201,
+    resourceType: 'material',
+    name: '苍蓝旋律水滴',
+    iconAssetbundleName: 'cn_event_melody_drop_201',
+  },
+];
+
+export interface KeyedMaterial extends MasterMaterial {
+  key: string;
+}
+
+export function resourceKey(d: { resourceType?: string; resourceId: number }): string {
+  return (d.resourceType || 'mysekai_material') + ':' + d.resourceId;
+}
+
+export function dropQuantity(d: { quantity?: number }): number {
+  return typeof d.quantity === 'number' && Number.isFinite(d.quantity) && d.quantity >= 0
+    ? d.quantity
+    : 1;
+}
+
+export function getAllMaterials(master: MasterData | null): KeyedMaterial[] {
+  const base: MasterMaterial[] = [
+    ...EVENT_MATERIALS,
+    ...(master?.mysekaiMaterials || []).map((m) => ({
+      ...m,
+      resourceType: 'mysekai_material',
+    })),
+  ];
+  return base.map((m) => ({
+    ...m,
+    key: resourceKey({ resourceType: m.resourceType, resourceId: m.id }),
+  }));
+}
+
+export function findMaterialByKey(master: MasterData | null, key: string): KeyedMaterial | null {
+  return getAllMaterials(master).find((m) => m.key === key) || null;
+}
+
+export function getSiteLevelId(master: MasterData | null, siteId: number): number | null {
+  const found = (master?.mysekaiSiteLevels || []).find((y) => y.mysekaiSiteId === siteId);
+  return found ? found.id : null;
+}
+
+export function getSiteLayout(master: MasterData | null, levelId: number | null): MasterSiteLayout | null {
+  if (levelId == null) return null;
+  const list = (master?.mysekaiSiteLayouts || []).filter((y) => y.mysekaiSiteLevelId === levelId);
+  return list.find((y) => y.mysekaiLayoutType === 'floor') || list[0] || null;
+}
+
+export function getMapForSite(mysekai: MySekaiState | null, siteId: number): HarvestMapSite | null {
+  const maps = mysekai?.updatedResources?.userMysekaiHarvestMaps;
+  if (!Array.isArray(maps)) return null;
+  return maps.find((x) => x.mysekaiSiteId === siteId) || null;
+}
+
+export function getFixtureType(master: MasterData | null, f: HarvestFixtureNode): string {
+  const id = f.mysekaiSiteHarvestFixtureId || f.mysekaiFixtureId;
+  const def = (master?.mysekaiSiteHarvestFixtures || []).find((x) => x.id === id);
+  return def?.mysekaiSiteHarvestFixtureType || 'other';
+}
+
+export function colorForMaterial(m: MasterMaterial | null): string {
+  switch (m?.mysekaiMaterialType) {
+    case 'wood':
+      return '#b9804b';
+    case 'mineral':
+      return '#9eb1c7';
+    case 'plant':
+      return '#e58cb6';
+    case 'birthday_party':
+      return '#f48fb1';
+    case 'junk':
+      return '#b0bec5';
+    case 'toolbox':
+      return '#8fc7e7';
+    default:
+      return '#87c8e8';
+  }
+}
+
+export interface SiteSummary {
+  dropsCount: number;
+  fixturesCount: number;
+  uniqueResources: number;
+  uniquePoints: number;
+  typeCounts: Record<string, number>;
+  materialCounts: Record<string, number>;
+  presentMaterials: Array<KeyedMaterial & { totalQuantity: number }>;
+  highDropsByPos: Record<string, { x: number; z: number; mat: KeyedMaterial | null; count: number }>;
+}
+
+export function summarizeSite(
+  master: MasterData | null,
+  mysekai: MySekaiState | null,
+  siteId: HarvestSiteId,
+  selectedKeys: string[],
+): SiteSummary {
+  const map = getMapForSite(mysekai, siteId);
+  const fixtures = map?.userMysekaiSiteHarvestFixtures || [];
+  const drops: HarvestDropNode[] = map?.userMysekaiSiteHarvestResourceDrops || [];
+  const typeCounts: Record<string, number> = {};
+  for (const f of fixtures) {
+    const t = getFixtureType(master, f);
+    typeCounts[t] = (typeCounts[t] || 0) + 1;
+  }
+
+  const materialCounts: Record<string, number> = {};
+  const uniquePointKeys = new Set<string>();
+  const uniqueResKeys = new Set<string>();
+  for (const d of drops) {
+    const k = resourceKey(d);
+    uniqueResKeys.add(k);
+    uniquePointKeys.add(`${d.positionX},${d.positionZ}`);
+    materialCounts[k] = (materialCounts[k] || 0) + dropQuantity(d);
+  }
+
+  const mats = getAllMaterials(master);
+  const presentMaterials = mats
+    .filter((m) => materialCounts[m.key] > 0)
+    .map((m) => ({ ...m, totalQuantity: materialCounts[m.key] }));
+
+  const highSet = new Set(selectedKeys);
+  const highDropsByPos: SiteSummary['highDropsByPos'] = {};
+  for (const d of drops) {
+    const k = resourceKey(d);
+    if (!highSet.has(k)) continue;
+    const posKey = `${d.positionX},${d.positionZ}`;
+    if (!highDropsByPos[posKey]) {
+      highDropsByPos[posKey] = {
+        x: d.positionX,
+        z: d.positionZ,
+        mat: mats.find((m) => m.key === k) || null,
+        count: 0,
+      };
+    }
+    highDropsByPos[posKey].count += dropQuantity(d);
+  }
+
+  return {
+    dropsCount: drops.length,
+    fixturesCount: fixtures.length,
+    uniqueResources: uniqueResKeys.size,
+    uniquePoints: uniquePointKeys.size,
+    typeCounts,
+    materialCounts,
+    presentMaterials,
+    highDropsByPos,
+  };
+}

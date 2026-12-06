@@ -1,0 +1,41 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDataDir = path.resolve(__dirname, '..', 'data');
+
+function devDataProxyPlugin() {
+  return {
+    name: 'cn-mysekai-dev-data-proxy',
+    configureServer(server) {
+      server.middlewares.use('/data', (req, res, next) => {
+        const rel = decodeURIComponent((req.url || '/').split('?')[0]).replace(/^\/+/, '');
+        const fp = path.resolve(rootDataDir, rel);
+        if (!fp.startsWith(rootDataDir) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) {
+          next();
+          return;
+        }
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        fs.createReadStream(fp).pipe(res);
+      });
+    },
+  };
+}
+
+export default defineConfig({
+  base: './',
+  plugins: [react(), tailwindcss(), devDataProxyPlugin()],
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    sourcemap: false,
+  },
+  test: {
+    environment: 'node',
+    include: ['src/**/*.test.ts'],
+  },
+});

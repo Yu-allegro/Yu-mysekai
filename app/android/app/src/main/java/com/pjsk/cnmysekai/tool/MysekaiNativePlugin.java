@@ -1,0 +1,294 @@
+package com.pjsk.cnmysekai.tool;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.res.AssetManager;
+import android.net.Uri;
+import androidx.core.content.FileProvider;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import org.json.JSONObject;
+
+@CapacitorPlugin(name = "MysekaiNative")
+public class MysekaiNativePlugin extends Plugin {
+    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+
+    @PluginMethod
+    public void getOtaInfo(PluginCall call) {
+        JSObject ret = new JSObject();
+        Context ctx = getContext();
+        String shellVersion = "1.0.0";
+        try {
+            PackageInfo pInfo = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+            if (pInfo.versionName != null) shellVersion = pInfo.versionName;
+        } catch (Exception ignored) {}
+
+        File activeIndex = new File(ctx.getFilesDir(), "ota/active/index.html");
+        File metaFile = new File(ctx.getFilesDir(), "ota/meta.json");
+        boolean otaActive = false;
+        String otaVersion = null;
+        if (activeIndex.exists() && metaFile.exists()) {
+            try {
+                String raw = readFileText(metaFile);
+                JSONObject meta = new JSONObject(raw);
+                otaVersion = meta.optString("version", null);
+                if (otaVersion != null && !otaVersion.isEmpty()) {
+                    otaActive = true;
+                }
+            } catch (Exception ignored) {}
+        }
+
+        ret.put("shellVersion", shellVersion);
+        ret.put("otaActive", otaActive);
+        if (otaVersion != null) ret.put("otaVersion", otaVersion);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void applyOtaBundle(PluginCall call) {
+        String urlStr = call.getString("url");
+        String authHeader = call.getString("authHeader");
+        String expectedSha = call.getString("expectedSha256", "");
+        String version = call.getString("version", "");
+        boolean includesBg = Boolean.TRUE.equals(call.getBoolean("includesBg", false));
+
+        if (urlStr == null || urlStr.isEmpty() || version == null || version.isEmpty()) {
+            JSObject err = new JSObject();
+            err.put("ok", false);
+            err.put("error", "缺少更新包地址或版本号");
+            call.resolve(err);
+            return;
+        }
+
+        EXECUTOR.execute(() -> {
+            Context ctx = getContext();
+            File otaRoot = new File(ctx.getFilesDir(), "ota");
+            File tmpZip = new File(ctx.getCacheDir(), "ota-bundle-" + System.currentTimeMillis() + ".zip");
+            File staging = new File(otaRoot, "staging-" + System.currentTimeMillis());
+            try {
+                if (!otaRoot.exists()) otaRoot.mkdirs();
+                String actualSha = downloadToFile(urlStr, authHeader, tmpZip);
+                if (expectedSha != null && !expectedSha.isEmpty() && !actualSha.equalsIgnoreCase(expectedSha)) {
+                    throw new IOException("热更新包 SHA-256 校验不匹配");
+                }
+
+                unzipSafe(tmpZip, staging);
+                File idx = new File(staging, "index.html");
+                if (!idx.exists()) {
+                    throw new IOException("热更新包缺少 index.html");
+                }
+
+                if (!includesBg) {
+                    copyBundledBg(ctx.getAssets(), "public/static/bg", new File(staging, "static/bg"));
+                }
+
+                File active = new File(otaRoot, "active");
+                File prev = new File(otaRoot, "prev");
+                if (prev.exists()) deleteRecursive(prev);
+                if (active.exists()) {
+                    if (!active.renameTo(prev)) deleteRecursive(active);
+                }
+                if (!staging.renameTo(active)) {
+                    throw new IOException("切换 OTA 目录失败");
+                }
+                if (prev.exists()) deleteRecursive(prev);
+
+                JSONObject meta = new JSONObject();
+                meta.put("version", version);
+                writeFileText(new File(otaRoot, "meta.json"), meta.toString());
+
+                final String activePath = active.getAbsolutePath();
+                getActivity().runOnUiThread(() -> {
+                    getBridge().setServerBasePath(activePath);
+                    JSObject ok = new JSObject();
+                    ok.put("ok", true);
+                    ok.put("version", version);
+                    call.resolve(ok);
+                });
+            } catch (Exception e) {
+                deleteRecursive(staging);
+                JSObject err = new JSObject();
+                err.put("ok", false);
+                err.put("error", e.getMessage() != null ? e.getMessage() : e.toString());
+                call.resolve(err);
+            } finally {
+                if (tmpZip.exists()) tmpZip.delete();
+            }
+        });
+    }
+
+    @PluginMethod
+    public void downloadAndInstallApk(PluginCall call) {
+        String urlStr = call.getString("url");
+        String authHeader = call.getString("authHeader");
+        String expectedSha = call.getString("expectedSha256", "");
+        String fileName = call.getString("fileName", "update.apk");
+
+        if (urlStr == null || urlStr.isEmpty()) {
+            JSObject err = new JSObject();
+            err.put("ok", false);
+            err.put("error", "缺少 APK 下载地址");
+            call.resolve(err);
+            return;
+        }
+
+        EXECUTOR.execute(() -> {
+            Context ctx = getContext();
+            File updatesDir = new File(ctx.getCacheDir(), "updates");
+            if (!updatesDir.exists()) updatesDir.mkdirs();
+            String safeName = new File(fileName).getName();
+            File apkFile = new File(updatesDir, safeName);
+            try {
+                String actualSha = downloadToFile(urlStr, authHeader, apkFile);
+                if (expectedSha != null && !expectedSha.isEmpty() && !actualSha.equalsIgnoreCase(expectedSha)) {
+                    apkFile.delete();
+                    throw new IOException("APK SHA-256 校验失败");
+                }
+                Uri contentUri = FileProvider.getUriForFile(
+                    ctx,
+                    ctx.getPackageName() + ".fileprovider",
+                    apkFile
+                );
+                Intent intent = new Intent(Intent.ACTION_VIEW);
+                intent.setDataAndType(contentUri, "application/vnd.android.package-archive");
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(intent);
+
+                JSObject ok = new JSObject();
+                ok.put("ok", true);
+                call.resolve(ok);
+            } catch (Exception e) {
+                JSObject err = new JSObject();
+                err.put("ok", false);
+                err.put("error", e.getMessage() != null ? e.getMessage() : e.toString());
+                call.resolve(err);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void resetOta(PluginCall call) {
+        Context ctx = getContext();
+        File otaRoot = new File(ctx.getFilesDir(), "ota");
+        deleteRecursive(otaRoot);
+        getActivity().runOnUiThread(() -> {
+            getBridge().setServerBasePath("public");
+            JSObject ok = new JSObject();
+            ok.put("ok", true);
+            call.resolve(ok);
+        });
+    }
+
+    private static String downloadToFile(String urlStr, String authHeader, File dest) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(60000);
+        if (authHeader != null && !authHeader.isEmpty()) {
+            conn.setRequestProperty("Authorization", authHeader);
+        }
+        int code = conn.getResponseCode();
+        if (code < 200 || code >= 300) {
+            throw new IOException("HTTP " + code);
+        }
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new BufferedInputStream(conn.getInputStream());
+             FileOutputStream fos = new FileOutputStream(dest);
+             BufferedOutputStream out = new BufferedOutputStream(fos)) {
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                md.update(buf, 0, n);
+                out.write(buf, 0, n);
+            }
+        } finally {
+            conn.disconnect();
+        }
+        byte[] digest = md.digest();
+        StringBuilder sb = new StringBuilder();
+        for (byte b : digest) sb.append(String.format("%02x", b));
+        return sb.toString();
+    }
+
+    private static void unzipSafe(File zipFile, File destDir) throws IOException {
+        if (!destDir.exists()) destDir.mkdirs();
+        String canonicalDest = destDir.getCanonicalPath() + File.separator;
+        try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zipFile)))) {
+            ZipEntry entry;
+            byte[] buf = new byte[16384];
+            while ((entry = zis.getNextEntry()) != null) {
+                if (entry.isDirectory()) continue;
+                File target = new File(destDir, entry.getName());
+                if (!target.getCanonicalPath().startsWith(canonicalDest)) {
+                    throw new IOException("非法路径: " + entry.getName());
+                }
+                File parent = target.getParentFile();
+                if (parent != null && !parent.exists()) parent.mkdirs();
+                try (BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(target))) {
+                    int n;
+                    while ((n = zis.read(buf)) != -1) out.write(buf, 0, n);
+                }
+                zis.closeEntry();
+            }
+        }
+    }
+
+    private static void copyBundledBg(AssetManager am, String assetDir, File outDir) throws IOException {
+        String[] list = am.list(assetDir);
+        if (list == null || list.length == 0) return;
+        if (!outDir.exists()) outDir.mkdirs();
+        for (String name : list) {
+            String assetPath = assetDir + "/" + name;
+            File outFile = new File(outDir, name);
+            try (InputStream in = am.open(assetPath);
+                 FileOutputStream out = new FileOutputStream(outFile)) {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+            }
+        }
+    }
+
+    private static void deleteRecursive(File f) {
+        if (!f.exists()) return;
+        if (f.isDirectory()) {
+            File[] children = f.listFiles();
+            if (children != null) {
+                for (File c : children) deleteRecursive(c);
+            }
+        }
+        f.delete();
+    }
+
+    private static String readFileText(File f) throws IOException {
+        try (FileInputStream fis = new FileInputStream(f)) {
+            byte[] data = new byte[(int) f.length()];
+            int read = fis.read(data);
+            return new String(data, 0, Math.max(0, read), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static void writeFileText(File f, String content) throws IOException {
+        try (FileOutputStream fos = new FileOutputStream(f)) {
+            fos.write(content.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+}

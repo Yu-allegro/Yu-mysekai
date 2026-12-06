@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { decodeConfigToken, encodeConfigToken, parseServerJsonObject } from './configImport';
+
+describe('configImport', () => {
+  it('extracts only assets_http from server.json and ignores SSH credentials', () => {
+    const parsed = parseServerJsonObject({
+      host: '192.0.2.10',
+      user: 'root',
+      password: 'ssh-root-password-must-not-be-used',
+      host_key_sha256: 'abc123',
+      assets_http: {
+        base: 'http://192.0.2.10:8000/',
+        user: 'pjsk',
+        password: 'http-web-auth-password',
+      },
+    });
+    expect(parsed.serverUrl).toBe('http://192.0.2.10:8000');
+    expect(parsed.username).toBe('pjsk');
+    expect(parsed.password).toBe('http-web-auth-password');
+  });
+
+  it('rejects server.json lacking assets_http instead of falling back to SSH password', () => {
+    expect(() =>
+      parseServerJsonObject({
+        host: '192.0.2.10',
+        user: 'root',
+        password: 'ssh-password',
+        host_key_sha256: 'abc123',
+      }),
+    ).toThrow(/assets_http/);
+  });
+
+  it('round-trips portable config tokens cleanly', () => {
+    const token = encodeConfigToken({
+      serverUrl: 'http://192.0.2.10:8000',
+      username: 'pjsk',
+      password: 'p@ss!#中文123',
+      updateManifestUrl: '',
+    });
+    expect(token.startsWith('mysekai-cfg:')).toBe(true);
+    const decoded = decodeConfigToken(token);
+    expect(decoded.serverUrl).toBe('http://192.0.2.10:8000');
+    expect(decoded.username).toBe('pjsk');
+    expect(decoded.password).toBe('p@ss!#中文123');
+  });
+});

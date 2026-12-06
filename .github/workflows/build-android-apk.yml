@@ -1,0 +1,56 @@
+name: Build Android APK & OTA Bundle
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install app dependencies
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: npm --prefix app ci
+
+      - name: Build web assets and sync Capacitor Android
+        run: npm --prefix app run cap:sync
+
+      - name: Build Android APK
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Build lightweight OTA web bundle
+        run: node scripts/build-ota.mjs --skip-build
+
+      - name: Rename APK output
+        run: |
+          mkdir -p releases
+          cp app/android/app/build/outputs/apk/debug/app-debug.apk releases/cn-mysekai-tool.apk
+
+      - name: Upload APK & OTA artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cn-mysekai-android-and-ota
+          path: |
+            releases/cn-mysekai-tool.apk
+            releases/web-bundle-*.zip
+            releases/manifest.json

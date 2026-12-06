@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">烤森资源工具</string>
+    <string name="title_activity_main">烤森资源工具</string>
+    <string name="package_name">com.pjsk.cnmysekai.tool</string>
+    <string name="custom_url_scheme">com.pjsk.cnmysekai.tool</string>
+</resources>

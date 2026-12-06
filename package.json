@@ -1,0 +1,20 @@
+{
+  "name": "cn-mysekai-tool",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "sync-master": "node prepare-master.js",
+    "sync-icons": "node dl_icons.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "http-mitm-proxy": "^1.1.0",
+    "node-forge": "^1.4.0",
+    "puppeteer-core": "^25.8.0"
+  }
+}
