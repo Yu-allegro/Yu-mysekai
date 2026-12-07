@@ -15,13 +15,13 @@ export function ThemePicker({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-end p-3 sm:p-5 bg-black/30 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-start justify-end safe-modal-overlay bg-black/30 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-label="主题色与外观设置"
-        className="glass-thick w-full max-w-md rounded-3xl p-5 max-h-[85vh] overflow-y-auto text-[var(--md-on-surface)]"
+        className="glass-thick w-full max-w-md rounded-3xl p-5 max-h-full overflow-y-auto text-[var(--md-on-surface)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">

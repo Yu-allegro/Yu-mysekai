@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const AdmZip = require('adm-zip');
+const { resolveSuiteUid, uploadSuiteToHaruki } = require('./harukiUpload.cjs');
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -42,6 +43,7 @@ function userPaths() {
     configFile: path.join(base, 'config.json'),
     dataDir: path.join(base, 'data'),
     stateFile: path.join(base, 'data', 'mysekai-state.json'),
+    harukiStateFile: path.join(base, 'data', 'haruki-upload-state.json'),
     archivesDir: path.join(base, 'archives'),
     otaDir: path.join(base, 'ota'),
     otaMetaFile: path.join(base, 'ota', 'meta.json'),
@@ -93,6 +95,8 @@ function loadConfigFromDisk() {
     archiveSuite: true,
     updateManifestUrl: '',
     harukiUid: '',
+    harukiAutoUpload: false,
+    harukiUploadCode: '',
   };
   try {
     if (!fs.existsSync(configFile)) return defaults;
@@ -101,10 +105,15 @@ function loadConfigFromDisk() {
     if (!password && raw.passwordEnc && safeStorage.isEncryptionAvailable()) {
       password = safeStorage.decryptString(Buffer.from(raw.passwordEnc, 'base64'));
     }
+    let harukiUploadCode = raw.harukiUploadCode || '';
+    if (!harukiUploadCode && raw.harukiUploadCodeEnc && safeStorage.isEncryptionAvailable()) {
+      harukiUploadCode = safeStorage.decryptString(Buffer.from(raw.harukiUploadCodeEnc, 'base64'));
+    }
     return {
       ...defaults,
       ...raw,
       password,
+      harukiUploadCode,
     };
   } catch {
     return defaults;
@@ -120,12 +129,22 @@ function saveConfigToDisk(cfg) {
     archiveSuite: Boolean(cfg.archiveSuite),
     updateManifestUrl: cfg.updateManifestUrl || '',
     harukiUid: cfg.harukiUid || '',
+    harukiAutoUpload: Boolean(cfg.harukiAutoUpload),
   };
   if (cfg.password) {
     if (safeStorage.isEncryptionAvailable()) {
       toSave.passwordEnc = safeStorage.encryptString(cfg.password).toString('base64');
     } else {
       toSave.password = cfg.password;
+    }
+  }
+  if (cfg.harukiUploadCode) {
+    if (safeStorage.isEncryptionAvailable()) {
+      toSave.harukiUploadCodeEnc = safeStorage
+        .encryptString(cfg.harukiUploadCode)
+        .toString('base64');
+    } else {
+      toSave.harukiUploadCode = cfg.harukiUploadCode;
     }
   }
   fs.writeFileSync(configFile, JSON.stringify(toSave, null, 2), 'utf-8');
@@ -361,7 +380,7 @@ app.whenReady().then(() => {
       }
       const text = await res.text();
       const parsed = JSON.parse(text);
-      const { dataDir, stateFile, archivesDir } = userPaths();
+      const { dataDir, stateFile, harukiStateFile, archivesDir } = userPaths();
       fs.mkdirSync(dataDir, { recursive: true });
       if (fs.existsSync(stateFile)) {
         fs.copyFileSync(stateFile, path.join(dataDir, `mysekai-state.json.bak-${formatStamp()}`));
@@ -369,29 +388,101 @@ app.whenReady().then(() => {
       }
       fs.writeFileSync(stateFile, text, 'utf-8');
 
+      const uploadCode = (cfg.harukiUploadCode || '').trim();
+      const shouldAutoUpload = Boolean(cfg.harukiAutoUpload && uploadCode);
+      const shouldFetchSuite = Boolean(cfg.archiveSuite || shouldAutoUpload);
+
+      let suiteBuf = null;
       let suitePath;
       let suiteWarning;
-      if (cfg.archiveSuite) {
+      if (shouldFetchSuite) {
         try {
           const sRes = await fetch(`${base}/suite-latest.bin`, { signal: AbortSignal.timeout(60000) });
           if (sRes.ok) {
             const buf = Buffer.from(await sRes.arrayBuffer());
             if (buf.length >= 1000) {
-              fs.mkdirSync(archivesDir, { recursive: true });
-              const fn = `cn-${uid}-suite-${formatStamp()}.bin`;
-              const full = path.join(archivesDir, fn);
-              fs.writeFileSync(full, buf);
-              suitePath = fn;
+              suiteBuf = buf;
+              if (cfg.archiveSuite) {
+                fs.mkdirSync(archivesDir, { recursive: true });
+                const fn = `cn-${uid}-suite-${formatStamp()}.bin`;
+                const full = path.join(archivesDir, fn);
+                fs.writeFileSync(full, buf);
+                suitePath = fn;
+              }
+            } else {
+              suiteWarning = `suite-latest.bin 过小（${buf.length} 字节）`;
             }
+          } else {
+            suiteWarning = `拉取 suite-latest.bin 失败 (HTTP ${sRes.status})`;
           }
         } catch (err) {
-          suiteWarning = String(err);
+          suiteWarning = err instanceof Error ? err.message : String(err);
         }
       }
 
-      return { ok: true, state: parsed, metaText, suitePath, suiteWarning };
+      let harukiUpload;
+      if (shouldAutoUpload) {
+        if (suiteBuf) {
+          const resolvedUid = resolveSuiteUid(metaText, cfg.harukiUid) || '';
+          harukiUpload = await uploadSuiteToHaruki({
+            bytes: suiteBuf,
+            uid: resolvedUid,
+            uploadCode,
+            force: false,
+            stateFile: harukiStateFile,
+          });
+        } else {
+          harukiUpload = {
+            status: 'error',
+            message: suiteWarning || '服务器上尚未抓到有效的 suite-latest.bin',
+          };
+        }
+      }
+
+      return { ok: true, state: parsed, metaText, suitePath, suiteWarning, harukiUpload };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle('haruki:uploadSuite', async (_ev, cfg, opts) => {
+    const base = (cfg?.serverUrl || '').trim().replace(/\/+$/, '');
+    if (!base) {
+      return { status: 'error', message: '请先填写服务器地址，或读取 server.json' };
+    }
+    const uploadCode = (cfg?.harukiUploadCode || '').trim();
+    if (!uploadCode) {
+      return { status: 'error', message: '请先填写 Haruki 上传码' };
+    }
+
+    let metaText = '';
+    try {
+      const metaRes = await fetch(`${base}/suite-meta.txt`, { signal: AbortSignal.timeout(15000) });
+      if (metaRes.ok) metaText = await metaRes.text();
+    } catch {
+      // optional metadata
+    }
+
+    try {
+      const sRes = await fetch(`${base}/suite-latest.bin`, { signal: AbortSignal.timeout(60000) });
+      if (!sRes.ok) {
+        return { status: 'error', message: `拉取 suite-latest.bin 失败 (HTTP ${sRes.status})` };
+      }
+      const buf = Buffer.from(await sRes.arrayBuffer());
+      const resolvedUid = resolveSuiteUid(metaText, cfg?.harukiUid) || '';
+      const { harukiStateFile } = userPaths();
+      return await uploadSuiteToHaruki({
+        bytes: buf,
+        uid: resolvedUid,
+        uploadCode,
+        force: opts?.force !== false,
+        stateFile: harukiStateFile,
+      });
+    } catch (err) {
+      return {
+        status: 'error',
+        message: err instanceof Error ? err.message : String(err),
+      };
     }
   });
 

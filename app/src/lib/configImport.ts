@@ -5,6 +5,9 @@ export interface ImportedServerConfig {
   username?: string;
   password?: string;
   updateManifestUrl?: string;
+  harukiUid?: string;
+  harukiAutoUpload?: boolean;
+  harukiUploadCode?: string;
 }
 
 const TOKEN_PREFIX = 'mysekai-cfg:';
@@ -50,6 +53,15 @@ export function parseServerJsonObject(obj: unknown): ImportedServerConfig {
     if (typeof rec.updateManifestUrl === 'string' && rec.updateManifestUrl.trim()) {
       out.updateManifestUrl = rec.updateManifestUrl.trim();
     }
+    if (typeof rec.harukiUid === 'string' && rec.harukiUid.trim()) {
+      out.harukiUid = rec.harukiUid.trim();
+    }
+    if (typeof rec.harukiAutoUpload === 'boolean') {
+      out.harukiAutoUpload = rec.harukiAutoUpload;
+    }
+    if (typeof rec.harukiUploadCode === 'string' && rec.harukiUploadCode.trim()) {
+      out.harukiUploadCode = rec.harukiUploadCode.trim();
+    }
     if (!out.serverUrl && !out.username) {
       throw new Error('未找到有效的服务器地址或用户名');
     }
@@ -73,13 +85,23 @@ function base64ToBytes(b64: string): Uint8Array {
 }
 
 export function encodeConfigToken(
-  cfg: Pick<AppConfig, 'serverUrl' | 'username' | 'password' | 'updateManifestUrl'>,
+  cfg: Pick<
+    AppConfig,
+    'serverUrl' | 'username' | 'password' | 'updateManifestUrl' | 'harukiUid' | 'harukiAutoUpload' | 'harukiUploadCode'
+  > |
+    (Pick<AppConfig, 'serverUrl' | 'username' | 'password' | 'updateManifestUrl'> &
+      Partial<Pick<AppConfig, 'harukiUid' | 'harukiAutoUpload' | 'harukiUploadCode'>>),
 ): string {
   const payload: ImportedServerConfig = {
     serverUrl: (cfg.serverUrl || '').trim().replace(/\/+$/, ''),
     username: (cfg.username || '').trim(),
     password: cfg.password || '',
     ...(cfg.updateManifestUrl?.trim() ? { updateManifestUrl: cfg.updateManifestUrl.trim() } : {}),
+    ...(cfg.harukiUid?.trim() ? { harukiUid: cfg.harukiUid.trim() } : {}),
+    ...(typeof cfg.harukiAutoUpload === 'boolean' && cfg.harukiAutoUpload
+      ? { harukiAutoUpload: true }
+      : {}),
+    ...(cfg.harukiUploadCode?.trim() ? { harukiUploadCode: cfg.harukiUploadCode.trim() } : {}),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(payload));
   return TOKEN_PREFIX + bytesToBase64(bytes);

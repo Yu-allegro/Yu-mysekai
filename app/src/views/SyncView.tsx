@@ -19,7 +19,8 @@ import {
 import { useApp } from '../context/AppContext';
 import { decodeConfigToken, encodeConfigToken, parseServerJsonObject } from '../lib/configImport';
 import { platformAPI, resolveManifestUrl } from '../lib/platform';
-import type { AppConfig, UpdateCheckResult } from '../types/mysekai';
+import { formatStateTimeFull } from '../lib/timeFormat';
+import type { AppConfig, HarukiUploadResult, UpdateCheckResult } from '../types/mysekai';
 
 export function SyncView() {
   const {
@@ -38,11 +39,14 @@ export function SyncView() {
 
   const [form, setForm] = useState<AppConfig>(config);
   const [showPwd, setShowPwd] = useState(false);
+  const [showHarukiCode, setShowHarukiCode] = useState(false);
   const [savedNotice, setSavedNotice] = useState('');
   const [showTokenPaste, setShowTokenPaste] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
   const [persistImport, setPersistImport] = useState(true);
   const [importMsg, setImportMsg] = useState('');
+  const [uploadingHaruki, setUploadingHaruki] = useState(false);
+  const [harukiUploadNotice, setHarukiUploadNotice] = useState<HarukiUploadResult | null>(null);
 
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateCheck, setUpdateCheck] = useState<UpdateCheckResult | null>(null);
@@ -88,7 +92,7 @@ export function SyncView() {
     const token = encodeConfigToken(form);
     try {
       await navigator.clipboard.writeText(token);
-      setSavedNotice('已复制配置口令（含密码，仅限发给自己手机 APK，勿公开）');
+      setSavedNotice('已复制配置口令（含服务器密码与 Haruki 上传码，仅限发给自己设备，勿公开）');
     } catch {
       setTokenInput(token);
       setShowTokenPaste(true);
@@ -106,6 +110,13 @@ export function SyncView() {
         ...(imported.username !== undefined ? { username: imported.username } : {}),
         ...(imported.password !== undefined ? { password: imported.password } : {}),
         ...(imported.updateManifestUrl ? { updateManifestUrl: imported.updateManifestUrl } : {}),
+        ...(imported.harukiUid !== undefined ? { harukiUid: imported.harukiUid } : {}),
+        ...(imported.harukiAutoUpload !== undefined
+          ? { harukiAutoUpload: imported.harukiAutoUpload }
+          : {}),
+        ...(imported.harukiUploadCode !== undefined
+          ? { harukiUploadCode: imported.harukiUploadCode }
+          : {}),
       };
       setForm(next);
       await saveConfig(next);
@@ -210,6 +221,18 @@ export function SyncView() {
     setTimeout(() => window.location.reload(), 500);
   };
 
+  const handleUploadHarukiNow = async () => {
+    await saveConfig(form);
+    setUploadingHaruki(true);
+    setHarukiUploadNotice(null);
+    try {
+      const res = await platformAPI.uploadSuiteToHaruki(form, { force: true });
+      setHarukiUploadNotice(res);
+    } finally {
+      setUploadingHaruki(false);
+    }
+  };
+
   const uid = (form.harukiUid || '').trim();
   const harukiMysekaiUrl = uid
     ? `https://haruki.seiunx.com/public/cn/mysekai/${encodeURIComponent(uid)}`
@@ -225,7 +248,7 @@ export function SyncView() {
       : updateCheck?.manifest?.shells?.win;
 
   return (
-    <div className="h-full overflow-y-auto px-3 sm:px-6 pb-8 pt-2">
+    <div className="h-full overflow-y-auto px-3 sm:px-6 safe-scroll-view pt-2">
       <div className="max-w-5xl mx-auto space-y-4">
         {/* Card 1: Server HTTP Sync */}
         <section className="rounded-3xl p-5 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] shadow-xs space-y-4">
@@ -258,7 +281,7 @@ export function SyncView() {
                 type="button"
                 id="syncCopyTokenBtn"
                 onClick={() => void handleCopyToken()}
-                title="生成包含当前地址与 web_auth 的配置口令，便于粘贴到手机 APK"
+                title="生成包含服务器地址、web_auth 与 Haruki 上传设置的口令，便于粘贴到手机 APK"
                 className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] flex items-center gap-1.5 cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
@@ -370,14 +393,30 @@ export function SyncView() {
             </label>
 
             <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-1">
-              <label className="inline-flex items-center gap-2 text-xs text-[var(--md-on-surface-variant)] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.archiveSuite}
-                  onChange={(e) => setForm({ ...form, archiveSuite: e.target.checked })}
-                />
-                <span>同步时顺带留档 `suite-latest.bin`（仅桌面端）</span>
-              </label>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <label className="inline-flex items-center gap-2 text-xs text-[var(--md-on-surface-variant)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.archiveSuite}
+                    onChange={(e) => setForm({ ...form, archiveSuite: e.target.checked })}
+                  />
+                  <span>同步时顺带留档 `suite-latest.bin`（仅桌面端）</span>
+                </label>
+
+                <label className="inline-flex items-center gap-2 text-xs text-[var(--md-on-surface-variant)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.harukiAutoUpload}
+                    onChange={(e) => setForm({ ...form, harukiAutoUpload: e.target.checked })}
+                  />
+                  <span>
+                    同步时自动上传 Suite 到 Haruki 工具箱
+                    {form.harukiAutoUpload && !form.harukiUploadCode.trim() && (
+                      <span className="ml-1 text-[var(--md-warn)]">(需在下方填写上传码)</span>
+                    )}
+                  </span>
+                </label>
+              </div>
 
               <div className="flex items-center gap-2">
                 <button
@@ -411,10 +450,28 @@ export function SyncView() {
               {lastSyncResult && (
                 <div className={lastSyncResult.ok ? 'text-[var(--md-ok)]' : 'text-[var(--md-danger)]'}>
                   {lastSyncResult.ok
-                    ? `同步成功！当前数据时间：${mysekai?.updatedAt || '刚刚'}${
+                    ? `同步成功！当前数据时间：${formatStateTimeFull(mysekai) || '刚刚'}${
                         lastSyncResult.suitePath ? ` · 已留档 ${lastSyncResult.suitePath}` : ''
                       }`
                     : `同步失败：${lastSyncResult.error}`}
+                </div>
+              )}
+              {lastSyncResult?.harukiUpload && (
+                <div
+                  className={
+                    lastSyncResult.harukiUpload.status === 'error'
+                      ? 'text-[var(--md-danger)]'
+                      : lastSyncResult.harukiUpload.status === 'skipped'
+                        ? 'text-[var(--md-on-surface-variant)]'
+                        : 'text-[var(--md-ok)]'
+                  }
+                >
+                  Haruki Suite：{lastSyncResult.harukiUpload.message}
+                  {lastSyncResult.harukiUpload.uid ? `（UID ${lastSyncResult.harukiUpload.uid}` : ''}
+                  {lastSyncResult.harukiUpload.bytes
+                    ? ` · ${(lastSyncResult.harukiUpload.bytes / 1048576).toFixed(2)} MB`
+                    : ''}
+                  {lastSyncResult.harukiUpload.uid ? '）' : ''}
                 </div>
               )}
               {lastSyncResult?.metaText && (
@@ -429,7 +486,7 @@ export function SyncView() {
         {/* Card 2: Local Import + Haruki */}
         <section className="rounded-3xl p-5 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] shadow-xs space-y-4">
           <div>
-            <h2 className="text-base font-bold">本地 JSON 导入与 Haruki 抓包直链</h2>
+            <h2 className="text-base font-bold">本地 JSON 导入与 Haruki 工具箱</h2>
             <p className="text-xs text-[var(--md-on-surface-variant)] mt-0.5">
               支持导入完整 `mysekai-state.json` 或仅含蓝图/对话字段的 Haruki Suite JSON
             </p>
@@ -452,6 +509,67 @@ export function SyncView() {
             </label>
 
             {importMsg && <span className="text-xs text-[var(--md-primary)] font-semibold">{importMsg}</span>}
+          </div>
+
+          <div className="pt-3 border-t border-[var(--md-outline-variant)] space-y-2.5 text-xs">
+            <div>
+              <div className="font-bold text-[var(--md-on-surface)]">
+                Haruki 工具箱自动上传（iOS 上传码通道）
+              </div>
+              <p className="text-[var(--md-on-surface-variant)] mt-0.5">
+                在 Haruki 工具箱「上传数据 → iOS 模块」复制上传码，国服账号需先在 Haruki 绑定；有新抓包才上传，自动 SHA-256 去重
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-[220px] max-w-md">
+                <input
+                  type={showHarukiCode ? 'text' : 'password'}
+                  value={form.harukiUploadCode}
+                  onChange={(e) => setForm({ ...form, harukiUploadCode: e.target.value })}
+                  placeholder="粘贴 Haruki iOS 上传码（本机加密保存）"
+                  autoComplete="off"
+                  className="w-full h-9 pl-3 pr-9 rounded-xl text-xs bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)] outline-none focus:border-[var(--md-primary)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowHarukiCode((v) => !v)}
+                  aria-label="显示或隐藏 Haruki 上传码"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[var(--md-on-surface-variant)] cursor-pointer"
+                >
+                  {showHarukiCode ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleUploadHarukiNow()}
+                disabled={uploadingHaruki}
+                className="h-9 px-4 rounded-xl text-xs font-bold bg-[var(--md-primary)] text-[var(--md-on-primary)] hover:brightness-105 flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${uploadingHaruki ? 'animate-spin' : ''}`} />
+                {uploadingHaruki ? '正在上传…' : '立即上传当前 Suite 到 Haruki'}
+              </button>
+            </div>
+
+            {harukiUploadNotice && (
+              <div
+                className={`rounded-xl px-3 py-2 font-semibold ${
+                  harukiUploadNotice.status === 'error'
+                    ? 'bg-[var(--md-danger-container,rgba(220,38,38,0.1))] text-[var(--md-danger)]'
+                    : harukiUploadNotice.status === 'skipped'
+                      ? 'bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)]'
+                      : 'bg-[var(--md-ok-container)] text-[var(--md-ok)]'
+                }`}
+              >
+                {harukiUploadNotice.message}
+                {harukiUploadNotice.uid ? `（UID ${harukiUploadNotice.uid}` : ''}
+                {harukiUploadNotice.bytes
+                  ? ` · ${(harukiUploadNotice.bytes / 1048576).toFixed(2)} MB`
+                  : ''}
+                {harukiUploadNotice.uid ? '）' : ''}
+              </div>
+            )}
           </div>
 
           <div className="pt-3 border-t border-[var(--md-outline-variant)] flex flex-wrap items-center gap-2.5 text-xs">

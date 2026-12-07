@@ -176,6 +176,18 @@ export interface MySekaiState {
   [key: string]: unknown;
 }
 
+export type HarukiUploadStatus = 'uploaded' | 'accepted' | 'skipped' | 'error';
+
+export interface HarukiUploadResult {
+  status: HarukiUploadStatus;
+  message: string;
+  uid?: string;
+  bytes?: number;
+  sha256?: string;
+  chunks?: number;
+  uploadedAt?: string;
+}
+
 export interface AppConfig {
   serverUrl: string;
   username: string;
@@ -183,6 +195,8 @@ export interface AppConfig {
   archiveSuite: boolean;
   updateManifestUrl: string;
   harukiUid: string;
+  harukiAutoUpload: boolean;
+  harukiUploadCode: string;
 }
 
 export interface SyncResult {
@@ -191,6 +205,7 @@ export interface SyncResult {
   metaText?: string;
   suitePath?: string;
   suiteWarning?: string;
+  harukiUpload?: HarukiUploadResult;
   error?: string;
 }
 

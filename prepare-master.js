@@ -3,7 +3,7 @@
  * then download any missing material icons via dl_icons.js.
  *
  * Primary source: kotori8823/sekai-sc-master-db (1-minute polling mirror)
- * Fallback source: StarMoe-org/moesekai-masterdata-cn
+ * Fallback sources: StarMoe-org/moesekai-masterdata-cn, Team-Haruki/haruki-sekai-sc-master
  */
 const fs = require('fs');
 const path = require('path');
@@ -30,7 +30,25 @@ const REMOTE_SOURCES = [
     baseUrl: 'https://raw.githubusercontent.com/StarMoe-org/moesekai-masterdata-cn/main/master/',
     versionsUrl: null,
   },
+  {
+    name: 'Team-Haruki/haruki-sekai-sc-master',
+    baseUrl: 'https://raw.githubusercontent.com/Team-Haruki/haruki-sekai-sc-master/main/master/',
+    versionsUrl: 'https://raw.githubusercontent.com/Team-Haruki/haruki-sekai-sc-master/main/versions/current_version.json',
+  },
 ];
+
+/** Normalize version metadata across snake_case (kotori8823) and camelCase (Team-Haruki) schemas. */
+function normalizeVersionInfo(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+  const out = { ...v };
+  if (out.data_version == null && typeof out.dataVersion === 'string') {
+    out.data_version = out.dataVersion;
+  }
+  if (out.asset_version == null && typeof out.assetVersion === 'string') {
+    out.asset_version = out.assetVersion;
+  }
+  return out;
+}
 
 const MASTER_OUT_DIR = path.join(__dirname, 'public', 'master');
 const MASTER_OUT_PATH = path.join(MASTER_OUT_DIR, 'master.json');
@@ -108,7 +126,7 @@ async function loadFromRemote() {
     try {
       const v = await fetchJson(src.versionsUrl);
       if (v && typeof v === 'object' && !Array.isArray(v)) {
-        versions = v;
+        versions = normalizeVersionInfo(v);
         break;
       }
     } catch (err) {
@@ -178,7 +196,17 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(`ERROR: ${err.message}`);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(`ERROR: ${err.message}`);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = {
+  TABLES,
+  REMOTE_SOURCES,
+  normalizeVersionInfo,
+  fetchTableWithFallback,
+  loadFromRemote,
+};

@@ -19,9 +19,17 @@ const includeBg = args.includes('--include-bg');
 const skipBuild = args.includes('--skip-build');
 const syncMaster = args.includes('--sync-master');
 const verFlagIdx = args.indexOf('--version');
+const changelogFlagIdx = args.indexOf('--changelog');
 const pkg = JSON.parse(fs.readFileSync(path.join(appDir, 'package.json'), 'utf-8'));
 const version =
   verFlagIdx !== -1 && args[verFlagIdx + 1] ? args[verFlagIdx + 1] : pkg.version || '1.0.0';
+const customChangelog =
+  changelogFlagIdx !== -1 && args[changelogFlagIdx + 1]
+    ? args[changelogFlagIdx + 1]
+        .split(';')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : null;
 
 if (syncMaster) {
   execFileSync(process.execPath, [path.join(rootDir, 'prepare-master.js')], {
@@ -132,10 +140,10 @@ const manifest = {
   webSize: zipBuffer.length,
   includesBg: includeBg,
   releasedAt: new Date().toISOString(),
-  changelog: [
-    'Moesekai MD3 Expressive UI 与 26 角色动态主题色',
-    '对话与家具检查增强版（4 态家具判定、优先摆放推荐、角色进度总览、分类与分页）',
-    '应用内一键数据同步与双层 OTA 自更新',
+  changelog: customChangelog ?? [
+    '修复手机端顶栏与系统状态栏/灵动岛胶囊重叠、底部导航栏与缩放按钮重叠的排版适配问题',
+    '新增 Android WebView 安全区动态兜底（safe-area-inset），全面适配全面屏与手势条',
+    '优化移动端筛选抽屉、采集点详情弹窗与设置弹窗的边距与高度限制',
   ],
   shells,
 };

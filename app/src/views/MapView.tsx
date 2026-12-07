@@ -535,7 +535,7 @@ export function MapView() {
                 type="button"
                 data-site={id}
                 onClick={() => switchSite(id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
+                className={`px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
                   active
                     ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)] shadow-xs'
                     : 'text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)]'
@@ -587,7 +587,10 @@ export function MapView() {
       </div>
 
       {/* Zoom Controls (bottom-left) */}
-      <div className="absolute bottom-4 left-3 z-10 flex items-center gap-1.5 glass rounded-full p-1">
+      <div
+        data-map-zoom="true"
+        className="absolute map-zoom-controls left-3 z-10 flex items-center gap-1.5 glass rounded-full p-1"
+      >
         <button
           type="button"
           onClick={() => zoomBy(1.25)}
@@ -619,7 +622,7 @@ export function MapView() {
       {drawerOpen && (
         <aside
           aria-label="材料筛选与站点统计"
-          className="glass-thick absolute z-20 left-3 right-3 bottom-3 max-h-[58vh] md:left-auto md:right-3 md:top-16 md:bottom-4 md:w-80 md:max-h-none rounded-3xl p-4 flex flex-col overflow-hidden"
+          className="glass-thick absolute z-20 left-3 right-3 map-filter-drawer md:left-auto md:right-3 md:top-16 md:w-80 rounded-3xl p-4 flex flex-col overflow-hidden"
         >
           <div className="flex items-center justify-between mb-3">
             <div>
@@ -792,7 +795,7 @@ export function MapView() {
         <section
           role="dialog"
           aria-label="采集点详情"
-          className="tip glass-thick fixed z-30 bottom-20 md:bottom-5 left-3 right-3 sm:left-auto sm:right-5 sm:w-80 rounded-3xl p-4"
+          className="tip glass-thick fixed z-40 map-inspector-tip left-3 right-3 sm:left-auto sm:right-5 sm:w-80 max-h-[60dvh] overflow-y-auto rounded-3xl p-4"
         >
           <div className="flex items-start justify-between gap-2 mb-2">
             <div className="flex items-center gap-2.5">

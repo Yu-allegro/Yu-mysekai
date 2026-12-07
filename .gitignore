@@ -39,6 +39,5 @@ pull_latest.py
 test_pull_latest.py
 test-event-drop.cjs
 scripts/deploy_server_v2.py
-scripts/SERVER-UPDATES-GUIDE.md
 
 SERVER-README.md

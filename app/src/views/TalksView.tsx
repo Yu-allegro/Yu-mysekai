@@ -94,7 +94,7 @@ export function TalksView() {
   const visibleCount = Math.min(limit, listItems.length);
 
   return (
-    <div className="h-full overflow-y-auto px-3 sm:px-6 pb-8 pt-2">
+    <div className="h-full overflow-y-auto px-3 sm:px-6 safe-scroll-view pt-2">
       <div className="max-w-7xl mx-auto space-y-4">
         {/* Top KPI Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

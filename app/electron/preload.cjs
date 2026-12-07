@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('mysekaiDesktop', {
   loadCachedState: () => ipcRenderer.invoke('state:load'),
   saveCachedState: (stateObj) => ipcRenderer.invoke('state:save', stateObj),
   syncFromServer: (cfg) => ipcRenderer.invoke('sync:pull', cfg),
+  uploadSuiteToHaruki: (cfg, opts) => ipcRenderer.invoke('haruki:uploadSuite', cfg, opts),
   openArchiveDir: () => ipcRenderer.invoke('app:openArchiveDir'),
   checkUpdate: (cfg) => ipcRenderer.invoke('update:check', cfg),
   applyWebUpdate: (cfg, manifest) => ipcRenderer.invoke('update:applyWeb', cfg, manifest),

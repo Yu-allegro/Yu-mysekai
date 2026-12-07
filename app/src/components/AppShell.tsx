@@ -13,6 +13,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { useApp, type NavTab } from '../context/AppContext';
+import { formatStateTimeFull, formatStateTimeShort } from '../lib/timeFormat';
 import { findThemeSeed } from '../theme/seeds';
 import { ThemePicker } from './ThemePicker';
 
@@ -27,17 +28,6 @@ const NAV_ITEMS: Array<{
   { id: 'fixtures', label: '家具蓝图', shortLabel: '家具', icon: Armchair },
   { id: 'sync', label: '同步与更新', shortLabel: '同步', icon: CloudDownload },
 ];
-
-function formatUpdatedAt(raw?: string): string {
-  if (!raw) return '未同步';
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return raw.slice(0, 16);
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mi = String(d.getMinutes()).padStart(2, '0');
-  return `${mm}-${dd} ${hh}:${mi}`;
-}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const {
@@ -63,7 +53,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const unreadCount = progress?.unlockedUnreadTalkGroups ?? 0;
 
   return (
-    <div className="h-screen w-screen flex overflow-hidden bg-[var(--md-surface)] text-[var(--md-on-surface)]">
+    <div className="h-full w-full flex overflow-hidden bg-[var(--md-surface)] text-[var(--md-on-surface)]">
       {/* Desktop Navigation Rail */}
       <aside
         aria-label="主导航"
@@ -149,8 +139,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 relative">
         {/* Top Floating Header Capsule */}
-        <header className="shrink-0 px-3 sm:px-5 pt-2.5 pb-2 flex items-center justify-between gap-2 z-20">
-          <div className="glass rounded-full px-3.5 py-1.5 flex items-center gap-2.5 min-w-0">
+        <header className="shrink-0 safe-header pb-2 flex items-center justify-between gap-1.5 sm:gap-2 z-20">
+          <div className="glass rounded-full px-2.5 sm:px-3.5 py-1.5 flex items-center gap-2 sm:gap-2.5 min-w-0">
             <img
               src="./app-icon.png"
               alt="烤森资源工具"
@@ -162,25 +152,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="hidden sm:inline-block h-3.5 w-px bg-[var(--md-outline-variant)]" />
             <span
               className="hidden sm:inline-flex items-center gap-1.5 text-xs text-[var(--md-on-surface-variant)]"
-              title={mysekai?.updatedAt || '尚未同步数据'}
+              title={formatStateTimeFull(mysekai) || '尚未同步数据'}
             >
               <span
                 className={`w-2 h-2 rounded-full ${
                   mysekai ? 'bg-[var(--md-ok)]' : 'bg-[var(--md-warn)]'
                 }`}
               />
-              数据：{formatUpdatedAt(mysekai?.updatedAt)}
+              数据：{formatStateTimeShort(mysekai)}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {canQuickSync && (
               <button
                 type="button"
                 onClick={() => void triggerSync()}
                 disabled={syncing}
                 title="一键从服务器拉取最新烤森数据"
-                className="glass rounded-full px-3 py-1.5 flex items-center gap-1.5 text-xs font-semibold hover:bg-[var(--md-primary-container)] hover:text-[var(--md-on-primary-container)] transition cursor-pointer disabled:opacity-60"
+                className="glass rounded-full px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-xs font-semibold hover:bg-[var(--md-primary-container)] hover:text-[var(--md-on-primary-container)] transition cursor-pointer disabled:opacity-60"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
                 <span className="hidden sm:inline">{syncing ? '同步中…' : '一键同步'}</span>
@@ -204,7 +194,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               id="themeSeedBtn"
               onClick={() => setThemeOpen(true)}
               title="切换角色主题色"
-              className="glass rounded-full px-3 py-1.5 flex items-center gap-1.5 text-xs font-semibold hover:bg-[var(--md-surface-container-high)] transition cursor-pointer"
+              className="glass rounded-full px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-xs font-semibold hover:bg-[var(--md-surface-container-high)] transition cursor-pointer"
             >
               <span
                 className="w-3 h-3 rounded-full border border-black/15"
@@ -232,13 +222,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* View Viewport */}
-        <main className="flex-1 min-h-0 relative overflow-hidden pb-16 md:pb-0">{children}</main>
+        <main className="flex-1 min-h-0 relative overflow-hidden">{children}</main>
 
         {/* Mobile Bottom Navigation Bar */}
         <nav
           aria-label="移动端底部导航"
-          className="md:hidden fixed bottom-2.5 left-3 right-3 z-30 glass-thick rounded-3xl px-2 py-1.5 flex items-center justify-around"
-          style={{ paddingBottom: 'max(0.375rem, env(safe-area-inset-bottom))' }}
+          className="md:hidden fixed safe-bottom-nav z-30 glass-thick rounded-3xl px-2 py-1.5 flex items-center justify-around"
         >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;

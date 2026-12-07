@@ -20,6 +20,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { decodeConfigToken, parseServerJsonObject } from '../lib/configImport';
 import { DEFAULT_SERVER_URL, platformAPI } from '../lib/platform';
+import { formatStateTimeFull } from '../lib/timeFormat';
 import { findThemeSeed } from '../theme/seeds';
 
 const QUICK_SEED_IDS = [
@@ -166,13 +167,13 @@ export function OnboardingModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/45 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center safe-modal-overlay bg-black/45 backdrop-blur-xs"
       onClick={() => closeOnboarding(true)}
     >
       <div
         role="dialog"
         aria-label="新手引导"
-        className="glass-thick w-full max-w-2xl rounded-3xl p-5 sm:p-6 max-h-[90vh] flex flex-col overflow-hidden text-[var(--md-on-surface)]"
+        className="glass-thick w-full max-w-2xl rounded-3xl p-5 sm:p-6 max-h-full flex flex-col overflow-hidden text-[var(--md-on-surface)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -232,7 +233,7 @@ export function OnboardingModal() {
                 {mysekai ? (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--md-ok-container)] text-[var(--md-ok)] font-bold">
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    已加载抓包数据（{mysekai.updatedAt ? mysekai.updatedAt.slice(0, 16) : '本地缓存'}）
+                    已加载抓包数据（{formatStateTimeFull(mysekai) || '本地缓存'}）
                   </span>
                 ) : (
                   <span className="px-2.5 py-1 rounded-full bg-[var(--md-warn-container)] text-[var(--md-warn)] font-bold">

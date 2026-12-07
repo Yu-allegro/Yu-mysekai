@@ -4,13 +4,22 @@ import { Preferences } from '@capacitor/preferences';
 import type {
   AppConfig,
   AppRuntimeInfo,
+  HarukiUploadResult,
   MySekaiState,
   SyncResult,
   UpdateCheckResult,
   UpdateManifest,
 } from '../types/mysekai';
+import {
+  base64ToBytes,
+  createCapacitorChunkPoster,
+  loadHarukiUploadState,
+  resolveSuiteUid,
+  saveHarukiUploadState,
+  uploadSuiteBytes,
+} from './harukiUpload';
 
-export const BUNDLED_WEB_VERSION = '1.0.0';
+export const BUNDLED_WEB_VERSION = '1.0.3';
 export const DEFAULT_SERVER_URL = '';
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -20,6 +29,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   archiveSuite: true,
   updateManifestUrl: '',
   harukiUid: '',
+  harukiAutoUpload: false,
+  harukiUploadCode: '',
 };
 
 interface MysekaiNativePlugin {
@@ -60,6 +71,10 @@ export interface ElectronDesktopAPI {
   loadCachedState(): Promise<MySekaiState | null>;
   saveCachedState(state: MySekaiState): Promise<{ ok: boolean }>;
   syncFromServer(cfg: AppConfig): Promise<SyncResult>;
+  uploadSuiteToHaruki?: (
+    cfg: AppConfig,
+    opts?: { force?: boolean },
+  ) => Promise<HarukiUploadResult>;
   openArchiveDir(): Promise<void>;
   checkUpdate(cfg: AppConfig): Promise<UpdateCheckResult>;
   applyWebUpdate(cfg: AppConfig, manifest: UpdateManifest): Promise<{ ok: boolean; version?: string; error?: string }>;
@@ -324,7 +339,20 @@ export const platformAPI = {
             ? (JSON.parse(stateRes.data) as MySekaiState)
             : (stateRes.data as MySekaiState);
         await this.saveCachedState(parsed);
-        return { ok: true, state: parsed, metaText };
+
+        let harukiUpload: HarukiUploadResult | undefined;
+        const uploadCode = (cfg.harukiUploadCode || '').trim();
+        if (cfg.harukiAutoUpload && uploadCode) {
+          harukiUpload = await uploadSuiteViaCapacitor({
+            base,
+            metaText,
+            fallbackUid: cfg.harukiUid,
+            uploadCode,
+            force: false,
+          });
+        }
+
+        return { ok: true, state: parsed, metaText, harukiUpload };
       } catch (e) {
         return { ok: false, error: e instanceof Error ? e.message : String(e) };
       }
@@ -354,6 +382,59 @@ export const platformAPI = {
     if (detectPlatform() === 'electron' && window.mysekaiDesktop) {
       await window.mysekaiDesktop.openArchiveDir();
     }
+  },
+
+  async uploadSuiteToHaruki(
+    cfg: AppConfig,
+    opts?: { force?: boolean },
+  ): Promise<HarukiUploadResult> {
+    const kind = detectPlatform();
+    if (kind === 'electron') {
+      if (window.mysekaiDesktop?.uploadSuiteToHaruki) {
+        return window.mysekaiDesktop.uploadSuiteToHaruki(cfg, opts);
+      }
+      return {
+        status: 'error',
+        message: '当前桌面 EXE 壳层版本较旧，请更新桌面安装包以启用 Haruki 上传',
+      };
+    }
+
+    if (kind === 'capacitor') {
+      const base = normalizeServerUrl(cfg.serverUrl);
+      if (!base) {
+        return { status: 'error', message: '请先填写服务器地址，或导入配置口令/文件' };
+      }
+      const uploadCode = (cfg.harukiUploadCode || '').trim();
+      if (!uploadCode) {
+        return { status: 'error', message: '请先填写 Haruki 上传码' };
+      }
+      let metaText = '';
+      try {
+        const metaRes = await CapacitorHttp.get({
+          url: `${base}/suite-meta.txt`,
+          connectTimeout: 15000,
+          readTimeout: 15000,
+        });
+        if (metaRes.status === 200) {
+          metaText =
+            typeof metaRes.data === 'string' ? metaRes.data : JSON.stringify(metaRes.data);
+        }
+      } catch {
+        // optional metadata
+      }
+      return uploadSuiteViaCapacitor({
+        base,
+        metaText,
+        fallbackUid: cfg.harukiUid,
+        uploadCode,
+        force: opts?.force !== false,
+      });
+    }
+
+    return {
+      status: 'error',
+      message: '纯网页模式受浏览器跨域限制，请使用桌面 EXE 或手机 APK 上传至 Haruki 工具箱',
+    };
   },
 
   async checkUpdate(cfg: AppConfig): Promise<UpdateCheckResult> {
@@ -457,3 +538,52 @@ export const platformAPI = {
     return { ok: false };
   },
 };
+
+async function uploadSuiteViaCapacitor(opts: {
+  base: string;
+  metaText: string;
+  fallbackUid?: string;
+  uploadCode: string;
+  force: boolean;
+}): Promise<HarukiUploadResult> {
+  const uid = resolveSuiteUid(opts.metaText, opts.fallbackUid) || '';
+  if (!uid) {
+    return {
+      status: 'error',
+      message: '未能识别国服数字 UID，请先在下方填写 Haruki UID',
+    };
+  }
+  try {
+    const sRes = await CapacitorHttp.get({
+      url: `${opts.base}/suite-latest.bin`,
+      responseType: 'arraybuffer',
+      connectTimeout: 20000,
+      readTimeout: 60000,
+    });
+    if (sRes.status < 200 || sRes.status >= 300) {
+      return { status: 'error', message: `拉取 suite-latest.bin 失败 (HTTP ${sRes.status})` };
+    }
+    if (typeof sRes.data !== 'string' || !sRes.data.length) {
+      return { status: 'error', message: '拉取到的 suite-latest.bin 内容为空' };
+    }
+    const bytes = base64ToBytes(sRes.data);
+    const prevState = opts.force ? null : await loadHarukiUploadState();
+    const { result, nextState } = await uploadSuiteBytes({
+      bytes,
+      uid,
+      uploadCode: opts.uploadCode,
+      force: opts.force,
+      prevState,
+      postChunk: createCapacitorChunkPoster(),
+    });
+    if (nextState) {
+      await saveHarukiUploadState(nextState);
+    }
+    return result;
+  } catch (e) {
+    return {
+      status: 'error',
+      message: `上传 Suite 到 Haruki 失败：${e instanceof Error ? e.message : String(e)}`,
+    };
+  }
+}

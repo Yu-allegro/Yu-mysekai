@@ -36,11 +36,17 @@ describe('configImport', () => {
       username: 'pjsk',
       password: 'p@ss!#中文123',
       updateManifestUrl: '',
+      harukiUid: '1000000000000000001',
+      harukiAutoUpload: true,
+      harukiUploadCode: 'upload-code-xyz',
     });
     expect(token.startsWith('mysekai-cfg:')).toBe(true);
     const decoded = decodeConfigToken(token);
     expect(decoded.serverUrl).toBe('http://192.0.2.10:8000');
     expect(decoded.username).toBe('pjsk');
     expect(decoded.password).toBe('p@ss!#中文123');
+    expect(decoded.harukiUid).toBe('1000000000000000001');
+    expect(decoded.harukiAutoUpload).toBe(true);
+    expect(decoded.harukiUploadCode).toBe('upload-code-xyz');
   });
 });

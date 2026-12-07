@@ -206,17 +206,81 @@ async function waitForServer(url, timeoutMs = 10000) {
       `PASS Sync & Update view + v2 assets (materials=${assetAudit.materials}, fixtures=${assetAudit.fixtures}, icons=${assetAudit.loadedIcons}/${assetAudit.totalIcons}, master=${assetAudit.dataVersion})`,
     );
 
-    // 6. Verify Mobile Layout (390x844)
+    // 6. Verify Mobile Layout (390x844) with simulated Android edge-to-edge safe-area insets
     await page.setViewport({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--safe-top-fallback', '44px');
+      document.documentElement.style.setProperty('--safe-bottom-fallback', '24px');
+    });
     await page.click('[data-nav-mobile="map"]');
     await page.waitForSelector('[data-nav-mobile="map"]');
     // Close drawer if open from desktop viewport so mobile map renders unobstructed, then test toggle
     const hasAside = await page.$('aside[aria-label="材料筛选与站点统计"]');
     if (hasAside) await page.click('#drawerToggleBtn');
+    await new Promise((r) => setTimeout(r, 150));
+
+    const mobileLayoutCheck = await page.evaluate(() => {
+      const headerCapsule = document.querySelector('header > div');
+      const nav = document.querySelector('nav[aria-label="移动端底部导航"]');
+      const zoom = document.querySelector('[data-map-zoom="true"]');
+      if (!headerCapsule || !nav || !zoom) {
+        return { ok: false, reason: 'Missing mobile header/nav/zoom element' };
+      }
+      const hRect = headerCapsule.getBoundingClientRect();
+      const nRect = nav.getBoundingClientRect();
+      const zRect = zoom.getBoundingClientRect();
+      return {
+        ok: hRect.top >= 44 && nRect.bottom <= 844 - 24 && zRect.bottom <= nRect.top - 8,
+        hTop: hRect.top,
+        nTop: nRect.top,
+        nBottom: nRect.bottom,
+        zBottom: zRect.bottom,
+      };
+    });
+    assert.ok(mobileLayoutCheck.ok, `Mobile safe-area/zoom check failed: ${JSON.stringify(mobileLayoutCheck)}`);
     await page.screenshot({ path: path.join(rootDir, 'analysis', 'verify-v2-mobile.png') });
+
+    // Verify mobile filter drawer clears bottom nav
     await page.click('#drawerToggleBtn');
     await page.waitForSelector('aside[aria-label="材料筛选与站点统计"]');
-    console.log('PASS Mobile responsive viewport & bottom navigation');
+    const drawerCheck = await page.evaluate(() => {
+      const aside = document.querySelector('aside[aria-label="材料筛选与站点统计"]');
+      const nav = document.querySelector('nav[aria-label="移动端底部导航"]');
+      if (!aside || !nav) return { ok: false };
+      const aRect = aside.getBoundingClientRect();
+      const nRect = nav.getBoundingClientRect();
+      return { ok: aRect.bottom <= nRect.top - 4, aBottom: aRect.bottom, nTop: nRect.top };
+    });
+    assert.ok(drawerCheck.ok, `Mobile filter drawer overlapped bottom nav: ${JSON.stringify(drawerCheck)}`);
+    await page.click('#drawerToggleBtn');
+
+    // Verify mobile inspector dialog (.tip) clears bottom nav
+    await page.click('.map-node.fixture');
+    await page.waitForSelector('.tip');
+    const tipCheck = await page.evaluate(() => {
+      const tip = document.querySelector('.tip');
+      const nav = document.querySelector('nav[aria-label="移动端底部导航"]');
+      if (!tip || !nav) return { ok: false };
+      const tRect = tip.getBoundingClientRect();
+      const nRect = nav.getBoundingClientRect();
+      return { ok: tRect.bottom <= nRect.top - 8, tBottom: tRect.bottom, nTop: nRect.top };
+    });
+    assert.ok(tipCheck.ok, `Mobile inspector tip overlapped bottom nav: ${JSON.stringify(tipCheck)}`);
+    await page.click('.tip-close');
+
+    // Verify ThemePicker modal clears top safe area
+    await page.click('#themeSeedBtn');
+    await page.waitForSelector('[role="dialog"][aria-label="主题色与外观设置"]');
+    const modalCheck = await page.evaluate(() => {
+      const dlg = document.querySelector('[role="dialog"][aria-label="主题色与外观设置"]');
+      if (!dlg) return { ok: false };
+      const dRect = dlg.getBoundingClientRect();
+      return { ok: dRect.top >= 44, dTop: dRect.top };
+    });
+    assert.ok(modalCheck.ok, `Mobile ThemePicker overlapped status bar: ${JSON.stringify(modalCheck)}`);
+    await page.click('button[aria-label="关闭主题设置"]');
+
+    console.log('PASS Mobile responsive viewport, safe-area insets & zero-overlap checks');
 
     assert.deepEqual(pageErrors, [], `Unexpected pageerrors: ${pageErrors.join('; ')}`);
     assert.deepEqual(consoleErrors, [], `Unexpected console errors: ${consoleErrors.join('; ')}`);

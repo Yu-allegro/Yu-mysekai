@@ -43,7 +43,7 @@ export function FixturesView() {
   const visibleCount = Math.min(limit, filtered.length);
 
   return (
-    <div className="h-full overflow-y-auto px-3 sm:px-6 pb-8 pt-2">
+    <div className="h-full overflow-y-auto px-3 sm:px-6 safe-scroll-view pt-2">
       <div className="max-w-7xl mx-auto space-y-4">
         {/* KPI Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
