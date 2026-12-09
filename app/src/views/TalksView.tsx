@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Search, Sparkles, Users } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { STATUS_LABELS, type FixtureOwnershipStatus } from '../lib/progress';
+import { LAYOUT_TYPE_CN, STATUS_LABELS, type FixtureOwnershipStatus } from '../lib/progress';
 
 type TalkSubTab = 'recommend' | 'unread' | 'characters' | 'all';
 
@@ -128,14 +128,14 @@ export function TalksView() {
             </div>
             <div className="text-[11px] text-[var(--md-on-surface-variant)] mt-1">
               {progress.hasTalkState
-                ? `尚有 ${progress.lockedTalkGroups} 组未解锁/未知`
-                : '同步或导入抓包后即可显示已解锁状态'}
+                ? `另有 ${progress.lockedTalkGroups} 组尚未解锁`
+                : '同步游戏数据后即可查看每组对话的已读与解锁状态'}
             </div>
           </div>
 
           <div className="rounded-3xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] shadow-xs">
             <div className="text-xs font-semibold text-[var(--md-on-surface-variant)] mb-1">
-              已制作待摆放可触发家具
+              待摆放的成品家具
             </div>
             <div className="text-2xl font-black tabular-nums text-[var(--md-ok)]">
               {readyToPlaceCount}
@@ -221,7 +221,7 @@ export function TalksView() {
                   <option value="all">全部阅读状态</option>
                   <option value="unlocked_unread">已解锁未读</option>
                   <option value="read">已读</option>
-                  <option value="locked">未解锁/未知</option>
+                  <option value="locked">尚未解锁</option>
                 </select>
               )}
 
@@ -355,7 +355,7 @@ export function TalksView() {
                       <div className="min-w-0">
                         <div className="font-bold text-sm truncate">{rec.fixtureName}</div>
                         <div className="text-[11px] text-[var(--md-on-surface-variant)] mt-0.5">
-                          家具 #{rec.fixtureId} · 布局 {rec.layoutType}
+                          摆放位置：{LAYOUT_TYPE_CN[rec.layoutType] || '其他'}
                           {rec.craftedQty > 0 ? ` · 库存 ×${rec.craftedQty}` : ''}
                         </div>
                       </div>
@@ -365,11 +365,11 @@ export function TalksView() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       {rec.unlockedUnreadCount > 0 && (
                         <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--md-warn-container)] text-[var(--md-warn)]">
-                          可触发 {rec.unlockedUnreadCount} 组已解锁未读
+                          摆放可看 {rec.unlockedUnreadCount} 组
                         </span>
                       )}
                       <span className="px-2 py-0.5 rounded-full text-[11px] bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)]">
-                        总未读 {rec.totalUnreadCount} 组
+                        全部未读 {rec.totalUnreadCount} 组（含未解锁）
                       </span>
                     </div>
 
@@ -420,7 +420,7 @@ export function TalksView() {
                                   : 'bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)]'
                               }`}
                             >
-                              {tg.status === 'unlocked_unread' ? '未读' : '未解锁'}
+                              {tg.status === 'unlocked_unread' ? '已解锁未读' : '尚未解锁'}
                             </span>
                           </div>
                         ))}
@@ -444,7 +444,7 @@ export function TalksView() {
                     ? 'bg-[var(--md-warn-container)] text-[var(--md-warn)]'
                     : 'bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)]';
               const badgeTxt =
-                tg.status === 'read' ? '已读' : tg.status === 'unlocked_unread' ? '已解锁未读' : '未解锁';
+                tg.status === 'read' ? '已读' : tg.status === 'unlocked_unread' ? '已解锁未读' : '尚未解锁';
 
               return (
                 <div
@@ -497,7 +497,7 @@ export function TalksView() {
         {/* Empty + Pagination */}
         {subTab !== 'characters' && listItems.length === 0 && (
           <div className="rounded-3xl p-10 text-center text-sm text-[var(--md-on-surface-variant)] border border-dashed border-[var(--md-outline-variant)]">
-            没有匹配的对话或家具记录
+            没有符合条件的记录，可尝试清空搜索词或切换筛选
           </div>
         )}
 

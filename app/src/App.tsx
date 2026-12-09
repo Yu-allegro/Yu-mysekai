@@ -12,7 +12,7 @@ function MainContent() {
   if (loading) {
     return (
       <div className="h-full w-full flex items-center justify-center text-sm text-[var(--md-on-surface-variant)]">
-        正在加载烤森静态数据与本地缓存…
+        正在加载地图资料与上次同步数据…
       </div>
     );
   }

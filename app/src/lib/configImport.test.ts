@@ -27,7 +27,7 @@ describe('configImport', () => {
         password: 'ssh-password',
         host_key_sha256: 'abc123',
       }),
-    ).toThrow(/assets_http/);
+    ).toThrow(/未包含网页同步连接信息/);
   });
 
   it('round-trips portable config tokens cleanly', () => {

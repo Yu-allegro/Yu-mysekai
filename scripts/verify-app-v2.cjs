@@ -135,7 +135,7 @@ async function waitForServer(url, timeoutMs = 10000) {
     const kpiText = await page.$eval('main', (el) => el.innerText);
     assert.match(kpiText, /对话组已读进度/);
     assert.match(kpiText, /已解锁未读对话组/);
-    assert.match(kpiText, /已制作待摆放可触发家具/);
+    assert.match(kpiText, /待摆放的成品家具/);
 
     // Check pagination load-more works
     const beforeLoadMore = await page.$$eval('main .rounded-3xl', (els) => els.length);

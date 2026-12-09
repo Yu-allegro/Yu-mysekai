@@ -223,7 +223,7 @@ export const platformAPI = {
     if (detectPlatform() === 'electron' && window.mysekaiDesktop) {
       return window.mysekaiDesktop.importServerJson();
     }
-    return { ok: false, error: '当前运行环境不支持直接读取本机文件' };
+    return { ok: false, error: '当前页面不支持直接读取电脑文件，请手动选择文件或粘贴连接口令' };
   },
 
   async loadCachedState(): Promise<MySekaiState | null> {
@@ -329,10 +329,10 @@ export const platformAPI = {
           readTimeout: 30000,
         });
         if (stateRes.status === 401) {
-          return { ok: false, error: '鉴权失败 (401)：请检查 web_auth 用户名和密码' };
+          return { ok: false, error: '账号或密码不正确，请核对同步账号与密码后重试' };
         }
         if (stateRes.status < 200 || stateRes.status >= 300) {
-          return { ok: false, error: `服务器返回异常状态码: ${stateRes.status}` };
+          return { ok: false, error: `同步服务器响应异常（错误码 ${stateRes.status}），请确认服务器运行正常后重试` };
         }
         const parsed =
           typeof stateRes.data === 'string'
@@ -362,18 +362,18 @@ export const platformAPI = {
     try {
       const res = await fetch(`${base}/mysekai-state.json`, { headers, cache: 'no-store' });
       if (res.status === 401) {
-        return { ok: false, error: '鉴权失败 (401)：请检查 web_auth 用户名和密码' };
+        return { ok: false, error: '账号或密码不正确，请核对同步账号与密码后重试' };
       }
       if (!res.ok) {
-        return { ok: false, error: `HTTP ${res.status}` };
+        return { ok: false, error: `同步服务器响应异常（错误码 ${res.status}），请确认服务器运行正常后重试` };
       }
       const parsed = (await res.json()) as MySekaiState;
       await this.saveCachedState(parsed);
       return { ok: true, state: parsed };
-    } catch (e) {
+    } catch {
       return {
         ok: false,
-        error: `浏览器直连受跨域或网络限制 (${e instanceof Error ? e.message : String(e)})，请使用桌面 EXE / 手机 APK，或下方手动导入 JSON`,
+        error: '网页版因浏览器安全限制无法直接连接服务器，请改用电脑客户端、手机 App，或在下方手动导入数据文件',
       };
     }
   },
@@ -395,14 +395,14 @@ export const platformAPI = {
       }
       return {
         status: 'error',
-        message: '当前桌面 EXE 壳层版本较旧，请更新桌面安装包以启用 Haruki 上传',
+        message: '当前电脑客户端版本较旧，请先下载安装新版客户端以启用 Haruki 上传',
       };
     }
 
     if (kind === 'capacitor') {
       const base = normalizeServerUrl(cfg.serverUrl);
       if (!base) {
-        return { status: 'error', message: '请先填写服务器地址，或导入配置口令/文件' };
+        return { status: 'error', message: '请先填写服务器地址，或导入连接口令 / 配置文件' };
       }
       const uploadCode = (cfg.harukiUploadCode || '').trim();
       if (!uploadCode) {
@@ -433,7 +433,7 @@ export const platformAPI = {
 
     return {
       status: 'error',
-      message: '纯网页模式受浏览器跨域限制，请使用桌面 EXE 或手机 APK 上传至 Haruki 工具箱',
+      message: '网页版无法直接上传到 Haruki 工具箱，请使用电脑客户端或手机 App 操作',
     };
   },
 
@@ -445,7 +445,7 @@ export const platformAPI = {
 
     const url = resolveManifestUrl(cfg);
     if (!url) {
-      return { ok: false, error: '请先填写服务器地址或更新清单地址' };
+      return { ok: false, error: '请先填写同步服务器地址或更新源地址' };
     }
     const serverBase = normalizeServerUrl(cfg.serverUrl);
     const sameServer = Boolean(serverBase) && url.startsWith(serverBase);
@@ -457,14 +457,15 @@ export const platformAPI = {
       let manifest: UpdateManifest;
       if (kind === 'capacitor') {
         const res = await CapacitorHttp.get({ url, headers, connectTimeout: 15000, readTimeout: 15000 });
-        if (res.status === 401) return { ok: false, error: '更新源鉴权失败 (401)' };
+        if (res.status === 401) return { ok: false, error: '更新服务器验证失败，请核对同步账号和密码' };
         if (res.status < 200 || res.status >= 300) {
-          return { ok: false, error: `更新清单请求失败 (HTTP ${res.status})` };
+          return { ok: false, error: `检查更新失败（错误码 ${res.status}），请确认地址正确且网络畅通` };
         }
         manifest = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
       } else {
         const res = await fetch(url, { headers, cache: 'no-store' });
-        if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+        if (res.status === 401) return { ok: false, error: '更新服务器验证失败，请核对同步账号和密码' };
+        if (!res.ok) return { ok: false, error: `检查更新失败（错误码 ${res.status}），请确认地址正确且网络畅通` };
         manifest = (await res.json()) as UpdateManifest;
       }
 
@@ -501,7 +502,7 @@ export const platformAPI = {
         includesBg: Boolean(manifest.includesBg),
       });
     }
-    return { ok: false, error: '网页版请直接刷新页面，热更新仅适用于 EXE 和 APK 客户端' };
+    return { ok: false, error: '网页版刷新页面即可获取最新版；在线更新仅适用于电脑客户端和手机 App' };
   },
 
   async downloadShellUpdate(
@@ -524,7 +525,7 @@ export const platformAPI = {
         fileName: `cn-mysekai-tool-${manifest.shells.android.version}.apk`,
       });
     }
-    return { ok: false, error: '当前平台不支持安装壳层更新包' };
+    return { ok: false, error: '当前环境不支持自动安装客户端更新，请手动下载新版安装包' };
   },
 
   async resetOta(): Promise<{ ok: boolean }> {
@@ -550,7 +551,7 @@ async function uploadSuiteViaCapacitor(opts: {
   if (!uid) {
     return {
       status: 'error',
-      message: '未能识别国服数字 UID，请先在下方填写 Haruki UID',
+      message: '未能自动识别国服游戏 ID，请先同步一次数据，或在下方填写你的国服数字 ID',
     };
   }
   try {
@@ -561,10 +562,10 @@ async function uploadSuiteViaCapacitor(opts: {
       readTimeout: 60000,
     });
     if (sRes.status < 200 || sRes.status >= 300) {
-      return { status: 'error', message: `拉取 suite-latest.bin 失败 (HTTP ${sRes.status})` };
+      return { status: 'error', message: `从服务器获取完整游戏存档失败（错误码 ${sRes.status}）` };
     }
     if (typeof sRes.data !== 'string' || !sRes.data.length) {
-      return { status: 'error', message: '拉取到的 suite-latest.bin 内容为空' };
+      return { status: 'error', message: '获取到的游戏存档内容为空，请先在游戏中触发一次数据同步' };
     }
     const bytes = base64ToBytes(sRes.data);
     const prevState = opts.force ? null : await loadHarukiUploadState();
@@ -583,7 +584,7 @@ async function uploadSuiteViaCapacitor(opts: {
   } catch (e) {
     return {
       status: 'error',
-      message: `上传 Suite 到 Haruki 失败：${e instanceof Error ? e.message : String(e)}`,
+      message: `上传存档到 Haruki 失败：${e instanceof Error ? e.message : String(e)}`,
     };
   }
 }

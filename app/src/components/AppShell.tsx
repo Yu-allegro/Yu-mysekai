@@ -72,7 +72,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="min-w-0">
                 <div className="text-sm font-bold truncate">烤森资源工具</div>
                 <div className="text-[11px] text-[var(--md-on-surface-variant)] truncate">
-                  CN · v{runtimeInfo?.webVersion || '1.0.0'}
+                  国服 · v{runtimeInfo?.webVersion || '1.0.0'}
                 </div>
               </div>
             </div>
@@ -106,6 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {railExpanded && <span className="truncate">{item.label}</span>}
                 {item.id === 'talks' && unreadCount > 0 && (
                   <span
+                    title={`${unreadCount} 组已解锁未读对话`}
                     className={`${
                       railExpanded ? 'ml-auto' : 'absolute top-1.5 right-1.5'
                     } px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--md-warn-container)] text-[var(--md-warn)]`}
@@ -159,7 +160,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   mysekai ? 'bg-[var(--md-ok)]' : 'bg-[var(--md-warn)]'
                 }`}
               />
-              数据：{formatStateTimeShort(mysekai)}
+              {mysekai ? `同步于 ${formatStateTimeShort(mysekai)}` : '尚未同步'}
             </span>
           </div>
 
@@ -169,7 +170,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => void triggerSync()}
                 disabled={syncing}
-                title="一键从服务器拉取最新烤森数据"
+                title="一键从服务器获取最新游戏数据"
                 className="glass rounded-full px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-xs font-semibold hover:bg-[var(--md-primary-container)] hover:text-[var(--md-on-primary-container)] transition cursor-pointer disabled:opacity-60"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
@@ -186,7 +187,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="glass rounded-full px-2.5 py-1.5 flex items-center gap-1 text-xs font-semibold hover:bg-[var(--md-surface-container-high)] transition cursor-pointer"
             >
               <HelpCircle className="w-3.5 h-3.5 text-[var(--md-primary)]" />
-              <span className="hidden sm:inline">引导</span>
+              <span className="hidden sm:inline">使用帮助</span>
             </button>
 
             <button
@@ -247,7 +248,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Icon className="w-4 h-4" />
                 <span>{item.shortLabel}</span>
                 {item.id === 'talks' && unreadCount > 0 && (
-                  <span className="absolute -top-0.5 right-1 px-1 rounded-full text-[9px] font-bold bg-[var(--md-warn)] text-white">
+                  <span
+                    title={`${unreadCount} 组已解锁未读对话`}
+                    className="absolute -top-0.5 right-1 px-1 rounded-full text-[9px] font-bold bg-[var(--md-warn)] text-white"
+                  >
                     {unreadCount}
                   </span>
                 )}

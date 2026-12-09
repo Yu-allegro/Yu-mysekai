@@ -88,13 +88,13 @@ public class MysekaiNativePlugin extends Plugin {
                 if (!otaRoot.exists()) otaRoot.mkdirs();
                 String actualSha = downloadToFile(urlStr, authHeader, tmpZip);
                 if (expectedSha != null && !expectedSha.isEmpty() && !actualSha.equalsIgnoreCase(expectedSha)) {
-                    throw new IOException("热更新包 SHA-256 校验不匹配");
+                    throw new IOException("更新文件完整性校验未通过，为保证安全已取消更新");
                 }
 
                 unzipSafe(tmpZip, staging);
                 File idx = new File(staging, "index.html");
                 if (!idx.exists()) {
-                    throw new IOException("热更新包缺少 index.html");
+                    throw new IOException("更新包内容不完整，已取消更新");
                 }
 
                 if (!includesBg) {
@@ -108,7 +108,7 @@ public class MysekaiNativePlugin extends Plugin {
                     if (!active.renameTo(prev)) deleteRecursive(active);
                 }
                 if (!staging.renameTo(active)) {
-                    throw new IOException("切换 OTA 目录失败");
+                    throw new IOException("应用更新时发生错误，请稍后重试");
                 }
                 if (prev.exists()) deleteRecursive(prev);
 
@@ -146,7 +146,7 @@ public class MysekaiNativePlugin extends Plugin {
         if (urlStr == null || urlStr.isEmpty()) {
             JSObject err = new JSObject();
             err.put("ok", false);
-            err.put("error", "缺少 APK 下载地址");
+            err.put("error", "未找到新版安装包下载地址，请先检查更新");
             call.resolve(err);
             return;
         }
@@ -161,7 +161,7 @@ public class MysekaiNativePlugin extends Plugin {
                 String actualSha = downloadToFile(urlStr, authHeader, apkFile);
                 if (expectedSha != null && !expectedSha.isEmpty() && !actualSha.equalsIgnoreCase(expectedSha)) {
                     apkFile.delete();
-                    throw new IOException("APK SHA-256 校验失败");
+                    throw new IOException("安装包完整性校验未通过，为保证安全已取消安装");
                 }
                 Uri contentUri = FileProvider.getUriForFile(
                     ctx,

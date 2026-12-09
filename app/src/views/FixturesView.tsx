@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import type { FixtureOwnershipStatus } from '../lib/progress';
+import { LAYOUT_TYPE_CN, type FixtureOwnershipStatus } from '../lib/progress';
 import { StatusPill } from './TalksView';
 
 const PAGE_SIZE = 60;
@@ -76,7 +76,7 @@ export function FixturesView() {
               {progress.craftedFixtureKindCount}
             </div>
             <div className="text-[11px] text-[var(--md-on-surface-variant)] mt-1">
-              来自抓包背包 `userMysekaiFixtures`
+              当前背包中已制作好的家具
             </div>
           </div>
 
@@ -88,7 +88,7 @@ export function FixturesView() {
               {progress.placedFixtureKindCount}
             </div>
             <div className="text-[11px] text-[var(--md-on-surface-variant)] mt-1">
-              来自房间/庭院布局数据
+              已在房间或庭院中摆出的家具
             </div>
           </div>
 
@@ -221,13 +221,10 @@ export function FixturesView() {
                 </div>
 
                 <div className="text-[11px] text-[var(--md-on-surface-variant)]">
-                  {item.mainGenreName} / {item.subGenreName} · 布局 {item.layoutType}
+                  {item.mainGenreName} / {item.subGenreName} · {LAYOUT_TYPE_CN[item.layoutType] || '其他'}
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 mt-auto pt-1">
-                  <span className="px-2 py-0.5 rounded-full text-[11px] bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)]">
-                    蓝图 #{item.blueprintId}
-                  </span>
                   {item.craftedQty > 0 && (
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
                       库存 ×{item.craftedQty}
@@ -239,7 +236,10 @@ export function FixturesView() {
                     </span>
                   )}
                   {item.isEnableSketch && (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)]">
+                    <span
+                      title="可在他人烤森中素描获取该家具蓝图"
+                      className="px-2 py-0.5 rounded-full text-[11px] bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)]"
+                    >
                       可素描
                     </span>
                   )}

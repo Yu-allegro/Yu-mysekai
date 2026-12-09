@@ -95,9 +95,9 @@ export function OnboardingModal() {
     try {
       const parsed = JSON.parse(await file.text()) as Record<string, unknown>;
       importJsonState(parsed, true);
-      setImportNotice(`已成功导入 ${file.name} 并缓存到本地`);
-    } catch (err) {
-      setImportNotice(`JSON 解析失败: ${err instanceof Error ? err.message : String(err)}`);
+      setImportNotice(`已成功导入 ${file.name} 并保存在本机`);
+    } catch {
+      setImportNotice('无法读取该文件，请确认选择的是有效的游戏数据文件（.json）');
     } finally {
       e.target.value = '';
     }
@@ -108,7 +108,7 @@ export function OnboardingModal() {
     const res = await platformAPI.importServerJson();
     if (res.canceled) return;
     if (!res.ok) {
-      setCfgNotice(res.error || '读取 server.json 失败');
+      setCfgNotice(res.error || '读取服务器配置文件失败');
       return;
     }
     const nextUrl = res.serverUrl || serverUrl;
@@ -118,7 +118,7 @@ export function OnboardingModal() {
     setUsername(nextUser);
     setPassword(nextPwd);
     await saveConfig({ ...config, serverUrl: nextUrl, username: nextUser, password: nextPwd });
-    setCfgNotice('已自动填入 assets_http 凭据，点击「保存并立即同步」即可！');
+    setCfgNotice('已自动填入服务器连接信息，点击「保存并立即同步」即可获取数据！');
   };
 
   const handleApplyToken = async () => {
@@ -134,7 +134,7 @@ export function OnboardingModal() {
       await saveConfig({ ...config, serverUrl: nextUrl, username: nextUser, password: nextPwd });
       setTokenInput('');
       setShowTokenBox(false);
-      setCfgNotice('已应用配置口令，点击「保存并立即同步」即可！');
+      setCfgNotice('已填入连接口令中的服务器信息，点击「保存并立即同步」即可！');
     } catch (err) {
       setCfgNotice(err instanceof Error ? err.message : String(err));
     }
@@ -154,7 +154,7 @@ export function OnboardingModal() {
       setPassword(nextPwd);
       await saveConfig({ ...config, serverUrl: nextUrl, username: nextUser, password: nextPwd });
       setShowTokenBox(false);
-      setCfgNotice(`已从 ${file.name} 导入凭据，点击「保存并立即同步」即可！`);
+      setCfgNotice(`已从 ${file.name} 填入连接信息，点击「保存并立即同步」即可！`);
     } catch (err) {
       setCfgNotice(err instanceof Error ? err.message : String(err));
     } finally {
@@ -163,7 +163,7 @@ export function OnboardingModal() {
   };
 
   const cleanBase = (serverUrl || '').trim().replace(/\/+$/, '');
-  const pacUrl = cleanBase ? `${cleanBase}/proxy.pac` : '<服务器地址>/proxy.pac';
+  const pacUrl = cleanBase ? `${cleanBase}/proxy.pac` : '填写上方服务器地址后自动生成';
 
   return (
     <div
@@ -233,7 +233,7 @@ export function OnboardingModal() {
                 {mysekai ? (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--md-ok-container)] text-[var(--md-ok)] font-bold">
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    已加载抓包数据（{formatStateTimeFull(mysekai) || '本地缓存'}）
+                    已同步游戏数据（{formatStateTimeFull(mysekai) || '上次保存'}）
                   </span>
                 ) : (
                   <span className="px-2.5 py-1 rounded-full bg-[var(--md-warn-container)] text-[var(--md-warn)] font-bold">
@@ -267,9 +267,9 @@ export function OnboardingModal() {
                   <span className="w-8 h-8 rounded-xl bg-[var(--md-info-container)] text-[var(--md-info)] flex items-center justify-center">
                     <Sparkles className="w-4 h-4" />
                   </span>
-                  <div className="text-sm font-bold">一键同步与热更新</div>
+                  <div className="text-sm font-bold">一键同步与在线更新</div>
                   <p className="text-xs text-[var(--md-on-surface-variant)] leading-relaxed">
-                    应用内直接拉取服务器最新抓包并自动缓存，支持 26 角色主题色及轻量 OTA 在线更新。
+                    应用内一键获取最新进度并离线保存；支持 26 位角色主题色，功能与资料可免重装在线更新。
                   </p>
                 </div>
               </div>
@@ -285,7 +285,7 @@ export function OnboardingModal() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-sm font-bold">
                     <CloudDownload className="w-4 h-4 text-[var(--md-primary)]" />
-                    <span>方式一：从你的抓包服务器一键拉取</span>
+                    <span>方式一：连接同步服务器（推荐）</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {runtimeInfo?.platform === 'electron' && (
@@ -293,10 +293,11 @@ export function OnboardingModal() {
                         type="button"
                         id="onboardingImportServerJsonBtn"
                         onClick={() => void handleImportServerJson()}
+                        title="选择已配置好的服务器配置文件自动填入"
                         className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] hover:brightness-95 flex items-center gap-1 cursor-pointer"
                       >
                         <FileJson className="w-3.5 h-3.5" />
-                        读取本机 server.json
+                        从本机配置文件读取
                       </button>
                     )}
                     <button
@@ -306,7 +307,7 @@ export function OnboardingModal() {
                       className="px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] flex items-center gap-1 cursor-pointer"
                     >
                       <KeyRound className="w-3.5 h-3.5" />
-                      口令 / 选文件导入
+                      粘贴口令 / 选配置文件
                     </button>
                   </div>
                 </div>
@@ -318,7 +319,7 @@ export function OnboardingModal() {
                         type="text"
                         value={tokenInput}
                         onChange={(e) => setTokenInput(e.target.value)}
-                        placeholder="粘贴从电脑端复制的 mysekai-cfg:... 口令"
+                        placeholder="粘贴从电脑端「复制连接口令」得到的文本"
                         className="flex-1 min-w-[180px] h-8 px-2.5 rounded-lg bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] outline-none focus:border-[var(--md-primary)]"
                       />
                       <button
@@ -326,10 +327,10 @@ export function OnboardingModal() {
                         onClick={() => void handleApplyToken()}
                         className="h-8 px-3 rounded-lg font-bold bg-[var(--md-primary)] text-[var(--md-on-primary)] cursor-pointer"
                       >
-                        应用
+                        填入配置
                       </button>
                       <label className="h-8 px-2.5 rounded-lg font-semibold bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] inline-flex items-center cursor-pointer">
-                        选 server.json
+                        选配置文件 (.json)
                         <input
                           type="file"
                           accept=".json"
@@ -354,32 +355,32 @@ export function OnboardingModal() {
                       type="url"
                       value={serverUrl}
                       onChange={(e) => setServerUrl(e.target.value)}
-                      placeholder="http://your-server:8000"
+                      placeholder="例如 http://192.168.1.10:8000"
                       className="mt-1 w-full h-9 px-3 rounded-xl bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)] outline-none focus:border-[var(--md-primary)]"
                     />
                   </label>
                   <label className="block">
                     <span className="font-semibold text-[var(--md-on-surface-variant)]">
-                      web_auth 用户名
+                      同步账号
                     </span>
                     <input
                       type="text"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      placeholder="填写用户名"
+                      placeholder="填写服务器访问账号"
                       className="mt-1 w-full h-9 px-3 rounded-xl bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)] outline-none focus:border-[var(--md-primary)]"
                     />
                   </label>
                   <label className="block">
                     <span className="font-semibold text-[var(--md-on-surface-variant)]">
-                      web_auth 密码
+                      同步密码
                     </span>
                     <div className="relative mt-1">
                       <input
                         type={showPwd ? 'text' : 'password'}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="填写密码（仅本机保存）"
+                        placeholder="填写访问密码（仅保存在本机）"
                         className="w-full h-9 pl-3 pr-9 rounded-xl bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)] outline-none focus:border-[var(--md-primary)]"
                       />
                       <button
@@ -396,7 +397,7 @@ export function OnboardingModal() {
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <span className="text-[11px] text-[var(--md-on-surface-variant)]">
-                    iPad PAC：<code className="px-1.5 py-0.5 rounded bg-[var(--md-surface-container)]">{pacUrl}</code>
+                    手机/iPad 抓包代理地址（Wi-Fi 代理→自动 填入）：<code className="px-1.5 py-0.5 rounded bg-[var(--md-surface-container)]">{pacUrl}</code>
                   </span>
                   <button
                     type="submit"
@@ -404,7 +405,7 @@ export function OnboardingModal() {
                     className="px-4 py-2 rounded-2xl text-xs font-bold bg-[var(--md-primary)] text-[var(--md-on-primary)] hover:brightness-105 flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-                    {syncing ? '正在拉取…' : '保存并立即同步'}
+                    {syncing ? '正在同步…' : '保存并立即同步'}
                   </button>
                 </div>
 
@@ -415,7 +416,7 @@ export function OnboardingModal() {
                     }`}
                   >
                     {lastSyncResult.ok
-                      ? '同步成功！已缓存最新烤森数据。'
+                      ? '同步成功！已更新最新烤森数据并保存在本机。'
                       : `同步失败：${lastSyncResult.error}`}
                   </div>
                 )}
@@ -425,14 +426,14 @@ export function OnboardingModal() {
                 <div>
                   <div className="text-sm font-bold flex items-center gap-1.5">
                     <Upload className="w-4 h-4 text-[var(--md-secondary)]" />
-                    <span>方式二：直接导入本地 JSON</span>
+                    <span>方式二：导入本地数据文件</span>
                   </div>
                   <p className="text-xs text-[var(--md-on-surface-variant)] mt-0.5">
-                    已有 <code className="font-mono">mysekai-state.json</code> 或 Haruki Suite JSON 时可直接导入
+                    已有导出的烤森数据文件，或从 Haruki 工具箱下载的数据文件（.json）时可直接导入
                   </p>
                 </div>
                 <label className="px-4 py-2 rounded-2xl text-xs font-bold bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] hover:brightness-95 cursor-pointer">
-                  选择 JSON 导入
+                  选择数据文件 (.json)
                   <input type="file" accept=".json" onChange={handleImportJson} className="hidden" />
                 </label>
                 {importNotice && (

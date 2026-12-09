@@ -232,21 +232,21 @@ export function interpretHarukiResponse(
     return {
       ok: false,
       status: 'error',
-      message: 'Suite 文件过大（HTTP 413），被 Haruki 工具箱拒绝',
+      message: '存档文件过大（错误码 413），超出了 Haruki 工具箱接收上限',
     };
   }
   if (status === 429) {
     return {
       ok: false,
       status: 'error',
-      message: '上传过于频繁（HTTP 429），请稍后重试',
+      message: '上传过于频繁，请稍等几秒后再试（错误码 429）',
     };
   }
   const reason = extractApiMessage(bodyText);
   return {
     ok: false,
     status: 'error',
-    message: `HTTP ${status}${reason ? `：${reason}` : ''}`,
+    message: `上传失败（错误码 ${status}${reason ? `：${reason}` : ''}），请稍后重试`,
   };
 }
 
@@ -278,13 +278,13 @@ export async function uploadSuiteBytes(opts: {
     return {
       result: {
         status: 'error',
-        message: '未能识别国服数字 UID，请先同步一次或在下方填写 Haruki UID',
+        message: '未能自动识别国服游戏 ID，请先同步一次数据，或在下方填写你的国服数字 ID',
       },
     };
   }
   if (!opts.bytes || opts.bytes.length < 1000) {
     return {
-      result: { status: 'error', message: 'Suite 文件无效或过小，无法上传' },
+      result: { status: 'error', message: '获取到的游戏存档不完整，暂时无法上传，请重新进入游戏后再试' },
     };
   }
 
@@ -293,7 +293,7 @@ export async function uploadSuiteBytes(opts: {
     return {
       result: {
         status: 'skipped',
-        message: 'Suite 与上次已上传内容一致，已自动跳过',
+        message: '当前存档与上次上传内容一致，无需重复上传',
         uid,
         bytes: opts.bytes.length,
         sha256,

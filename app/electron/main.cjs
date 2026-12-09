@@ -202,7 +202,7 @@ function createWindow() {
     height: 860,
     minWidth: 380,
     minHeight: 620,
-    title: '烤森资源工具 · MySekai',
+    title: '烤森资源工具 · 国服',
     icon: path.join(__dirname, 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
@@ -279,7 +279,7 @@ app.whenReady().then(() => {
     let targetPath = envPath && fs.existsSync(envPath) ? envPath : null;
     if (!targetPath) {
       const picked = await dialog.showOpenDialog(mainWindow, {
-        title: '选择 server.json 配置文件',
+        title: '选择同步配置文件 (.json)',
         filters: [{ name: 'JSON', extensions: ['json'] }],
         properties: ['openFile'],
       });
@@ -292,13 +292,13 @@ app.whenReady().then(() => {
       const raw = JSON.parse(fs.readFileSync(targetPath, 'utf-8'));
       const ah = raw && typeof raw.assets_http === 'object' ? raw.assets_http : null;
       if (!ah) {
-        return { ok: false, error: '所选文件中未包含 assets_http 字段（不会读取 SSH 密码）' };
+        return { ok: false, error: '所选文件缺少网页同步连接信息（仅含服务器管理配置），请手动填写账号和密码' };
       }
       const serverUrl = typeof ah.base === 'string' ? ah.base.trim().replace(/\/+$/, '') : '';
       const username = typeof ah.user === 'string' ? ah.user.trim() : '';
       const password = typeof ah.password === 'string' ? ah.password : '';
       if (!serverUrl || !username || !password) {
-        return { ok: false, error: 'assets_http 中缺少 base / user / password' };
+        return { ok: false, error: '配置文件中的服务器地址、账号或密码不完整' };
       }
       return { ok: true, serverUrl, username, password, sourcePath: targetPath };
     } catch (err) {
@@ -348,7 +348,7 @@ app.whenReady().then(() => {
   ipcMain.handle('sync:pull', async (_ev, cfg) => {
     const base = (cfg.serverUrl || '').trim().replace(/\/+$/, '');
     if (!base) {
-      return { ok: false, error: '请先填写服务器地址，或读取 server.json' };
+      return { ok: false, error: '请先填写同步服务器地址，或读取同步配置文件' };
     }
     const auth = buildBasicAuth(cfg.username || '', cfg.password || '');
     const headers = auth ? { Authorization: auth } : {};
@@ -373,10 +373,10 @@ app.whenReady().then(() => {
         signal: AbortSignal.timeout(30000),
       });
       if (res.status === 401) {
-        return { ok: false, error: '鉴权失败 (401)：请检查 web_auth 用户名和密码' };
+        return { ok: false, error: '账号或密码不正确，请核对同步账号与密码后重试' };
       }
       if (!res.ok) {
-        return { ok: false, error: `服务器返回状态码 HTTP ${res.status}` };
+        return { ok: false, error: `同步服务器响应异常（错误码 ${res.status}），请确认服务器运行正常后重试` };
       }
       const text = await res.text();
       const parsed = JSON.parse(text);
@@ -410,10 +410,10 @@ app.whenReady().then(() => {
                 suitePath = fn;
               }
             } else {
-              suiteWarning = `suite-latest.bin 过小（${buf.length} 字节）`;
+              suiteWarning = `获取到的游戏存档不完整（${buf.length} 字节）`;
             }
           } else {
-            suiteWarning = `拉取 suite-latest.bin 失败 (HTTP ${sRes.status})`;
+            suiteWarning = `从服务器获取完整游戏存档失败（错误码 ${sRes.status}）`;
           }
         } catch (err) {
           suiteWarning = err instanceof Error ? err.message : String(err);
@@ -434,7 +434,7 @@ app.whenReady().then(() => {
         } else {
           harukiUpload = {
             status: 'error',
-            message: suiteWarning || '服务器上尚未抓到有效的 suite-latest.bin',
+            message: suiteWarning || '服务器上暂无可用的完整游戏存档，请先在游戏中触发一次数据同步',
           };
         }
       }
@@ -448,7 +448,7 @@ app.whenReady().then(() => {
   ipcMain.handle('haruki:uploadSuite', async (_ev, cfg, opts) => {
     const base = (cfg?.serverUrl || '').trim().replace(/\/+$/, '');
     if (!base) {
-      return { status: 'error', message: '请先填写服务器地址，或读取 server.json' };
+      return { status: 'error', message: '请先填写同步服务器地址，或读取同步配置文件' };
     }
     const uploadCode = (cfg?.harukiUploadCode || '').trim();
     if (!uploadCode) {
@@ -466,7 +466,7 @@ app.whenReady().then(() => {
     try {
       const sRes = await fetch(`${base}/suite-latest.bin`, { signal: AbortSignal.timeout(60000) });
       if (!sRes.ok) {
-        return { status: 'error', message: `拉取 suite-latest.bin 失败 (HTTP ${sRes.status})` };
+        return { status: 'error', message: `从服务器获取完整游戏存档失败（错误码 ${sRes.status}）` };
       }
       const buf = Buffer.from(await sRes.arrayBuffer());
       const resolvedUid = resolveSuiteUid(metaText, cfg?.harukiUid) || '';
@@ -489,7 +489,7 @@ app.whenReady().then(() => {
   ipcMain.handle('update:check', async (_ev, cfg) => {
     const manifestUrl = resolveManifestUrl(cfg);
     if (!manifestUrl) {
-      return { ok: false, error: '请先填写服务器地址或更新清单地址' };
+      return { ok: false, error: '请先填写同步服务器地址或更新源地址' };
     }
     const serverBase = (cfg.serverUrl || '').trim().replace(/\/+$/, '');
     const sameServer = serverBase && manifestUrl.startsWith(serverBase);
@@ -499,10 +499,10 @@ app.whenReady().then(() => {
     try {
       const res = await fetch(manifestUrl, { headers, signal: AbortSignal.timeout(15000) });
       if (res.status === 401) {
-        return { ok: false, error: '更新源鉴权失败 (401)' };
+        return { ok: false, error: '更新服务器验证失败，请核对同步账号和密码' };
       }
       if (!res.ok) {
-        return { ok: false, error: `获取更新清单失败 (HTTP ${res.status})` };
+        return { ok: false, error: `检查更新失败（错误码 ${res.status}），请确认地址正确且网络畅通` };
       }
       const manifest = await res.json();
       const ota = readOtaMeta();
@@ -529,12 +529,12 @@ app.whenReady().then(() => {
 
     try {
       const res = await fetch(bundleUrl, { headers, signal: AbortSignal.timeout(60000) });
-      if (!res.ok) return { ok: false, error: `下载热更新包失败 (HTTP ${res.status})` };
+      if (!res.ok) return { ok: false, error: `下载在线更新包失败（错误码 ${res.status}）` };
       const buf = Buffer.from(await res.arrayBuffer());
 
       const actualSha = crypto.createHash('sha256').update(buf).digest('hex');
       if (manifest.webSha256 && actualSha.toLowerCase() !== manifest.webSha256.toLowerCase()) {
-        return { ok: false, error: '热更新包 SHA-256 校验不匹配，已中止更新' };
+        return { ok: false, error: '更新文件完整性校验未通过，为保证安全已取消更新' };
       }
 
       const { otaDir, otaMetaFile } = userPaths();
@@ -547,7 +547,7 @@ app.whenReady().then(() => {
         const target = safeJoin(stagingDir, entry.entryName);
         if (!target) {
           fs.rmSync(stagingDir, { recursive: true, force: true });
-          return { ok: false, error: `检测到非法压缩路径: ${entry.entryName}` };
+          return { ok: false, error: '更新包内容异常，为保证安全已取消更新' };
         }
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, entry.getData());
@@ -555,7 +555,7 @@ app.whenReady().then(() => {
 
       if (!fs.existsSync(path.join(stagingDir, 'index.html'))) {
         fs.rmSync(stagingDir, { recursive: true, force: true });
-        return { ok: false, error: '热更新包内缺少 index.html' };
+        return { ok: false, error: '更新包内容不完整，已取消更新' };
       }
 
       const prevMeta = readOtaMeta();
@@ -599,11 +599,11 @@ app.whenReady().then(() => {
 
     try {
       const res = await fetch(exeUrl, { headers, signal: AbortSignal.timeout(180000) });
-      if (!res.ok) return { ok: false, error: `下载安装包失败 (HTTP ${res.status})` };
+      if (!res.ok) return { ok: false, error: `下载新版安装包失败（错误码 ${res.status}）` };
       const buf = Buffer.from(await res.arrayBuffer());
       const actualSha = crypto.createHash('sha256').update(buf).digest('hex');
       if (winTarget.sha256 && actualSha.toLowerCase() !== winTarget.sha256.toLowerCase()) {
-        return { ok: false, error: '安装包 SHA-256 校验失败' };
+        return { ok: false, error: '安装包完整性校验未通过，为保证安全已取消安装' };
       }
 
       const { updatesDir } = userPaths();

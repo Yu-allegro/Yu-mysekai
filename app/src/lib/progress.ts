@@ -113,6 +113,15 @@ export const STATUS_LABELS: Record<FixtureOwnershipStatus, string> = {
   missing: '未持有',
 };
 
+export const LAYOUT_TYPE_CN: Record<string, string> = {
+  floor: '地面摆放',
+  wall: '墙面悬挂',
+  wall_appearance: '墙纸外观',
+  floor_appearance: '地板外观',
+  rug: '地毯铺设',
+  road: '道路铺设',
+};
+
 function unwrapResources(state: MySekaiState | null): MySekaiResources {
   if (!state) return {};
   return (state.updatedResources || state) as MySekaiResources;

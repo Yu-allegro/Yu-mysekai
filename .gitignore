@@ -1,5 +1,4 @@
-# Explicitly excluded per user request ("push的不写README")
-README.md
+# Local handover & ops docs
 HANDOVER.md
 
 # Secrets, private keys, personal captures & logs

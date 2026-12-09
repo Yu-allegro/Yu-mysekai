@@ -365,7 +365,7 @@ export function MapView() {
       const m = findMaterialByKey(master, k);
       const cur = agg.get(k) || {
         key: k,
-        name: m?.name || `资源 ${k}`,
+        name: m?.name || '未知材料',
         count: 0,
         icon: m?.iconAssetbundleName,
       };
@@ -552,6 +552,7 @@ export function MapView() {
             type="button"
             id="calibToggle"
             onClick={() => setShowCalib((v) => !v)}
+            title="调试用：显示地图坐标对齐参考点"
             className={`glass rounded-full px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
               showCalib
                 ? 'bg-[var(--md-warn-container)] text-[var(--md-warn)] border-[var(--md-warn)]'
@@ -559,7 +560,7 @@ export function MapView() {
             }`}
           >
             <Compass className="w-3.5 h-3.5" />
-            <span>{showCalib ? '隐藏校准点' : '校准点'}</span>
+            <span>{showCalib ? '隐藏对齐点' : '坐标对齐'}</span>
           </button>
 
           {selectedMats.length > 0 && (
@@ -644,7 +645,7 @@ export function MapView() {
           <div className="grid grid-cols-2 gap-2 mb-3">
             <div className="rounded-2xl px-3 py-2 bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)]">
               <div className="text-lg font-bold tabular-nums">{summary.dropsCount}</div>
-              <div className="text-[11px] text-[var(--md-on-surface-variant)]">资源掉落条目</div>
+              <div className="text-[11px] text-[var(--md-on-surface-variant)]">掉落项总数</div>
             </div>
             <div className="rounded-2xl px-3 py-2 bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)]">
               <div className="text-lg font-bold tabular-nums">{summary.fixturesCount}</div>
@@ -656,7 +657,7 @@ export function MapView() {
             </div>
             <div className="rounded-2xl px-3 py-2 bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)]">
               <div className="text-lg font-bold tabular-nums">{summary.uniquePoints}</div>
-              <div className="text-[11px] text-[var(--md-on-surface-variant)]">掉落点位</div>
+              <div className="text-[11px] text-[var(--md-on-surface-variant)]">含掉落位置</div>
             </div>
           </div>
 
@@ -692,11 +693,11 @@ export function MapView() {
               type="button"
               id="clearHighlights"
               onClick={() => setSelectedMats([])}
-              title="清除高亮"
-              aria-label="清除高亮"
-              className="h-9 px-2.5 rounded-xl text-xs font-semibold bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] cursor-pointer"
+              title="取消地图上的材料高亮"
+              aria-label="取消高亮"
+              className="h-9 px-2.5 rounded-xl text-xs font-semibold bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] cursor-pointer whitespace-nowrap"
             >
-              清空
+              取消高亮
             </button>
           </div>
 
@@ -708,16 +709,16 @@ export function MapView() {
                 ) : (
                   <>
                     <div className="font-semibold text-[var(--md-on-surface)]">
-                      还没有烤森抓包数据
+                      尚未导入烤森数据
                     </div>
-                    <div>同步服务器数据或导入本地 JSON 后即可高亮查看采集点</div>
+                    <div>完成服务器同步或导入本地数据文件后，即可在此高亮查找采集点</div>
                     <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                       <button
                         type="button"
                         onClick={openOnboarding}
                         className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--md-primary)] text-[var(--md-on-primary)] cursor-pointer"
                       >
-                        新手引导 / 同步
+                        打开新手引导
                       </button>
                       <button
                         type="button"
@@ -812,10 +813,7 @@ export function MapView() {
               <div>
                 <h4 className="text-sm font-bold leading-tight">
                   {inspectedPoint.fixture
-                    ? `${TYPE_CN[getFixtureType(master, inspectedPoint.fixture)] || '采集点'} #${
-                        inspectedPoint.fixture.mysekaiSiteHarvestFixtureId ||
-                        inspectedPoint.fixture.mysekaiFixtureId
-                      }`
+                    ? `${TYPE_CN[getFixtureType(master, inspectedPoint.fixture)] || '采集点'}采集点`
                     : '掉落点详情'}
                 </h4>
                 <div className="text-[11px] text-[var(--md-on-surface-variant)]">
@@ -835,7 +833,14 @@ export function MapView() {
 
           {inspectedPoint.fixture?.userMysekaiSiteHarvestFixtureStatus && (
             <div className="text-xs text-[var(--md-on-surface-variant)] mb-2">
-              状态：{inspectedPoint.fixture.userMysekaiSiteHarvestFixtureStatus}
+              状态：
+              {({
+                spawned: '可采集',
+                harvested: '已采集',
+                destroyed: '已采集',
+              } as Record<string, string>)[
+                inspectedPoint.fixture.userMysekaiSiteHarvestFixtureStatus
+              ] || '当前可见'}
             </div>
           )}
 

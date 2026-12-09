@@ -9,8 +9,8 @@
     "sync-icons": "node dl_icons.js"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Yu-allegro",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
     "http-mitm-proxy": "^1.1.0",

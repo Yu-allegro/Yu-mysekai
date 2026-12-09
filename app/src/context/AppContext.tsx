@@ -137,14 +137,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         const [masterRes, versionsRes, catalogRes, cachedState, loadedCfg, info] = await Promise.all([
           fetch(assetUrl('master/master.json')).then((r) => {
-            if (!r.ok) throw new Error(`master.json HTTP ${r.status}`);
+            if (!r.ok) throw new Error(`基础资源表加载失败（错误码 ${r.status}），请重新打开应用`);
             return r.json() as Promise<MasterData>;
           }),
           fetch(assetUrl('master/versions.json'))
             .then((r) => (r.ok ? (r.json() as Promise<MasterVersions>) : null))
             .catch(() => null),
           fetch(assetUrl('master/catalog-cn.min.json')).then((r) => {
-            if (!r.ok) throw new Error(`catalog-cn.min.json HTTP ${r.status}`);
+            if (!r.ok) throw new Error(`家具与对话目录加载失败（错误码 ${r.status}），请重新打开应用`);
             return r.json() as Promise<CatalogData>;
           }),
           platformAPI.loadCachedState(),

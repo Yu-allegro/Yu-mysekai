@@ -12,6 +12,8 @@ export interface ImportedServerConfig {
 
 const TOKEN_PREFIX = 'mysekai-cfg:';
 
+class ConfigImportError extends Error {}
+
 /**
  * Safely extract HTTP sync credentials from either:
  * 1) server.json (`assets_http.{base, user, password}` ONLY, never SSH fields), or
@@ -19,7 +21,7 @@ const TOKEN_PREFIX = 'mysekai-cfg:';
  */
 export function parseServerJsonObject(obj: unknown): ImportedServerConfig {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-    throw new Error('配置格式无效：需要 JSON 对象');
+    throw new ConfigImportError('配置文件格式不正确，请确认选择了完整的配置文件');
   }
   const rec = obj as Record<string, unknown>;
 
@@ -29,7 +31,7 @@ export function parseServerJsonObject(obj: unknown): ImportedServerConfig {
     const user = typeof ah.user === 'string' ? ah.user.trim() : '';
     const pwd = typeof ah.password === 'string' ? ah.password : '';
     if (!base && !user && !pwd) {
-      throw new Error('server.json 中的 assets_http 缺少有效连接信息');
+      throw new ConfigImportError('配置文件缺少服务器地址或登录账号，请检查文件内容');
     }
     return {
       ...(base ? { serverUrl: base } : {}),
@@ -40,7 +42,7 @@ export function parseServerJsonObject(obj: unknown): ImportedServerConfig {
 
   // Reject raw SSH-only server.json without assets_http so SSH password is never misread as web_auth
   if ('host_key_sha256' in rec) {
-    throw new Error('该 server.json 中未包含 assets_http 配置，请手动填写 web_auth');
+    throw new ConfigImportError('该配置文件未包含网页同步连接信息（仅含服务器管理配置），请手动填写同步账号和密码');
   }
 
   if (typeof rec.serverUrl === 'string' || typeof rec.username === 'string') {
@@ -63,12 +65,12 @@ export function parseServerJsonObject(obj: unknown): ImportedServerConfig {
       out.harukiUploadCode = rec.harukiUploadCode.trim();
     }
     if (!out.serverUrl && !out.username) {
-      throw new Error('未找到有效的服务器地址或用户名');
+      throw new ConfigImportError('配置文件中未找到有效的服务器地址或同步账号');
     }
     return out;
   }
 
-  throw new Error('未识别的配置文件（需要包含 assets_http 或 serverUrl）');
+  throw new ConfigImportError('无法识别该配置文件，请确认选择的是同步配置文件或连接口令');
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -109,7 +111,7 @@ export function encodeConfigToken(
 
 export function decodeConfigToken(raw: string): ImportedServerConfig {
   const trimmed = (raw || '').trim();
-  if (!trimmed) throw new Error('请输入配置口令或 JSON 内容');
+  if (!trimmed) throw new ConfigImportError('请先粘贴连接口令或配置内容');
 
   if (trimmed.startsWith(TOKEN_PREFIX)) {
     const b64 = trimmed.slice(TOKEN_PREFIX.length).trim();
@@ -117,17 +119,17 @@ export function decodeConfigToken(raw: string): ImportedServerConfig {
       const jsonStr = new TextDecoder().decode(base64ToBytes(b64));
       return parseServerJsonObject(JSON.parse(jsonStr));
     } catch (e) {
-      if (e instanceof Error && e.message.startsWith('配置')) throw e;
-      throw new Error('配置口令格式损坏或无法解码');
+      if (e instanceof ConfigImportError) throw e;
+      throw new ConfigImportError('连接口令不完整或格式有误，请重新复制后再粘贴');
     }
   }
 
   try {
     return parseServerJsonObject(JSON.parse(trimmed));
   } catch (e) {
-    if (e instanceof Error && (e.message.includes('assets_http') || e.message.includes('配置'))) {
+    if (e instanceof ConfigImportError) {
       throw e;
     }
-    throw new Error('无法识别的口令或 JSON 格式');
+    throw new ConfigImportError('无法识别输入的内容，请确认粘贴的是完整的连接口令');
   }
 }

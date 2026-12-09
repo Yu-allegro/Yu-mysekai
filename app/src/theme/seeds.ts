@@ -17,7 +17,7 @@ export const UNIT_META: Array<{ id: string; label: string; color: string }> = [
 ];
 
 export const THEME_SEEDS: ThemeSeed[] = [
-  { id: 'mysekai_mint', name: 'MySekai 翠绿', unit: 'default', color: '#1b8c74' },
+  { id: 'mysekai_mint', name: '烤森翠绿', unit: 'default', color: '#1b8c74' },
   // Leo/need
   { id: 'char_1', characterId: 1, name: '星乃一歌', unit: 'light_sound', color: '#33aaee' },
   { id: 'char_2', characterId: 2, name: '天马咲希', unit: 'light_sound', color: '#ffdd44' },

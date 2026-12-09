@@ -30,9 +30,9 @@ export function ThemePicker({
               <Palette className="w-5 h-5" />
             </span>
             <div>
-              <h3 className="text-base font-bold leading-tight">MD3 动态主题</h3>
+              <h3 className="text-base font-bold leading-tight">主题色与外观</h3>
               <p className="text-xs text-[var(--md-on-surface-variant)]">
-                参考 Moesekai 角色主题色与明暗模式
+                挑选喜欢的角色代表色与深浅外观，点击立即生效
               </p>
             </div>
           </div>
