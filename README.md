@@ -7,7 +7,7 @@ A multi-platform client shell & visualizer for MySekai harvest maps, furniture b
 ## Notice & Disclaimer
 
 - **Study & Reference Only**: This repository is published strictly for personal study, frontend engineering reference, and offline visualization. It is **not** a turnkey service, hosted backend, or plug-and-play consumer tool.
-- **No Upstream Tooling Provided**: Capture proxies, packet decoders, decryption routines, cryptographic keys, private server endpoints, and authentication credentials are **intentionally excluded** and will not be shared, opened as issues, or supported. *If you already know how to serve a normalized JSON feed, you know what to do. If not, this repository is not for you.*
+- **Client Only / No Data Source Included**: This repository contains only the client interface and static helper scripts. No external endpoints, credentials, or player data feeds are included or supported. *If you already have a compatible JSON feed, you know what to do. If not, this repository is not for you.*
 - **No Affiliation / IP Rights**: Not affiliated with, endorsed by, or connected to SEGA, Colorful Palette, Crypton Future Media, or Nuverse. All game titles, character names, map artwork, item icons, and master metadata belong exclusively to their respective copyright holders.
 - **As-Is / Assumption of Risk**: Provided **"AS IS"**, without warranty of any kind, express or implied. You are solely responsible for ensuring your usage complies with applicable local laws, platform policies, and relevant Terms of Service. Commercial redistribution, game-asset redistribution, and abusive automation are strictly disclaimed.
 
@@ -33,8 +33,6 @@ The client consumes read-only JSON/binary endpoints from a user-configured origi
 - `GET /mysekai-state.json` — Normalized player snapshot containing `updatedResources` (`userMysekaiHarvestMaps`, fixtures, character talks, and `now` epoch ms).
 - `GET /suite-latest.bin` *(optional)* — Raw payload pass-through when forwarding to a user-configured third-party toolbox upload code.
 - `GET /manifest.json` *(optional)* — Hot web-bundle descriptor (`version`, `masterVersion`, `bundleUrl`, `sha256`) for lightweight client updates.
-
-No traffic-capture setup or key-extraction instructions are documented here.
 
 ---
 
