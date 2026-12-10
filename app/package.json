@@ -12,7 +12,9 @@
     "test": "vitest run",
     "electron:dev": "electron .",
     "build:win": "npm run build && electron-builder --win --config electron-builder.yml",
-    "cap:sync": "npm run build && npx cap sync android"
+    "cap:sync": "npm run build && npx cap sync android",
+    "check:ui-copy": "node scripts/check-ui-copy.mjs",
+    "verify": "npm run check:ui-copy && node --test scripts/check-ui-copy.test.mjs electron/harukiUpload.test.mjs && npm run test && npm run build"
   },
   "dependencies": {
     "@capacitor/app": "^7.0.1",

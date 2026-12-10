@@ -6,7 +6,10 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "sync-master": "node prepare-master.js",
-    "sync-icons": "node dl_icons.js"
+    "sync-icons": "node dl_icons.js",
+    "check:ui-copy": "node app/scripts/check-ui-copy.mjs",
+    "verify": "node scripts/verify.mjs",
+    "verify:fast": "node scripts/verify.mjs --fast"
   },
   "keywords": [],
   "author": "Yu-allegro",
