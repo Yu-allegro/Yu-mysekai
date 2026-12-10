@@ -12,11 +12,11 @@ import {
 type TalkSubTab = 'recommend' | 'visitor' | 'unread' | 'characters' | 'all';
 
 const PAGE_SIZE = 60;
-const LS_VISITOR_CHARS_KEY = 'mysekai_visitor_chars_v1';
+const VISITOR_CHARS_STORAGE_NAME = 'mysekai_visitor_chars_v1';
 
 function loadSavedVisitorIds(): number[] {
   try {
-    const raw = localStorage.getItem(LS_VISITOR_CHARS_KEY);
+    const raw = localStorage.getItem(VISITOR_CHARS_STORAGE_NAME);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
@@ -64,7 +64,7 @@ export function TalksView() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(LS_VISITOR_CHARS_KEY, JSON.stringify(selectedVisitorIds));
+      localStorage.setItem(VISITOR_CHARS_STORAGE_NAME, JSON.stringify(selectedVisitorIds));
     } catch {
       // ignore
     }

@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow localStorage key names (mysekai_*_vN)"
+regexes = [
+  '''mysekai_[a-z0-9_]+_v\d+''',
+]
