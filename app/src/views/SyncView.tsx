@@ -382,6 +382,7 @@ export function SyncView() {
               <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-6 gap-y-2.5">
                 <Checkbox
                   size="sm"
+                  shape="circle"
                   color={activeSeed.color}
                   checked={form.archiveSuite}
                   onChange={(checked) => setForm({ ...form, archiveSuite: checked })}
@@ -390,6 +391,7 @@ export function SyncView() {
 
                 <Checkbox
                   size="sm"
+                  shape="circle"
                   color={activeSeed.color}
                   checked={form.harukiAutoUpload}
                   onChange={(checked) => setForm({ ...form, harukiAutoUpload: checked })}
@@ -402,7 +404,7 @@ export function SyncView() {
                 />
               </div>
 
-              <div className="w-full sm:w-auto flex flex-wrap items-center gap-2.5 sm:ml-auto">
+              <div className="w-full sm:w-auto flex items-center justify-start sm:justify-end gap-2.5 flex-nowrap sm:ml-auto">
                 <button
                   type="submit"
                   className="h-10 px-4 rounded-full text-xs font-semibold lg-tile hover:bg-[var(--lg-tile-hover)] text-[var(--lg-ink)] flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 lg-interactive cursor-pointer"
@@ -414,14 +416,14 @@ export function SyncView() {
                   size="md"
                   material="tinted"
                   icon={<RefreshCw />}
-                  pendingLabel="正在同步…"
-                  successLabel="同步完成"
-                  errorLabel="同步失败，点此重试"
+                  pendingLabel="同步中…"
+                  successLabel="已同步"
+                  errorLabel="失败，重试"
                   resetAfter={2400}
                   onAction={handleSync}
                   className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
                 >
-                  立即同步数据
+                  立即同步
                 </GlassActionButton>
               </div>
             </div>
@@ -491,6 +493,7 @@ export function SyncView() {
 
             <Checkbox
               size="sm"
+              shape="circle"
               color={activeSeed.color}
               checked={persistImport}
               onChange={setPersistImport}

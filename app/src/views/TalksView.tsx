@@ -4,6 +4,7 @@ import { Switch } from '@/components/liquid-glass/controls/Switch';
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { useApp } from '../context/AppContext';
+import { useIsNarrow } from '../lib/useIsNarrow';
 import {
   computeVisitorPlacementPlan,
   LAYOUT_TYPE_CN,
@@ -50,6 +51,7 @@ export function StatusPill({ status }: { status: FixtureOwnershipStatus }) {
 
 export function TalksView() {
   const { progress, catalog, talksFilterChar, setTalksFilterChar, seedId } = useApp();
+  const isNarrow = useIsNarrow();
   const activeSeed = findThemeSeed(seedId);
   const [subTab, setSubTab] = useState<TalkSubTab>('recommend');
   const [recFilter, setRecFilter] = useState<'all' | FixtureOwnershipStatus>('all');
@@ -258,21 +260,39 @@ export function TalksView() {
 
         {/* Segmented Liquid Glass Capsule + Compact Filter Strip */}
         <div className="space-y-3">
-          <div className="max-w-full overflow-x-auto sm:overflow-visible no-scrollbar py-2 -my-2 px-1 -mx-1">
+          <div className="max-w-full">
             <GlassTabs
               aria-label="对话视图切换"
-              size="md"
+              size={isNarrow ? 'sm' : 'md'}
               value={subTab}
               onValueChange={(next) => {
                 setSubTab(next);
                 setLimit(PAGE_SIZE);
               }}
               options={[
-                { value: 'recommend', label: <span data-talktab="recommend">优先推荐</span>, icon: <Sparkles /> },
-                { value: 'visitor', label: <span data-talktab="visitor">到访配家具</span>, icon: <Wand2 /> },
-                { value: 'unread', label: <span data-talktab="unread">未读对话</span> },
-                { value: 'characters', label: <span data-talktab="characters">角色进度</span>, icon: <Users /> },
-                { value: 'all', label: <span data-talktab="all">全部对话</span> },
+                {
+                  value: 'recommend',
+                  label: <span data-talktab="recommend">{isNarrow ? '推荐' : '优先推荐'}</span>,
+                  icon: isNarrow ? undefined : <Sparkles />,
+                },
+                {
+                  value: 'visitor',
+                  label: <span data-talktab="visitor">{isNarrow ? '配家具' : '到访配家具'}</span>,
+                  icon: isNarrow ? undefined : <Wand2 />,
+                },
+                {
+                  value: 'unread',
+                  label: <span data-talktab="unread">{isNarrow ? '未读' : '未读对话'}</span>,
+                },
+                {
+                  value: 'characters',
+                  label: <span data-talktab="characters">{isNarrow ? '角色' : '角色进度'}</span>,
+                  icon: isNarrow ? undefined : <Users />,
+                },
+                {
+                  value: 'all',
+                  label: <span data-talktab="all">{isNarrow ? '全部' : '全部对话'}</span>,
+                },
               ]}
             />
           </div>

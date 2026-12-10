@@ -18,6 +18,7 @@ import {
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { useApp } from '../context/AppContext';
 import { assetUrl } from '../lib/platform';
+import { useIsNarrow } from '../lib/useIsNarrow';
 import {
   BG_CAL,
   CALIB_MARKS,
@@ -118,6 +119,7 @@ function FixtureSvgIcon({ type, className = 'w-4 h-4' }: { type: string; classNa
 
 export function MapView() {
   const { master, mysekai, openOnboarding, setNavTab } = useApp();
+  const isNarrow = useIsNarrow();
   const [site, setSite] = useState<HarvestSiteId>(5);
   const [selectedMats, setSelectedMats] = useState<string[]>([]);
   const [matSearch, setMatSearch] = useState('');
@@ -529,10 +531,10 @@ export function MapView() {
 
       {/* Top Floating Site Switcher Capsule (sits neatly below floating header) */}
       <div className="absolute map-top-bar left-3 right-3 sm:left-5 sm:right-5 z-10 flex flex-wrap items-center gap-2 pointer-events-none">
-        <div className="max-w-full overflow-x-auto md:overflow-visible no-scrollbar py-2 -my-2 px-1 -mx-1 pointer-events-auto">
+        <div className="max-w-full pointer-events-auto">
           <GlassTabs
             aria-label="采集地图切换"
-            size="md"
+            size={isNarrow ? 'sm' : 'md'}
             value={String(site)}
             onValueChange={(next) => switchSite(Number(next) as HarvestSiteId)}
             className="bg-white/75 dark:bg-neutral-900/75 backdrop-blur-md shadow-sm"

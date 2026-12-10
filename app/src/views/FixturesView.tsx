@@ -5,6 +5,7 @@ import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { useApp } from '../context/AppContext';
 import { LAYOUT_TYPE_CN, type FixtureOwnershipStatus } from '../lib/progress';
+import { useIsNarrow } from '../lib/useIsNarrow';
 import { findThemeSeed } from '../theme/seeds';
 import { StatusPill } from './TalksView';
 
@@ -12,6 +13,7 @@ const PAGE_SIZE = 60;
 
 export function FixturesView() {
   const { progress, catalog, seedId } = useApp();
+  const isNarrow = useIsNarrow();
   const activeSeed = findThemeSeed(seedId);
   const [statusFilter, setStatusFilter] = useState<'all' | FixtureOwnershipStatus>('all');
   const [mainGenreId, setMainGenreId] = useState<string>('all');
@@ -135,21 +137,24 @@ export function FixturesView() {
 
         {/* Segmented Status Capsule + Secondary Filters */}
         <div className="space-y-3">
-          <div className="max-w-full overflow-x-auto sm:overflow-visible no-scrollbar py-2 -my-2 px-1 -mx-1">
+          <div className="max-w-full">
             <GlassTabs
               aria-label="家具持有状态筛选"
-              size="md"
+              size={isNarrow ? 'sm' : 'md'}
               value={statusFilter}
               onValueChange={(next) => {
                 setStatusFilter(next);
                 setLimit(PAGE_SIZE);
               }}
               options={[
-                { value: 'all', label: <span data-fixstatus="all">全部状态</span> },
-                { value: 'placed', label: <span data-fixstatus="placed">已摆放</span> },
-                { value: 'crafted', label: <span data-fixstatus="crafted">已制作未摆</span> },
-                { value: 'blueprint_only', label: <span data-fixstatus="blueprint_only">仅持有蓝图</span> },
-                { value: 'missing', label: <span data-fixstatus="missing">未持有</span> },
+                { value: 'all', label: <span data-fixstatus="all">{isNarrow ? '全部' : '全部状态'}</span> },
+                { value: 'placed', label: <span data-fixstatus="placed">{isNarrow ? '已摆' : '已摆放'}</span> },
+                { value: 'crafted', label: <span data-fixstatus="crafted">{isNarrow ? '未摆' : '已制作未摆'}</span> },
+                {
+                  value: 'blueprint_only',
+                  label: <span data-fixstatus="blueprint_only">{isNarrow ? '蓝图' : '仅持有蓝图'}</span>,
+                },
+                { value: 'missing', label: <span data-fixstatus="missing">{isNarrow ? '未持' : '未持有'}</span> },
               ]}
             />
           </div>
