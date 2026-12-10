@@ -683,7 +683,7 @@ export function MapView() {
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 mb-2.5">
+          <div className="flex items-center gap-2 mb-2.5">
             <div className="relative flex-1">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--lg-titanium-2)]" />
               <input
@@ -693,19 +693,20 @@ export function MapView() {
                 onChange={(e) => setMatSearch(e.target.value)}
                 placeholder="搜索材料名称…"
                 aria-label="搜索材料"
-                className="w-full h-9 pl-8 pr-3 rounded-full text-xs lg-tile border border-transparent focus:bg-[var(--lg-surface)] focus:border-[var(--lg-hair)] outline-none transition"
+                className="w-full h-8 pl-8 pr-3 rounded-full text-xs lg-tile border border-transparent focus:bg-[var(--lg-surface)] focus:border-[var(--lg-hair)] outline-none transition"
               />
             </div>
-            <button
-              type="button"
+            <GlassButton
               id="clearHighlights"
+              size="sm"
+              material="tinted"
               onClick={() => setSelectedMats([])}
               title="取消地图上的材料高亮"
               aria-label="取消高亮"
-              className="h-9 px-3 rounded-full text-xs font-medium lg-tile hover:bg-[var(--lg-tile-hover)] text-[var(--lg-ink)] lg-interactive cursor-pointer whitespace-nowrap"
+              className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
             >
               取消高亮
-            </button>
+            </GlassButton>
           </div>
 
           <div id="matList" className="flex-1 overflow-y-auto space-y-1 pr-1">
@@ -720,20 +721,22 @@ export function MapView() {
                     </div>
                     <div>完成服务器同步或导入本地数据文件后，即可在此高亮查找采集点</div>
                     <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                      <button
-                        type="button"
+                      <GlassButton
+                        size="sm"
+                        material="tinted"
                         onClick={openOnboarding}
-                        className="px-3.5 py-1.5 rounded-full text-xs font-semibold lg-glass-accent lg-interactive whitespace-nowrap cursor-pointer"
+                        className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
                       >
                         打开新手引导
-                      </button>
-                      <button
-                        type="button"
+                      </GlassButton>
+                      <GlassButton
+                        size="sm"
+                        material="tinted"
                         onClick={() => setNavTab('sync')}
-                        className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-[var(--lg-surface)] border border-[var(--lg-hair)] hover:bg-[var(--lg-tile-hover)] cursor-pointer"
+                        className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
                       >
                         前往同步页
-                      </button>
+                      </GlassButton>
                     </div>
                   </>
                 )}
@@ -749,7 +752,7 @@ export function MapView() {
                     onClick={() => toggleMaterial(m.key)}
                     className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[14px] text-left text-xs transition cursor-pointer ${
                       selected
-                        ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] font-semibold'
+                        ? 'bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)] ring-1 ring-[var(--lg-accent-ring)] font-semibold'
                         : 'bg-transparent text-[var(--lg-ink)] hover:bg-[var(--lg-tile)]'
                     }`}
                   >

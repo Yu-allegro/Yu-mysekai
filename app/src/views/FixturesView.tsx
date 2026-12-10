@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { Switch } from '@/components/liquid-glass/controls/Switch';
+import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { useApp } from '../context/AppContext';
@@ -276,14 +277,15 @@ export function FixturesView() {
 
         {filtered.length > visibleCount && (
           <div className="flex items-center justify-center pt-2">
-            <button
-              type="button"
+            <GlassButton
               id="fixturesLoadMoreBtn"
+              size="md"
+              material="tinted"
               onClick={() => setLimit((n) => n + PAGE_SIZE)}
-              className="lg-glass-accent lg-interactive px-6 py-2.5 rounded-full text-xs font-semibold tabular-nums whitespace-nowrap cursor-pointer"
+              className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)] tabular-nums"
             >
               加载更多（已显示 {visibleCount} / {filtered.length} 条）
-            </button>
+            </GlassButton>
           </div>
         )}
       </div>

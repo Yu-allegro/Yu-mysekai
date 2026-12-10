@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   CloudDownload,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
 import { GlassActionButton } from '@/components/liquid-glass/glass-action-button';
+import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { useApp } from '../context/AppContext';
 import { decodeConfigToken, encodeConfigToken, parseServerJsonObject } from '../lib/configImport';
 import { platformAPI, resolveManifestUrl } from '../lib/platform';
@@ -54,6 +55,8 @@ export function SyncView() {
   const [updateCheck, setUpdateCheck] = useState<UpdateCheckResult | null>(null);
   const [applyingUpdate, setApplyingUpdate] = useState(false);
   const [updateNotice, setUpdateNotice] = useState('');
+  const configFileInputRef = useRef<HTMLInputElement>(null);
+  const dataFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setForm(config);
@@ -266,45 +269,53 @@ export function SyncView() {
 
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
               {runtimeInfo?.platform === 'electron' && (
-                <button
-                  type="button"
+                <GlassButton
                   id="syncImportServerJsonBtn"
+                  size="sm"
+                  material="tinted"
+                  icon={<FileJson />}
+                  iconPosition="start"
                   onClick={() => void handleImportServerJson()}
                   title="选择已配置好的服务器配置文件自动填入"
-                  className="px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium lg-tile hover:bg-[var(--lg-tile-hover)] text-[var(--lg-ink)] flex items-center justify-center gap-1.5 whitespace-nowrap lg-interactive cursor-pointer"
+                  className="w-full sm:w-auto bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
                 >
-                  <FileJson className="w-3.5 h-3.5 shrink-0" />
                   读取本机配置
-                </button>
+                </GlassButton>
               )}
-              <button
-                type="button"
+              <GlassButton
                 id="syncCopyTokenBtn"
+                size="sm"
+                material="tinted"
+                icon={<Copy />}
+                iconPosition="start"
                 onClick={() => void handleCopyToken()}
                 title="生成一段连接口令，粘贴到手机端即可免手动输入完成配置"
-                className="px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium lg-tile hover:bg-[var(--lg-tile-hover)] text-[var(--lg-ink)] flex items-center justify-center gap-1.5 whitespace-nowrap lg-interactive cursor-pointer"
+                className="w-full sm:w-auto bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
               >
-                <Copy className="w-3.5 h-3.5 shrink-0" />
                 复制连接口令
-              </button>
-              <button
-                type="button"
+              </GlassButton>
+              <GlassButton
                 id="syncPasteTokenBtn"
+                size="sm"
+                material="tinted"
+                icon={<KeyRound />}
+                iconPosition="start"
                 onClick={() => setShowTokenPaste((v) => !v)}
-                className="px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium lg-tile hover:bg-[var(--lg-tile-hover)] text-[var(--lg-ink)] flex items-center justify-center gap-1.5 whitespace-nowrap lg-interactive cursor-pointer"
+                className="w-full sm:w-auto bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
               >
-                <KeyRound className="w-3.5 h-3.5 shrink-0" />
                 导入口令 / 文件
-              </button>
+              </GlassButton>
               {runtimeInfo?.platform === 'electron' && (
-                <button
-                  type="button"
+                <GlassButton
+                  size="sm"
+                  material="tinted"
+                  icon={<FolderOpen />}
+                  iconPosition="start"
                   onClick={() => void platformAPI.openArchiveDir()}
-                  className="px-3 py-2 sm:py-1.5 rounded-full text-xs font-medium lg-tile hover:bg-[var(--lg-tile-hover)] text-[var(--lg-ink)] flex items-center justify-center gap-1.5 whitespace-nowrap lg-interactive cursor-pointer"
+                  className="w-full sm:w-auto bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
                 >
-                  <FolderOpen className="w-3.5 h-3.5 shrink-0" />
                   打开数据目录
-                </button>
+                </GlassButton>
               )}
             </div>
           </div>
@@ -316,19 +327,31 @@ export function SyncView() {
                 value={tokenInput}
                 onChange={(e) => setTokenInput(e.target.value)}
                 placeholder="粘贴从其他设备复制的连接口令，或点击右侧选择配置文件"
-                className="flex-1 min-w-[220px] h-9 px-3.5 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] outline-none focus:border-[var(--lg-ink)]/35"
+                className="flex-1 min-w-[220px] h-10 px-3.5 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] outline-none focus:border-[var(--lg-ink)]/35"
               />
-              <button
-                type="button"
+              <GlassButton
+                size="md"
+                material="tinted"
                 onClick={() => void handleApplyToken()}
-                className="h-9 px-4 rounded-full font-semibold bg-[var(--lg-accent)] text-[var(--lg-on-accent)] whitespace-nowrap lg-interactive cursor-pointer"
+                className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
               >
                 填入配置
-              </button>
-              <label className="h-9 px-3.5 rounded-full font-medium bg-[var(--lg-surface)] border border-[var(--lg-hair)] hover:bg-[var(--lg-tile-hover)] inline-flex items-center cursor-pointer">
+              </GlassButton>
+              <input
+                ref={configFileInputRef}
+                type="file"
+                accept=".json"
+                onChange={handlePickConfigJson}
+                className="hidden"
+              />
+              <GlassButton
+                size="md"
+                material="tinted"
+                onClick={() => configFileInputRef.current?.click()}
+                className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+              >
                 选择配置文件 (.json)
-                <input type="file" accept=".json" onChange={handlePickConfigJson} className="hidden" />
-              </label>
+              </GlassButton>
             </div>
           )}
 
@@ -405,13 +428,16 @@ export function SyncView() {
               </div>
 
               <div className="w-full sm:w-auto flex items-center justify-start sm:justify-end gap-2.5 flex-nowrap sm:ml-auto">
-                <button
+                <GlassButton
                   type="submit"
-                  className="h-10 px-4 rounded-full text-xs font-semibold lg-tile hover:bg-[var(--lg-tile-hover)] text-[var(--lg-ink)] flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 lg-interactive cursor-pointer"
+                  size="md"
+                  material="tinted"
+                  icon={<Save />}
+                  iconPosition="start"
+                  className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
                 >
-                  <Save className="w-3.5 h-3.5 shrink-0" />
                   保存配置
-                </button>
+                </GlassButton>
                 <GlassActionButton
                   size="md"
                   material="tinted"
@@ -485,11 +511,23 @@ export function SyncView() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <label className="px-4 py-2 rounded-full text-xs font-semibold lg-tile hover:bg-[var(--lg-tile-hover)] text-[var(--lg-ink)] flex items-center gap-1.5 lg-interactive cursor-pointer">
-              <Upload className="w-3.5 h-3.5" />
+            <input
+              ref={dataFileInputRef}
+              type="file"
+              accept=".json"
+              onChange={handleFileImport}
+              className="hidden"
+            />
+            <GlassButton
+              size="md"
+              material="tinted"
+              icon={<Upload />}
+              iconPosition="start"
+              onClick={() => dataFileInputRef.current?.click()}
+              className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+            >
               选择数据文件 (.json)
-              <input type="file" accept=".json" onChange={handleFileImport} className="hidden" />
-            </label>
+            </GlassButton>
 
             <Checkbox
               size="sm"
@@ -513,7 +551,7 @@ export function SyncView() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <div className="relative flex-1 min-w-[220px] max-w-md">
                 <input
                   type={showHarukiCode ? 'text' : 'password'}
@@ -521,7 +559,7 @@ export function SyncView() {
                   onChange={(e) => setForm({ ...form, harukiUploadCode: e.target.value })}
                   placeholder="粘贴 Haruki 上传码（仅加密保存在本机）"
                   autoComplete="off"
-                  className="w-full h-9 pl-3.5 pr-9 rounded-full text-xs lg-tile border border-transparent text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:bg-[var(--lg-surface)] focus:border-[var(--lg-hair)] transition"
+                  className="w-full h-10 pl-3.5 pr-10 rounded-full text-xs lg-tile border border-transparent text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:bg-[var(--lg-surface)] focus:border-[var(--lg-hair)] transition"
                 />
                 <button
                   type="button"
@@ -533,15 +571,17 @@ export function SyncView() {
                 </button>
               </div>
 
-              <button
-                type="button"
+              <GlassButton
+                size="md"
+                material="tinted"
+                icon={<RefreshCw className={uploadingHaruki ? 'animate-spin' : ''} />}
+                iconPosition="start"
                 onClick={() => void handleUploadHarukiNow()}
                 disabled={uploadingHaruki}
-                className="h-9 px-4 rounded-full text-xs font-semibold bg-[var(--lg-accent)] text-[var(--lg-on-accent)] whitespace-nowrap lg-interactive flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
               >
-                <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${uploadingHaruki ? 'animate-spin' : ''}`} />
                 {uploadingHaruki ? '正在上传…' : '立即上传存档到 Haruki'}
-              </button>
+              </GlassButton>
             </div>
 
             {harukiUploadNotice && (
@@ -615,25 +655,29 @@ export function SyncView() {
               />
             </label>
 
-            <button
-              type="button"
+            <GlassButton
+              size="md"
+              material="tinted"
+              icon={<RefreshCw className={checkingUpdate ? 'animate-spin' : ''} />}
+              iconPosition="start"
               onClick={handleCheckUpdate}
               disabled={checkingUpdate}
-              className="h-10 px-4 rounded-full text-xs font-semibold bg-[var(--lg-accent)] text-[var(--lg-on-accent)] whitespace-nowrap lg-interactive flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
             >
-              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${checkingUpdate ? 'animate-spin' : ''}`} />
               {checkingUpdate ? '检查中…' : '检查更新'}
-            </button>
+            </GlassButton>
 
             {runtimeInfo?.otaActive && (
-              <button
-                type="button"
+              <GlassButton
+                size="md"
+                material="tinted"
+                icon={<RotateCcw />}
+                iconPosition="start"
                 onClick={handleResetOta}
-                className="h-10 px-3.5 rounded-full text-xs font-medium lg-tile hover:bg-[var(--lg-tile-hover)] text-[var(--lg-ink)] lg-interactive flex items-center gap-1.5 cursor-pointer"
+                className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
                 恢复初始版本
-              </button>
+              </GlassButton>
             )}
           </div>
 
@@ -665,15 +709,17 @@ export function SyncView() {
 
                   <div className="flex flex-wrap gap-2 pt-1">
                     {updateCheck.hasWebUpdate ? (
-                      <button
-                        type="button"
+                      <GlassButton
+                        size="md"
+                        material="tinted"
+                        icon={<Download />}
+                        iconPosition="start"
                         onClick={handleApplyWebOta}
                         disabled={applyingUpdate}
-                        className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--lg-jade)] text-white flex items-center gap-1.5 lg-interactive cursor-pointer disabled:opacity-60"
+                        className="bg-[var(--lg-jade)] text-white"
                       >
-                        <Download className="w-3.5 h-3.5" />
                         立即在线更新 (v{updateCheck.manifest?.webVersion})
-                      </button>
+                      </GlassButton>
                     ) : (
                       <span className="px-3 py-1.5 rounded-full bg-[var(--lg-jade-wash)] text-[var(--lg-jade)] font-semibold">
                         当前已是最新版本
@@ -681,15 +727,17 @@ export function SyncView() {
                     )}
 
                     {updateCheck.hasShellUpdate && shellTarget && (
-                      <button
-                        type="button"
+                      <GlassButton
+                        size="md"
+                        material="tinted"
+                        icon={<Download />}
+                        iconPosition="start"
                         onClick={handleInstallShell}
                         disabled={applyingUpdate}
-                        className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--lg-amber)] text-white flex items-center gap-1.5 lg-interactive cursor-pointer disabled:opacity-60"
+                        className="bg-[var(--lg-amber)] text-white"
                       >
-                        <Download className="w-3.5 h-3.5" />
                         下载安装新版应用 (v{shellTarget.version})
-                      </button>
+                      </GlassButton>
                     )}
                   </div>
                 </>

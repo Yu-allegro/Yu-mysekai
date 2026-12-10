@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Search, Sparkles, Users, Wand2 } from 'lucide-react';
 import { Switch } from '@/components/liquid-glass/controls/Switch';
+import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { useApp } from '../context/AppContext';
@@ -300,35 +301,23 @@ export function TalksView() {
           {subTab !== 'characters' && subTab !== 'visitor' && (
             <div className="space-y-2.5">
               {subTab === 'recommend' && (
-                <div className="flex flex-wrap gap-1.5">
-                  {(
-                    [
-                      ['all', '全部家具'],
-                      ['crafted', '已制作未摆 (推荐)'],
-                      ['blueprint_only', '已有蓝图可做'],
-                      ['placed', '已摆放'],
-                      ['missing', '未持有'],
-                    ] as const
-                  ).map(([st, lbl]) => {
-                    const active = recFilter === st;
-                    return (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => {
-                          setRecFilter(st);
-                          setLimit(PAGE_SIZE);
-                        }}
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap lg-interactive cursor-pointer ${
-                          active
-                            ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] font-semibold'
-                            : 'bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-titanium)] hover:text-[var(--lg-ink)]'
-                        }`}
-                      >
-                        {lbl}
-                      </button>
-                    );
-                  })}
+                <div className="max-w-full">
+                  <GlassTabs
+                    aria-label="推荐家具持有状态筛选"
+                    size="sm"
+                    value={recFilter}
+                    onValueChange={(next) => {
+                      setRecFilter(next);
+                      setLimit(PAGE_SIZE);
+                    }}
+                    options={[
+                      { value: 'all', label: isNarrow ? '全部' : '全部家具' },
+                      { value: 'crafted', label: isNarrow ? '未摆' : '已制作未摆' },
+                      { value: 'blueprint_only', label: isNarrow ? '蓝图' : '已有蓝图可做' },
+                      { value: 'placed', label: isNarrow ? '已摆' : '已摆放' },
+                      { value: 'missing', label: isNarrow ? '未持' : '未持有' },
+                    ]}
+                  />
                 </div>
               )}
 
@@ -427,14 +416,15 @@ export function TalksView() {
                     已选 {selectedVisitorIds.length} 位
                   </span>
                   {selectedVisitorIds.length > 0 && (
-                    <button
-                      type="button"
+                    <GlassButton
                       id="clearVisitorCharsBtn"
+                      size="sm"
+                      material="tinted"
                       onClick={() => setSelectedVisitorIds([])}
-                      className="px-3 py-1 rounded-full text-xs font-medium lg-tile hover:bg-[var(--lg-tile-hover)] text-[var(--lg-titanium)] hover:text-[var(--lg-ink)] lg-interactive cursor-pointer"
+                      className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
                     >
                       清空已选
-                    </button>
+                    </GlassButton>
                   )}
                 </div>
               </div>
@@ -457,7 +447,7 @@ export function TalksView() {
                             onClick={() => toggleVisitorChar(ch.id)}
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs lg-interactive cursor-pointer border ${
                               active
-                                ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] border-transparent font-semibold'
+                                ? 'bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)] border-[var(--lg-accent-ring)] font-semibold'
                                 : 'bg-[var(--lg-surface)] text-[var(--lg-ink)] border-[var(--lg-hair)] font-medium hover:bg-[var(--lg-tile-hover)]'
                             }`}
                           >
@@ -485,31 +475,39 @@ export function TalksView() {
 
               {/* Scope & Locked Options */}
               <div className="pt-3 border-t border-[var(--lg-hair)] flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(
-                    [
-                      ['crafted', '仅已有成品（立刻可摆）'],
-                      ['craftable', '含已有蓝图（可制作）'],
-                      ['all', '全部家具（含未持有）'],
-                    ] as const
-                  ).map(([scopeKey, scopeLabel]) => {
-                    const active = visitorScope === scopeKey;
-                    return (
-                      <button
-                        key={scopeKey}
-                        type="button"
-                        data-visitor-scope={scopeKey}
-                        onClick={() => setVisitorScope(scopeKey)}
-                        className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap lg-interactive cursor-pointer ${
-                          active
-                            ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] font-semibold'
-                            : 'lg-tile text-[var(--lg-titanium)] hover:text-[var(--lg-ink)] font-medium'
-                        }`}
-                      >
-                        {scopeLabel}
-                      </button>
-                    );
-                  })}
+                <div className="max-w-full">
+                  <GlassTabs
+                    aria-label="家具拥有范围"
+                    size="sm"
+                    value={visitorScope}
+                    onValueChange={setVisitorScope}
+                    options={[
+                      {
+                        value: 'crafted',
+                        label: (
+                          <span data-visitor-scope="crafted">
+                            {isNarrow ? '仅成品' : '仅已有成品（立刻可摆）'}
+                          </span>
+                        ),
+                      },
+                      {
+                        value: 'craftable',
+                        label: (
+                          <span data-visitor-scope="craftable">
+                            {isNarrow ? '含蓝图' : '含已有蓝图（可制作）'}
+                          </span>
+                        ),
+                      },
+                      {
+                        value: 'all',
+                        label: (
+                          <span data-visitor-scope="all">
+                            {isNarrow ? '全部家具' : '全部家具（含未持有）'}
+                          </span>
+                        ),
+                      },
+                    ]}
+                  />
                 </div>
 
                 {progress.hasTalkState && (
@@ -595,13 +593,14 @@ export function TalksView() {
                       <span className="text-[var(--lg-amber)] font-medium">
                         另有 {visitorPlan.craftableExtraCount} 组未读对话对应的家具已有蓝图，制作后即可触发
                       </span>
-                      <button
-                        type="button"
+                      <GlassButton
+                        size="sm"
+                        material="tinted"
                         onClick={() => setVisitorScope('craftable')}
-                        className="px-3 py-1 rounded-full text-xs font-semibold bg-[var(--lg-accent)] text-[var(--lg-on-accent)] whitespace-nowrap lg-interactive cursor-pointer"
+                        className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
                       >
                         切至「含已有蓝图」查看
-                      </button>
+                      </GlassButton>
                     </div>
                   )}
                 </div>
@@ -1048,14 +1047,15 @@ export function TalksView() {
 
         {subTab !== 'characters' && subTab !== 'visitor' && listItems.length > visibleCount && (
           <div className="flex items-center justify-center pt-2">
-            <button
-              type="button"
+            <GlassButton
               id="talksLoadMoreBtn"
+              size="md"
+              material="tinted"
               onClick={() => setLimit((n) => n + PAGE_SIZE)}
-              className="lg-glass-accent lg-interactive px-6 py-2.5 rounded-full text-xs font-semibold tabular-nums whitespace-nowrap cursor-pointer"
+              className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)] tabular-nums"
             >
               加载更多（已显示 {visibleCount} / {listItems.length} 条）
-            </button>
+            </GlassButton>
           </div>
         )}
       </div>

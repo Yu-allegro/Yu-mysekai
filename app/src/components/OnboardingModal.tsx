@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,10 +17,13 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { GlassButton } from '@/components/liquid-glass/glass-button';
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { useApp } from '../context/AppContext';
 import { decodeConfigToken, parseServerJsonObject } from '../lib/configImport';
 import { DEFAULT_SERVER_URL, platformAPI } from '../lib/platform';
 import { formatStateTimeFull } from '../lib/timeFormat';
+import { useIsNarrow } from '../lib/useIsNarrow';
 import { findThemeSeed } from '../theme/seeds';
 
 const QUICK_SEED_IDS = [
@@ -61,6 +64,9 @@ export function OnboardingModal() {
   const [cfgNotice, setCfgNotice] = useState('');
   const [showTokenBox, setShowTokenBox] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
+  const isNarrow = useIsNarrow();
+  const configFileInputRef = useRef<HTMLInputElement>(null);
+  const dataFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (onboardingOpen) {
@@ -194,34 +200,31 @@ export function OnboardingModal() {
               </p>
             </div>
           </div>
-          <button
-            type="button"
+          <GlassButton
+            size="sm"
+            material="tinted"
             onClick={() => closeOnboarding(true)}
             aria-label="关闭新手引导"
-            className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--lg-tile)] hover:bg-[var(--lg-tile-hover)] text-[var(--lg-titanium)] hover:text-[var(--lg-ink)] lg-interactive cursor-pointer shrink-0"
+            className="w-8 !px-0 bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white shrink-0"
           >
-            <X className="w-4 h-4" />
-          </button>
+            <X />
+          </GlassButton>
         </div>
 
         {/* Step Indicator Segmented Capsule */}
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-full lg-tile my-3.5">
-          {(['1. 功能一览', '2. 接入数据', '3. 主题外观'] as const).map((label, idx) => (
-            <button
-              key={label}
-              type="button"
-              onClick={() => setStep(idx as 0 | 1 | 2)}
-              className={`py-1.5 px-2 rounded-full text-xs lg-interactive cursor-pointer ${
-                step === idx
-                  ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] font-semibold'
-                  : idx < step
-                    ? 'bg-[var(--lg-jade-wash)] text-[var(--lg-jade)] font-medium'
-                    : 'font-medium text-[var(--lg-titanium)] hover:text-[var(--lg-ink)]'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="my-3.5 max-w-full">
+          <GlassTabs
+            aria-label="新手引导步骤"
+            size={isNarrow ? 'sm' : 'md'}
+            value={String(step)}
+            onValueChange={(v) => setStep(Number(v) as 0 | 1 | 2)}
+            className="w-full grid grid-cols-3"
+            options={[
+              { value: '0', label: isNarrow ? '1. 概览' : '1. 功能一览' },
+              { value: '1', label: isNarrow ? '2. 数据' : '2. 接入数据' },
+              { value: '2', label: isNarrow ? '3. 外观' : '3. 主题外观' },
+            ]}
+          />
         </div>
 
         {/* Body */}
@@ -284,28 +287,32 @@ export function OnboardingModal() {
                     <CloudDownload className="w-4 h-4 text-[var(--lg-ink)]" />
                     <span>方式一：连接同步服务器（推荐）</span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     {runtimeInfo?.platform === 'electron' && (
-                      <button
-                        type="button"
+                      <GlassButton
                         id="onboardingImportServerJsonBtn"
+                        size="sm"
+                        material="tinted"
+                        icon={<FileJson />}
+                        iconPosition="start"
                         onClick={() => void handleImportServerJson()}
                         title="选择已配置好的服务器配置文件自动填入"
-                        className="px-3 py-1 rounded-full text-[11px] font-semibold bg-[var(--lg-surface)] border border-[var(--lg-hair)] hover:bg-[var(--lg-tile-hover)] flex items-center gap-1 cursor-pointer"
+                        className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
                       >
-                        <FileJson className="w-3.5 h-3.5" />
                         从本机配置文件读取
-                      </button>
+                      </GlassButton>
                     )}
-                    <button
-                      type="button"
+                    <GlassButton
                       id="onboardingToggleTokenBtn"
+                      size="sm"
+                      material="tinted"
+                      icon={<KeyRound />}
+                      iconPosition="start"
                       onClick={() => setShowTokenBox((v) => !v)}
-                      className="px-3 py-1 rounded-full text-[11px] font-medium bg-[var(--lg-surface)] border border-[var(--lg-hair)] hover:bg-[var(--lg-tile-hover)] flex items-center gap-1 cursor-pointer"
+                      className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
                     >
-                      <KeyRound className="w-3.5 h-3.5" />
                       粘贴口令 / 选配置文件
-                    </button>
+                    </GlassButton>
                   </div>
                 </div>
 
@@ -319,22 +326,29 @@ export function OnboardingModal() {
                         placeholder="粘贴从电脑端「复制连接口令」得到的文本"
                         className="flex-1 min-w-[180px] h-8 px-3 rounded-full lg-tile border border-transparent outline-none focus:border-[var(--lg-hair)]"
                       />
-                      <button
-                        type="button"
+                      <GlassButton
+                        size="sm"
+                        material="tinted"
                         onClick={() => void handleApplyToken()}
-                        className="h-8 px-3.5 rounded-full font-semibold bg-[var(--lg-accent)] text-[var(--lg-on-accent)] whitespace-nowrap cursor-pointer"
+                        className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
                       >
                         填入配置
-                      </button>
-                      <label className="h-8 px-3 rounded-full font-medium lg-tile hover:bg-[var(--lg-tile-hover)] inline-flex items-center cursor-pointer">
+                      </GlassButton>
+                      <input
+                        ref={configFileInputRef}
+                        type="file"
+                        accept=".json"
+                        onChange={handlePickConfigFile}
+                        className="hidden"
+                      />
+                      <GlassButton
+                        size="sm"
+                        material="tinted"
+                        onClick={() => configFileInputRef.current?.click()}
+                        className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+                      >
                         选配置文件 (.json)
-                        <input
-                          type="file"
-                          accept=".json"
-                          onChange={handlePickConfigFile}
-                          className="hidden"
-                        />
-                      </label>
+                      </GlassButton>
                     </div>
                   </div>
                 )}
@@ -393,14 +407,17 @@ export function OnboardingModal() {
                       {pacUrl}
                     </code>
                   </span>
-                  <button
+                  <GlassButton
                     type="submit"
+                    size="md"
+                    material="tinted"
                     disabled={syncing}
-                    className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--lg-accent)] text-[var(--lg-on-accent)] whitespace-nowrap lg-interactive flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    icon={<RefreshCw className={syncing ? 'animate-spin' : ''} />}
+                    iconPosition="start"
+                    className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
                     {syncing ? '正在同步…' : '保存并立即同步'}
-                  </button>
+                  </GlassButton>
                 </div>
 
                 {lastSyncResult && (
@@ -426,10 +443,23 @@ export function OnboardingModal() {
                     已有导出的烤森数据文件，或从 Haruki 工具箱下载的数据文件（.json）时可直接导入
                   </p>
                 </div>
-                <label className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--lg-surface)] border border-[var(--lg-hair)] hover:bg-[var(--lg-tile-hover)] cursor-pointer">
+                <input
+                  ref={dataFileInputRef}
+                  type="file"
+                  accept=".json"
+                  onChange={handleImportJson}
+                  className="hidden"
+                />
+                <GlassButton
+                  size="md"
+                  material="tinted"
+                  icon={<Upload />}
+                  iconPosition="start"
+                  onClick={() => dataFileInputRef.current?.click()}
+                  className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+                >
                   选择数据文件 (.json)
-                  <input type="file" accept=".json" onChange={handleImportJson} className="hidden" />
-                </label>
+                </GlassButton>
                 {importNotice && (
                   <div className="w-full text-xs font-semibold text-[var(--lg-jade)]">
                     {importNotice}
@@ -446,30 +476,17 @@ export function OnboardingModal() {
                   <Compass className="w-4 h-4 text-[var(--lg-ink)]" />
                   <span>明暗模式</span>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setThemeMode('light')}
-                    className={`py-2 rounded-full text-xs font-semibold lg-interactive cursor-pointer border ${
-                      effectiveTheme === 'light'
-                        ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] border-transparent'
-                        : 'bg-[var(--lg-surface)] border-[var(--lg-hair)] text-[var(--lg-ink)]'
-                    }`}
-                  >
-                    浅色模式（推荐日间）
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setThemeMode('dark')}
-                    className={`py-2 rounded-full text-xs font-semibold lg-interactive cursor-pointer border ${
-                      effectiveTheme === 'dark'
-                        ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] border-transparent'
-                        : 'bg-[var(--lg-surface)] border-[var(--lg-hair)] text-[var(--lg-ink)]'
-                    }`}
-                  >
-                    深色模式（护眼夜间）
-                  </button>
-                </div>
+                <GlassTabs
+                  aria-label="明暗模式"
+                  size={isNarrow ? 'sm' : 'md'}
+                  value={effectiveTheme}
+                  onValueChange={(v) => setThemeMode(v)}
+                  className="w-full grid grid-cols-2"
+                  options={[
+                    { value: 'light', label: isNarrow ? '浅色模式' : '浅色模式（推荐日间）' },
+                    { value: 'dark', label: isNarrow ? '深色模式' : '深色模式（护眼夜间）' },
+                  ]}
+                />
               </div>
 
               <div className="lg-tile rounded-[16px] p-4 space-y-3">
@@ -493,7 +510,7 @@ export function OnboardingModal() {
                         onClick={() => setThemeSeed(seed.id)}
                         className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs lg-interactive cursor-pointer border ${
                           active
-                            ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] border-transparent font-semibold'
+                            ? 'bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)] border-[var(--lg-accent-ring)] font-semibold'
                             : 'bg-[var(--lg-surface)] border-[var(--lg-hair)] font-medium text-[var(--lg-ink)]'
                         }`}
                       >
@@ -523,35 +540,40 @@ export function OnboardingModal() {
 
           <div className="flex items-center gap-2">
             {step > 0 && (
-              <button
-                type="button"
+              <GlassButton
+                size="md"
+                material="tinted"
+                icon={<ArrowLeft />}
+                iconPosition="start"
                 onClick={() => setStep((s) => (s - 1) as 0 | 1 | 2)}
-                className="px-4 py-2 rounded-full text-xs font-semibold lg-tile hover:bg-[var(--lg-tile-hover)] text-[var(--lg-ink)] flex items-center gap-1 lg-interactive cursor-pointer"
+                className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
                 上一步
-              </button>
+              </GlassButton>
             )}
 
             {step < 2 ? (
-              <button
-                type="button"
+              <GlassButton
                 id="onboardingNextBtn"
+                size="md"
+                material="tinted"
+                icon={<ArrowRight />}
+                iconPosition="end"
                 onClick={() => setStep((s) => (s + 1) as 0 | 1 | 2)}
-                className="lg-glass-accent lg-interactive px-5 py-2 rounded-full text-xs font-semibold flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
               >
                 下一步
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              </GlassButton>
             ) : (
-              <button
-                type="button"
+              <GlassButton
                 id="onboardingFinishBtn"
+                size="md"
+                material="tinted"
                 onClick={() => closeOnboarding(true)}
-                className="lg-glass-accent lg-interactive px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer"
+                className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
               >
                 完成并开始使用
-              </button>
+              </GlassButton>
             )}
           </div>
         </div>

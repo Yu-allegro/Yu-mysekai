@@ -1,4 +1,6 @@
 import { Check, Palette, X } from 'lucide-react';
+import { GlassButton } from '@/components/liquid-glass/glass-button';
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { THEME_SEEDS, UNIT_META } from '../theme/seeds';
 import { useApp } from '../context/AppContext';
 
@@ -38,38 +40,31 @@ export function ThemePicker({
               </p>
             </div>
           </div>
-          <button
-            type="button"
+          <GlassButton
+            size="sm"
+            material="tinted"
             onClick={onClose}
             aria-label="关闭主题设置"
-            className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--lg-tile)] hover:bg-[var(--lg-tile-hover)] text-[var(--lg-titanium)] hover:text-[var(--lg-ink)] lg-interactive cursor-pointer"
+            className="w-8 !px-0 bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white shrink-0"
           >
-            <X className="w-4 h-4" />
-          </button>
+            <X />
+          </GlassButton>
         </div>
 
         <div className="mb-4">
           <div className="text-xs font-medium text-[var(--lg-titanium)] mb-2">外观模式</div>
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-full lg-tile">
-            {([
-              ['light', '浅色'],
-              ['dark', '深色'],
-              ['system', '跟随系统'],
-            ] as const).map(([m, label]) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setThemeMode(m)}
-                className={`py-1.5 rounded-full text-xs lg-interactive cursor-pointer ${
-                  themeMode === m
-                    ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] font-semibold'
-                    : 'font-medium text-[var(--lg-titanium)] hover:text-[var(--lg-ink)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <GlassTabs
+            aria-label="外观模式"
+            size="md"
+            value={themeMode}
+            onValueChange={setThemeMode}
+            className="w-full grid grid-cols-3"
+            options={[
+              { value: 'light', label: '浅色' },
+              { value: 'dark', label: '深色' },
+              { value: 'system', label: '跟随系统' },
+            ]}
+          />
         </div>
 
         <div className="space-y-3">
@@ -97,7 +92,7 @@ export function ThemePicker({
                         onClick={() => setThemeSeed(s.id)}
                         className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs lg-interactive cursor-pointer border ${
                           active
-                            ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] border-transparent font-semibold'
+                            ? 'bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)] border-[var(--lg-accent-ring)] font-semibold'
                             : 'bg-[var(--lg-surface)] text-[var(--lg-ink)] border-[var(--lg-hair)] font-medium hover:bg-[var(--lg-tile-hover)]'
                         }`}
                       >
