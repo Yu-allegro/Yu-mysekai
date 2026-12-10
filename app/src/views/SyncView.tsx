@@ -14,10 +14,13 @@ import {
   Save,
   Upload,
 } from 'lucide-react';
+import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
+import { GlassActionButton } from '@/components/liquid-glass/glass-action-button';
 import { useApp } from '../context/AppContext';
 import { decodeConfigToken, encodeConfigToken, parseServerJsonObject } from '../lib/configImport';
 import { platformAPI, resolveManifestUrl } from '../lib/platform';
 import { formatStateTimeFull } from '../lib/timeFormat';
+import { findThemeSeed } from '../theme/seeds';
 import type { AppConfig, HarukiUploadResult, UpdateCheckResult } from '../types/mysekai';
 
 export function SyncView() {
@@ -28,11 +31,13 @@ export function SyncView() {
     refreshRuntimeInfo,
     masterVersions,
     mysekai,
-    syncing,
+    seedId,
     lastSyncResult,
     triggerSync,
     importJsonState,
   } = useApp();
+
+  const activeSeed = findThemeSeed(seedId);
 
   const [form, setForm] = useState<AppConfig>(config);
   const [showPwd, setShowPwd] = useState(false);
@@ -63,7 +68,10 @@ export function SyncView() {
 
   const handleSync = async () => {
     await saveConfig(form);
-    await triggerSync(form);
+    const res = await triggerSync(form);
+    if (!res.ok) {
+      throw new Error(res.error || '同步失败');
+    }
   };
 
   const handleImportServerJson = async () => {
@@ -370,51 +378,51 @@ export function SyncView() {
               </div>
             </label>
 
-            <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--lg-hair)]">
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                <label className="inline-flex items-center gap-2 text-xs text-[var(--lg-titanium)] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={form.archiveSuite}
-                    onChange={(e) => setForm({ ...form, archiveSuite: e.target.checked })}
-                    className="accent-[var(--lg-accent)]"
-                  />
-                  <span>同步时在电脑本地备份一份完整游戏存档（仅电脑端）</span>
-                </label>
+            <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[var(--lg-hair)]">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-6 gap-y-2.5">
+                <Checkbox
+                  size="sm"
+                  color={activeSeed.color}
+                  checked={form.archiveSuite}
+                  onChange={(checked) => setForm({ ...form, archiveSuite: checked })}
+                  label="同步时在电脑本地备份一份完整游戏存档（仅电脑端）"
+                />
 
-                <label className="inline-flex items-center gap-2 text-xs text-[var(--lg-titanium)] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={form.harukiAutoUpload}
-                    onChange={(e) => setForm({ ...form, harukiAutoUpload: e.target.checked })}
-                    className="accent-[var(--lg-accent)]"
-                  />
-                  <span>
-                    同步后自动上传游戏存档到 Haruki 工具箱
-                    {form.harukiAutoUpload && !form.harukiUploadCode.trim() && (
-                      <span className="ml-1 text-[var(--lg-amber)]">(需在下方填写上传码)</span>
-                    )}
-                  </span>
-                </label>
+                <Checkbox
+                  size="sm"
+                  color={activeSeed.color}
+                  checked={form.harukiAutoUpload}
+                  onChange={(checked) => setForm({ ...form, harukiAutoUpload: checked })}
+                  label="同步后自动上传游戏存档到 Haruki 工具箱"
+                  description={
+                    form.harukiAutoUpload && !form.harukiUploadCode.trim()
+                      ? '需在下方填写 Haruki 上传码'
+                      : undefined
+                  }
+                />
               </div>
 
-              <div className="w-full sm:w-auto grid grid-cols-[auto_1fr] sm:flex items-center gap-2 sm:ml-auto">
+              <div className="w-full sm:w-auto flex flex-wrap items-center gap-2.5 sm:ml-auto">
                 <button
                   type="submit"
-                  className="px-4 py-2.5 rounded-full text-xs font-semibold lg-tile hover:bg-[var(--lg-tile-hover)] text-[var(--lg-ink)] flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 lg-interactive cursor-pointer"
+                  className="h-10 px-4 rounded-full text-xs font-semibold lg-tile hover:bg-[var(--lg-tile-hover)] text-[var(--lg-ink)] flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 lg-interactive cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5 shrink-0" />
                   保存配置
                 </button>
-                <button
-                  type="button"
-                  onClick={handleSync}
-                  disabled={syncing}
-                  className="lg-glass-accent lg-interactive px-5 py-2.5 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                <GlassActionButton
+                  size="md"
+                  material="tinted"
+                  icon={<RefreshCw />}
+                  pendingLabel="正在同步…"
+                  successLabel="同步完成"
+                  errorLabel="同步失败，点此重试"
+                  resetAfter={2400}
+                  onAction={handleSync}
+                  className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${syncing ? 'animate-spin' : ''}`} />
-                  {syncing ? '正在同步…' : '立即同步数据'}
-                </button>
+                  立即同步数据
+                </GlassActionButton>
               </div>
             </div>
           </form>
@@ -481,15 +489,13 @@ export function SyncView() {
               <input type="file" accept=".json" onChange={handleFileImport} className="hidden" />
             </label>
 
-            <label className="inline-flex items-center gap-2 text-xs text-[var(--lg-titanium)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={persistImport}
-                onChange={(e) => setPersistImport(e.target.checked)}
-                className="accent-[var(--lg-accent)]"
-              />
-              <span>记住导入的数据（下次打开仍保留）</span>
-            </label>
+            <Checkbox
+              size="sm"
+              color={activeSeed.color}
+              checked={persistImport}
+              onChange={setPersistImport}
+              label="记住导入的数据（下次打开仍保留）"
+            />
 
             {importMsg && <span className="text-xs text-[var(--lg-jade)] font-semibold">{importMsg}</span>}
           </div>

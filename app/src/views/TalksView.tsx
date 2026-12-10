@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Search, Sparkles, Users, Wand2 } from 'lucide-react';
+import { Switch } from '@/components/liquid-glass/controls/Switch';
+import { GlassSelect } from '@/components/liquid-glass/glass-select';
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { useApp } from '../context/AppContext';
 import {
   computeVisitorPlacementPlan,
@@ -8,6 +11,7 @@ import {
   type FixtureOwnershipStatus,
   type VisitorFixtureScope,
 } from '../lib/progress';
+import { findThemeSeed } from '../theme/seeds';
 
 type TalkSubTab = 'recommend' | 'visitor' | 'unread' | 'characters' | 'all';
 
@@ -45,7 +49,8 @@ export function StatusPill({ status }: { status: FixtureOwnershipStatus }) {
 }
 
 export function TalksView() {
-  const { progress, catalog, talksFilterChar, setTalksFilterChar } = useApp();
+  const { progress, catalog, talksFilterChar, setTalksFilterChar, seedId } = useApp();
+  const activeSeed = findThemeSeed(seedId);
   const [subTab, setSubTab] = useState<TalkSubTab>('recommend');
   const [recFilter, setRecFilter] = useState<'all' | FixtureOwnershipStatus>('all');
   const [charFilter, setCharFilter] = useState<string>('all');
@@ -54,6 +59,24 @@ export function TalksView() {
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [expandedRecId, setExpandedRecId] = useState<number | null>(null);
+
+  const charFilterOptions = useMemo(
+    () => [
+      { value: 'all', label: '全部 26 角色' },
+      ...(catalog?.characters || []).map((c) => ({ value: c.name, label: c.name })),
+    ],
+    [catalog],
+  );
+
+  const talkStatusOptions = useMemo(
+    () => [
+      { value: 'all', label: '全部阅读状态' },
+      { value: 'unlocked_unread', label: '已解锁未读' },
+      { value: 'read', label: '已读' },
+      { value: 'locked', label: '尚未解锁' },
+    ],
+    [],
+  );
 
   const [selectedVisitorIds, setSelectedVisitorIds] = useState<number[]>(loadSavedVisitorIds);
   const [visitorScope, setVisitorScope] = useState<VisitorFixtureScope>('crafted');
@@ -234,46 +257,28 @@ export function TalksView() {
         </div>
 
         {/* Segmented Liquid Glass Capsule + Compact Filter Strip */}
-        <div className="space-y-2.5">
-          <div
-            className="lg-glass rounded-full p-1 flex items-center gap-0.5 overflow-x-auto no-scrollbar max-w-full"
-            role="tablist"
-            aria-label="对话视图切换"
-          >
-            {(
-              [
-                ['recommend', '优先推荐', Sparkles],
-                ['visitor', '到访配家具', Wand2],
-                ['unread', '未读对话', null],
-                ['characters', '角色进度', Users],
-                ['all', '全部对话', null],
-              ] as const
-            ).map(([k, label, Icon]) => {
-              const active = subTab === k;
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  data-talktab={k}
-                  onClick={() => {
-                    setSubTab(k);
-                    setLimit(PAGE_SIZE);
-                  }}
-                  className={`px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11.5px] sm:text-[13px] whitespace-nowrap flex items-center gap-1 sm:gap-1.5 lg-interactive cursor-pointer ${
-                    active
-                      ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] font-semibold'
-                      : 'font-medium text-[var(--lg-titanium)] hover:text-[var(--lg-ink)]'
-                  }`}
-                >
-                  {Icon && <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />}
-                  <span>{label}</span>
-                </button>
-              );
-            })}
+        <div className="space-y-3">
+          <div className="max-w-full overflow-x-auto sm:overflow-visible no-scrollbar py-2 -my-2 px-1 -mx-1">
+            <GlassTabs
+              aria-label="对话视图切换"
+              size="md"
+              value={subTab}
+              onValueChange={(next) => {
+                setSubTab(next);
+                setLimit(PAGE_SIZE);
+              }}
+              options={[
+                { value: 'recommend', label: <span data-talktab="recommend">优先推荐</span>, icon: <Sparkles /> },
+                { value: 'visitor', label: <span data-talktab="visitor">到访配家具</span>, icon: <Wand2 /> },
+                { value: 'unread', label: <span data-talktab="unread">未读对话</span> },
+                { value: 'characters', label: <span data-talktab="characters">角色进度</span>, icon: <Users /> },
+                { value: 'all', label: <span data-talktab="all">全部对话</span> },
+              ]}
+            />
           </div>
 
           {subTab !== 'characters' && subTab !== 'visitor' && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="space-y-2.5">
               {subTab === 'recommend' && (
                 <div className="flex flex-wrap gap-1.5">
                   {(
@@ -307,66 +312,67 @@ export function TalksView() {
                 </div>
               )}
 
-              {subTab === 'all' && (
-                <select
-                  value={statusFilter}
-                  onChange={(e) => {
-                    setStatusFilter(e.target.value as typeof statusFilter);
-                    setLimit(PAGE_SIZE);
-                  }}
-                  className="h-9 px-3.5 rounded-full text-xs font-medium bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] outline-none cursor-pointer"
-                >
-                  <option value="all">全部阅读状态</option>
-                  <option value="unlocked_unread">已解锁未读</option>
-                  <option value="read">已读</option>
-                  <option value="locked">尚未解锁</option>
-                </select>
-              )}
-
-              <select
-                value={charFilter}
-                onChange={(e) => {
-                  setCharFilter(e.target.value);
-                  setLimit(PAGE_SIZE);
-                }}
-                aria-label="按角色筛选"
-                className="h-9 px-3.5 rounded-full text-xs font-medium bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] outline-none cursor-pointer"
-              >
-                <option value="all">全部 26 角色</option>
-                {catalog.characters.map((c) => (
-                  <option key={c.id} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-
-              {subTab !== 'recommend' && (
-                <label className="inline-flex items-center gap-1.5 text-xs font-medium px-3.5 h-9 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={onlyHidden}
-                    onChange={(e) => {
-                      setOnlyHidden(e.target.checked);
+              <div className="flex flex-wrap items-end gap-2.5">
+                {subTab === 'all' && (
+                  <GlassSelect
+                    label={<span className="text-xs text-[var(--lg-titanium)]">阅读状态</span>}
+                    placeholder="全部阅读状态"
+                    tempo="quick"
+                    value={statusFilter}
+                    onValueChange={(next) => {
+                      setStatusFilter((next ?? 'all') as typeof statusFilter);
                       setLimit(PAGE_SIZE);
                     }}
-                    className="accent-[var(--lg-accent)]"
+                    className="w-[calc(50%-0.3125rem)] sm:w-44"
+                    options={talkStatusOptions}
                   />
-                  <span>仅含隐藏对话</span>
-                </label>
-              )}
+                )}
 
-              <div className="relative flex-1 min-w-[180px]">
-                <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--lg-titanium-2)]" />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
+                <GlassSelect
+                  label={<span className="text-xs text-[var(--lg-titanium)]">按角色筛选</span>}
+                  placeholder="全部 26 角色"
+                  tempo="quick"
+                  value={charFilter}
+                  onValueChange={(next) => {
+                    setCharFilter(next ?? 'all');
                     setLimit(PAGE_SIZE);
                   }}
-                  placeholder="搜索角色或关联家具…"
-                  className="w-full h-9 pl-9 pr-3.5 rounded-full text-xs bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:border-[var(--lg-ink)]/30"
+                  className={
+                    subTab === 'all'
+                      ? 'w-[calc(50%-0.3125rem)] sm:w-48'
+                      : 'w-full sm:w-48'
+                  }
+                  options={charFilterOptions}
                 />
+
+                {subTab !== 'recommend' && (
+                  <div className="inline-flex items-center px-3.5 h-12 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] shrink-0">
+                    <Switch
+                      size="sm"
+                      color={activeSeed.color}
+                      checked={onlyHidden}
+                      onChange={(checked) => {
+                        setOnlyHidden(checked);
+                        setLimit(PAGE_SIZE);
+                      }}
+                      label="仅含隐藏对话"
+                    />
+                  </div>
+                )}
+
+                <div className="relative flex-1 min-w-[180px]">
+                  <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--lg-titanium-2)]" />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setLimit(PAGE_SIZE);
+                    }}
+                    placeholder="搜索角色或关联家具…"
+                    className="w-full h-12 pl-10 pr-4 rounded-full text-sm bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:border-[var(--lg-ink)]/30"
+                  />
+                </div>
               </div>
             </div>
           )}
@@ -487,15 +493,15 @@ export function TalksView() {
                 </div>
 
                 {progress.hasTalkState && (
-                  <label className="inline-flex items-center gap-1.5 text-xs font-medium px-3 h-8 rounded-full lg-tile text-[var(--lg-ink)] cursor-pointer">
-                    <input
-                      type="checkbox"
+                  <div className="inline-flex items-center px-3 h-9 rounded-full lg-tile shrink-0">
+                    <Switch
+                      size="sm"
+                      color={activeSeed.color}
                       checked={visitorIncludeLocked}
-                      onChange={(e) => setVisitorIncludeLocked(e.target.checked)}
-                      className="accent-[var(--lg-accent)]"
+                      onChange={setVisitorIncludeLocked}
+                      label="包含尚未解锁对话"
                     />
-                    <span>包含尚未解锁对话</span>
-                  </label>
+                  </div>
                 )}
               </div>
             </div>

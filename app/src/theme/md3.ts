@@ -235,6 +235,7 @@ export function applyMd3Theme(seedHex: string, seedId: string, mode: ThemeMode):
   if (typeof document === 'undefined') return effective;
   const root = document.documentElement;
   root.setAttribute('data-theme', effective);
+  root.classList.toggle('dark', effective === 'dark');
   root.setAttribute('data-seed', seedId);
   const tokens = buildMd3Tokens(seedHex, effective, seedId === 'mysekai_mint');
   for (const [k, v] of Object.entries(tokens)) {

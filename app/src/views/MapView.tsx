@@ -9,6 +9,13 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { GlassButton } from '@/components/liquid-glass/glass-button';
+import {
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+} from '@/components/liquid-glass/glass-button-group';
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { useApp } from '../context/AppContext';
 import { assetUrl } from '../lib/platform';
 import {
@@ -522,103 +529,87 @@ export function MapView() {
 
       {/* Top Floating Site Switcher Capsule (sits neatly below floating header) */}
       <div className="absolute map-top-bar left-3 right-3 sm:left-5 sm:right-5 z-10 flex flex-wrap items-center gap-2 pointer-events-none">
-        <div
-          className="lg-glass rounded-full p-1 flex items-center gap-0.5 overflow-x-auto no-scrollbar max-w-full pointer-events-auto"
-          role="tablist"
-          aria-label="采集地图切换"
-        >
-          {HARVEST_SITES.map((id) => {
-            const active = site === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                data-site={id}
-                onClick={() => switchSite(id)}
-                className={`px-3 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] whitespace-nowrap lg-interactive cursor-pointer ${
-                  active
-                    ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] font-semibold'
-                    : 'font-medium text-[var(--lg-titanium)] hover:text-[var(--lg-ink)]'
-                }`}
-              >
-                {SITE_NAMES[id]}
-              </button>
-            );
-          })}
+        <div className="max-w-full overflow-x-auto md:overflow-visible no-scrollbar py-2 -my-2 px-1 -mx-1 pointer-events-auto">
+          <GlassTabs
+            aria-label="采集地图切换"
+            size="md"
+            value={String(site)}
+            onValueChange={(next) => switchSite(Number(next) as HarvestSiteId)}
+            className="bg-white/75 dark:bg-neutral-900/75 backdrop-blur-md shadow-sm"
+            options={HARVEST_SITES.map((id) => ({
+              value: String(id),
+              label: <span data-site={id}>{SITE_NAMES[id]}</span>,
+            }))}
+          />
         </div>
 
         <div className="flex items-center gap-2 ml-auto pointer-events-auto">
-          <button
-            type="button"
+          <GlassButton
             id="calibToggle"
+            size="md"
+            material="tinted"
+            icon={<Compass />}
+            iconPosition="start"
             onClick={() => setShowCalib((v) => !v)}
             title="调试用：显示地图坐标对齐参考点"
-            className={`lg-glass lg-interactive rounded-full px-3 h-9 text-xs font-medium flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+            className={
               showCalib
-                ? 'bg-[var(--lg-amber-wash)] text-[var(--lg-amber)] font-semibold'
-                : 'text-[var(--lg-ink)]'
-            }`}
+                ? 'bg-[var(--lg-amber)] text-white'
+                : 'bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white'
+            }
           >
-            <Compass className="w-3.5 h-3.5 shrink-0" />
-            <span>{showCalib ? '隐藏对齐点' : '坐标对齐'}</span>
-          </button>
+            {showCalib ? '隐藏对齐点' : '坐标对齐'}
+          </GlassButton>
 
           {selectedMats.length > 0 && (
             <span
               id="hi"
-              className="lg-glass rounded-full px-3 h-9 text-xs font-semibold text-[var(--lg-amber)] flex items-center gap-1 whitespace-nowrap tabular-nums"
+              className="lg-glass rounded-full px-3.5 h-10 text-xs font-semibold text-[var(--lg-amber)] flex items-center gap-1 whitespace-nowrap tabular-nums"
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
               高亮 {selectedMats.length} 项
             </span>
           )}
 
-          <button
-            type="button"
+          <GlassButton
             id="drawerToggleBtn"
+            size="md"
+            material="tinted"
+            icon={<Filter />}
+            iconPosition="start"
             onClick={() => setDrawerOpen((v) => !v)}
-            className={`lg-interactive rounded-full px-3.5 h-9 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+            className={
               drawerOpen
-                ? 'lg-glass-accent'
-                : 'lg-glass text-[var(--lg-ink)]'
-            }`}
+                ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)]'
+                : 'bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white'
+            }
           >
-            <Filter className="w-3.5 h-3.5 shrink-0" />
-            <span>筛选面板</span>
-          </button>
+            筛选面板
+          </GlassButton>
         </div>
       </div>
 
-      {/* Zoom Controls (bottom-left Liquid Glass capsule) */}
+      {/* Zoom Controls (bottom-left Liquid Glass button group) */}
       <div
         data-map-zoom="true"
-        className="absolute map-zoom-controls left-3 sm:left-5 z-10 flex items-center gap-0.5 lg-glass rounded-full p-1"
+        className="absolute map-zoom-controls left-3 sm:left-5 z-10"
       >
-        <button
-          type="button"
-          onClick={() => zoomBy(1.25)}
-          aria-label="放大地图"
-          className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--lg-ink)] hover:bg-[var(--lg-lens)] lg-interactive cursor-pointer"
+        <GlassButtonGroup
+          aria-label="地图缩放控制"
+          size="md"
+          className="bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white"
         >
-          <Plus className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => zoomBy(1 / 1.25)}
-          aria-label="缩小地图"
-          className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--lg-ink)] hover:bg-[var(--lg-lens)] lg-interactive cursor-pointer"
-        >
-          <Minus className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={resetCamera}
-          aria-label="重置视野"
-          title="重置视野"
-          className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--lg-ink)] hover:bg-[var(--lg-lens)] lg-interactive cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-        </button>
+          <GlassButtonGroupItem onClick={() => zoomBy(1.25)} aria-label="放大地图" className="px-0">
+            <Plus />
+          </GlassButtonGroupItem>
+          <GlassButtonGroupItem onClick={() => zoomBy(1 / 1.25)} aria-label="缩小地图" className="px-0">
+            <Minus />
+          </GlassButtonGroupItem>
+          <GlassButtonGroupSeparator />
+          <GlassButtonGroupItem onClick={resetCamera} aria-label="重置视野" title="重置视野" className="px-0">
+            <RotateCcw />
+          </GlassButtonGroupItem>
+        </GlassButtonGroup>
       </div>
 
       {/* Elevated Content Layer: Material Filter Drawer */}

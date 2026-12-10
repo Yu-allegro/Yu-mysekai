@@ -1,13 +1,18 @@
 import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
+import { Switch } from '@/components/liquid-glass/controls/Switch';
+import { GlassSelect } from '@/components/liquid-glass/glass-select';
+import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { useApp } from '../context/AppContext';
 import { LAYOUT_TYPE_CN, type FixtureOwnershipStatus } from '../lib/progress';
+import { findThemeSeed } from '../theme/seeds';
 import { StatusPill } from './TalksView';
 
 const PAGE_SIZE = 60;
 
 export function FixturesView() {
-  const { progress, catalog } = useApp();
+  const { progress, catalog, seedId } = useApp();
+  const activeSeed = findThemeSeed(seedId);
   const [statusFilter, setStatusFilter] = useState<'all' | FixtureOwnershipStatus>('all');
   const [mainGenreId, setMainGenreId] = useState<string>('all');
   const [subGenreId, setSubGenreId] = useState<string>('all');
@@ -27,6 +32,26 @@ export function FixturesView() {
       return true;
     });
   }, [progress, statusFilter, mainGenreId, subGenreId, onlyWithUnreadTalk, query]);
+
+  const mainGenreOptions = useMemo(
+    () => [
+      { value: 'all', label: '全部主分类' },
+      ...(catalog?.genres?.main || [])
+        .filter((g) => g.id !== 1)
+        .map((g) => ({ value: String(g.id), label: g.name })),
+    ],
+    [catalog],
+  );
+
+  const subGenreOptions = useMemo(
+    () => [
+      { value: 'all', label: '全部子分类' },
+      ...(catalog?.genres?.sub || [])
+        .filter((g) => g.id !== 1)
+        .map((g) => ({ value: String(g.id), label: g.name })),
+    ],
+    [catalog],
+  );
 
   if (!progress || !catalog) {
     return (
@@ -109,97 +134,68 @@ export function FixturesView() {
         </div>
 
         {/* Segmented Status Capsule + Secondary Filters */}
-        <div className="space-y-2.5">
-          <div
-            className="lg-glass rounded-full p-1 flex items-center gap-0.5 overflow-x-auto no-scrollbar max-w-full"
-            role="tablist"
-            aria-label="家具持有状态筛选"
-          >
-            {(
-              [
-                ['all', '全部状态'],
-                ['placed', '已摆放'],
-                ['crafted', '已制作未摆'],
-                ['blueprint_only', '仅持有蓝图'],
-                ['missing', '未持有'],
-              ] as const
-            ).map(([k, lbl]) => {
-              const active = statusFilter === k;
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  data-fixstatus={k}
-                  onClick={() => {
-                    setStatusFilter(k);
-                    setLimit(PAGE_SIZE);
-                  }}
-                  className={`px-3 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] whitespace-nowrap lg-interactive cursor-pointer ${
-                    active
-                      ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] font-semibold'
-                      : 'font-medium text-[var(--lg-titanium)] hover:text-[var(--lg-ink)]'
-                  }`}
-                >
-                  {lbl}
-                </button>
-              );
-            })}
+        <div className="space-y-3">
+          <div className="max-w-full overflow-x-auto sm:overflow-visible no-scrollbar py-2 -my-2 px-1 -mx-1">
+            <GlassTabs
+              aria-label="家具持有状态筛选"
+              size="md"
+              value={statusFilter}
+              onValueChange={(next) => {
+                setStatusFilter(next);
+                setLimit(PAGE_SIZE);
+              }}
+              options={[
+                { value: 'all', label: <span data-fixstatus="all">全部状态</span> },
+                { value: 'placed', label: <span data-fixstatus="placed">已摆放</span> },
+                { value: 'crafted', label: <span data-fixstatus="crafted">已制作未摆</span> },
+                { value: 'blueprint_only', label: <span data-fixstatus="blueprint_only">仅持有蓝图</span> },
+                { value: 'missing', label: <span data-fixstatus="missing">未持有</span> },
+              ]}
+            />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <select
+          <div className="flex flex-wrap items-end gap-2.5">
+            <GlassSelect
+              label={<span className="text-xs text-[var(--lg-titanium)]">主分类</span>}
+              placeholder="全部主分类"
+              tempo="quick"
               value={mainGenreId}
-              onChange={(e) => {
-                setMainGenreId(e.target.value);
+              onValueChange={(next) => {
+                setMainGenreId(next ?? 'all');
                 setLimit(PAGE_SIZE);
               }}
-              aria-label="主分类"
-              className="h-9 px-3.5 rounded-full text-xs font-medium bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] outline-none cursor-pointer"
-            >
-              <option value="all">全部主分类</option>
-              {(catalog.genres?.main || [])
-                .filter((g) => g.id !== 1)
-                .map((g) => (
-                  <option key={g.id} value={String(g.id)}>
-                    {g.name}
-                  </option>
-                ))}
-            </select>
+              className="w-[calc(50%-0.3125rem)] sm:w-44"
+              options={mainGenreOptions}
+            />
 
-            <select
+            <GlassSelect
+              label={<span className="text-xs text-[var(--lg-titanium)]">子分类</span>}
+              placeholder="全部子分类"
+              tempo="quick"
               value={subGenreId}
-              onChange={(e) => {
-                setSubGenreId(e.target.value);
+              onValueChange={(next) => {
+                setSubGenreId(next ?? 'all');
                 setLimit(PAGE_SIZE);
               }}
-              aria-label="子分类"
-              className="h-9 px-3.5 rounded-full text-xs font-medium bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] outline-none cursor-pointer"
-            >
-              <option value="all">全部子分类</option>
-              {(catalog.genres?.sub || [])
-                .filter((g) => g.id !== 1)
-                .map((g) => (
-                  <option key={g.id} value={String(g.id)}>
-                    {g.name}
-                  </option>
-                ))}
-            </select>
+              className="w-[calc(50%-0.3125rem)] sm:w-44"
+              options={subGenreOptions}
+            />
 
-            <label className="inline-flex items-center gap-1.5 text-xs font-medium px-3.5 h-9 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] cursor-pointer">
-              <input
-                type="checkbox"
+            <div className="inline-flex items-center px-3.5 h-12 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] shrink-0">
+              <Switch
+                size="sm"
+                color={activeSeed.color}
                 checked={onlyWithUnreadTalk}
-                onChange={(e) => {
-                  setOnlyWithUnreadTalk(e.target.checked);
+                onChange={(checked) => {
+                  setOnlyWithUnreadTalk(checked);
                   setLimit(PAGE_SIZE);
                 }}
-                className="accent-[var(--lg-accent)]"
+                label="含未读对话"
               />
-              <span>含未读对话</span>
-            </label>
+            </div>
 
             <div className="relative flex-1 min-w-[180px]">
-              <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--lg-titanium-2)]" />
+              <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--lg-titanium-2)]" />
               <input
                 type="search"
                 value={query}
@@ -208,7 +204,7 @@ export function FixturesView() {
                   setLimit(PAGE_SIZE);
                 }}
                 placeholder="搜索家具名称…"
-                className="w-full h-9 pl-9 pr-3.5 rounded-full text-xs bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:border-[var(--lg-ink)]/30"
+                className="w-full h-12 pl-10 pr-4 rounded-full text-sm bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:border-[var(--lg-ink)]/30"
               />
             </div>
           </div>

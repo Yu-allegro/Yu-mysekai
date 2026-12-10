@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Sun,
 } from 'lucide-react';
+import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { useApp, type NavTab } from '../context/AppContext';
 import { formatStateTimeFull, formatStateTimeShort } from '../lib/timeFormat';
 import { findThemeSeed } from '../theme/seeds';
@@ -195,58 +196,60 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Top-Right Circular Liquid Glass Action Cluster */}
           <div className="flex items-center gap-2 shrink-0 pointer-events-auto">
             {canQuickSync && (
-              <button
-                type="button"
+              <GlassButton
+                size="md"
+                material="tinted"
                 onClick={() => void triggerSync()}
                 disabled={syncing}
                 title={syncing ? '正在同步最新数据…' : '一键从服务器获取最新游戏数据'}
                 aria-label={syncing ? '正在同步' : '一键同步'}
-                className="lg-glass lg-interactive rounded-full w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-[var(--lg-ink)] cursor-pointer disabled:opacity-60"
+                className="w-10 !px-0 bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white"
               >
-                <RefreshCw className={`w-[17px] h-[17px] ${syncing ? 'animate-spin' : ''}`} />
-              </button>
+                <RefreshCw className={syncing ? 'animate-spin' : ''} />
+              </GlassButton>
             )}
 
-            <button
-              type="button"
+            <GlassButton
               id="openOnboardingBtn"
+              size="md"
+              material="tinted"
               onClick={openOnboarding}
               title="新手引导与使用帮助"
               aria-label="新手引导"
-              className="lg-glass lg-interactive rounded-full w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-[var(--lg-ink)] cursor-pointer"
+              className="w-10 !px-0 bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white"
             >
-              <HelpCircle className="w-[17px] h-[17px]" />
-            </button>
+              <HelpCircle />
+            </GlassButton>
 
-            <button
-              type="button"
+            <GlassButton
               id="themeSeedBtn"
+              size="md"
+              material="tinted"
               onClick={() => setThemeOpen(true)}
               title={`切换角色主题色（当前：${activeSeed.name}）`}
               aria-label={`切换角色主题色，当前 ${activeSeed.name}`}
-              className="lg-glass lg-interactive rounded-full w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-[var(--lg-ink)] cursor-pointer relative"
+              className="w-10 !px-0 bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white"
             >
-              <Palette className="w-[17px] h-[17px]" />
-              <span
-                className="absolute bottom-1 right-1 w-2.5 h-2.5 rounded-full ring-[1.5px] ring-white/95"
-                style={{ backgroundColor: activeSeed.color }}
-              />
-            </button>
+              <span className="relative inline-flex items-center justify-center">
+                <Palette />
+                <span
+                  className="absolute -bottom-1 -right-1 w-2.5 h-2.5 rounded-full ring-[1.5px] ring-white dark:ring-neutral-900"
+                  style={{ backgroundColor: activeSeed.color }}
+                />
+              </span>
+            </GlassButton>
 
-            <button
-              type="button"
+            <GlassButton
               id="themeModeBtn"
+              size="md"
+              material="tinted"
               onClick={toggleLightDark}
               aria-label={effectiveTheme === 'dark' ? '切换为浅色模式' : '切换为深色模式'}
               title={effectiveTheme === 'dark' ? '切换为浅色模式' : '切换为深色模式'}
-              className="lg-glass lg-interactive rounded-full w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-[var(--lg-ink)] cursor-pointer"
+              className="w-10 !px-0 bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white"
             >
-              {effectiveTheme === 'dark' ? (
-                <Sun className="w-[17px] h-[17px]" />
-              ) : (
-                <Moon className="w-[17px] h-[17px]" />
-              )}
-            </button>
+              {effectiveTheme === 'dark' ? <Sun /> : <Moon />}
+            </GlassButton>
           </div>
         </header>
 

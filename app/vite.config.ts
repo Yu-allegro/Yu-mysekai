@@ -28,6 +28,11 @@ function devDataProxyPlugin() {
 
 export default defineConfig({
   base: './',
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, 'src'),
+    },
+  },
   plugins: [react(), tailwindcss(), devDataProxyPlugin()],
   build: {
     outDir: 'dist',
