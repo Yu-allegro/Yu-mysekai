@@ -30,7 +30,7 @@ export function FixturesView() {
 
   if (!progress || !catalog) {
     return (
-      <div className="p-8 text-center text-sm text-[var(--md-on-surface-variant)]">
+      <div className="h-full flex items-center justify-center p-8 text-sm text-[var(--lg-titanium)]">
         正在加载蓝图与家具目录…
       </div>
     );
@@ -43,71 +43,78 @@ export function FixturesView() {
   const visibleCount = Math.min(limit, filtered.length);
 
   return (
-    <div className="h-full overflow-y-auto px-3 sm:px-6 safe-scroll-view pt-2">
-      <div className="max-w-7xl mx-auto space-y-4">
-        {/* KPI Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-3xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] shadow-xs">
-            <div className="flex items-baseline justify-between mb-1">
-              <span className="text-xs font-semibold text-[var(--md-on-surface-variant)]">
-                蓝图持有率
-              </span>
-              <span className="text-xs font-bold text-[var(--md-primary)]">{bpPct}%</span>
-            </div>
-            <div className="text-2xl font-black tabular-nums">
-              {progress.ownedBlueprintCount}{' '}
-              <span className="text-sm font-medium text-[var(--md-on-surface-variant)]">
-                / {progress.totalBlueprintCount}
-              </span>
-            </div>
-            <div className="mt-2 h-1.5 rounded-full bg-[var(--md-surface-container-high)] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[var(--md-primary)]"
-                style={{ width: `${Math.min(100, bpPct)}%` }}
-              />
+    <div className="h-full overflow-y-auto px-4 sm:px-6 safe-scroll-view">
+      <div className="max-w-7xl mx-auto space-y-5">
+        {/* Data Hero Card */}
+        <div className="lg-card rounded-3xl p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-[var(--lg-titanium)]">蓝图持有率</span>
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold tabular-nums bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)]">
+              已持有 {bpPct}%
+            </span>
+          </div>
+
+          <div className="mt-1.5 flex items-baseline gap-2">
+            <span className="text-[40px] sm:text-[44px] font-semibold tracking-tight leading-none tabular-nums text-[var(--lg-ink)]">
+              {progress.ownedBlueprintCount}
+            </span>
+            <span className="text-base font-medium text-[var(--lg-titanium)] tabular-nums">
+              / {progress.totalBlueprintCount} 种
+            </span>
+          </div>
+
+          <div className="mt-3.5 h-1.5 rounded-full bg-[var(--lg-tile)] relative overflow-visible">
+            <div
+              className="h-full rounded-full bg-[var(--lg-accent)] relative transition-all duration-300"
+              style={{ width: `${Math.min(100, bpPct)}%` }}
+            >
+              {bpPct > 0 && (
+                <span className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[var(--lg-accent)] ring-4 ring-[var(--lg-accent-soft)]" />
+              )}
             </div>
           </div>
 
-          <div className="rounded-3xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] shadow-xs">
-            <div className="text-xs font-semibold text-[var(--md-on-surface-variant)] mb-1">
-              已制作家具种类
+          {/* Concentric 3-Tile Stat Row */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-4">
+            <div className="lg-tile rounded-[14px] p-3.5">
+              <div className="text-xs font-medium text-[var(--lg-titanium)]">已制作家具种类</div>
+              <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-[var(--lg-ink)]">
+                {progress.craftedFixtureKindCount}
+              </div>
+              <div className="text-[11px] text-[var(--lg-titanium-2)] mt-0.5">
+                当前背包中已制作好的家具
+              </div>
             </div>
-            <div className="text-2xl font-black tabular-nums text-[var(--md-warn)]">
-              {progress.craftedFixtureKindCount}
-            </div>
-            <div className="text-[11px] text-[var(--md-on-surface-variant)] mt-1">
-              当前背包中已制作好的家具
-            </div>
-          </div>
 
-          <div className="rounded-3xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] shadow-xs">
-            <div className="text-xs font-semibold text-[var(--md-on-surface-variant)] mb-1">
-              当前已摆放种类
+            <div className="lg-tile rounded-[14px] p-3.5">
+              <div className="text-xs font-medium text-[var(--lg-titanium)]">当前已摆放种类</div>
+              <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-[var(--lg-ink)]">
+                {progress.placedFixtureKindCount}
+              </div>
+              <div className="text-[11px] text-[var(--lg-titanium-2)] mt-0.5">
+                已在房间或庭院中摆出的家具
+              </div>
             </div>
-            <div className="text-2xl font-black tabular-nums text-[var(--md-ok)]">
-              {progress.placedFixtureKindCount}
-            </div>
-            <div className="text-[11px] text-[var(--md-on-surface-variant)] mt-1">
-              已在房间或庭院中摆出的家具
-            </div>
-          </div>
 
-          <div className="rounded-3xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] shadow-xs">
-            <div className="text-xs font-semibold text-[var(--md-on-surface-variant)] mb-1">
-              关联未读对话家具
-            </div>
-            <div className="text-2xl font-black tabular-nums text-[var(--md-info)]">
-              {withUnreadCount}
-            </div>
-            <div className="text-[11px] text-[var(--md-on-surface-variant)] mt-1">
-              制作并摆放后可收集更多对话
+            <div className="lg-tile rounded-[14px] p-3.5">
+              <div className="text-xs font-medium text-[var(--lg-titanium)]">关联未读对话家具</div>
+              <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-[var(--lg-ink)]">
+                {withUnreadCount}
+              </div>
+              <div className="text-[11px] text-[var(--lg-titanium-2)] mt-0.5">
+                制作并摆放后可收集更多对话
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Filters */}
-        <div className="rounded-3xl p-3 bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)] space-y-2.5">
-          <div className="flex flex-wrap gap-1.5">
+        {/* Segmented Status Capsule + Secondary Filters */}
+        <div className="space-y-2.5">
+          <div
+            className="lg-glass rounded-full p-1 flex items-center gap-0.5 overflow-x-auto no-scrollbar max-w-full"
+            role="tablist"
+            aria-label="家具持有状态筛选"
+          >
             {(
               [
                 ['all', '全部状态'],
@@ -116,24 +123,27 @@ export function FixturesView() {
                 ['blueprint_only', '仅持有蓝图'],
                 ['missing', '未持有'],
               ] as const
-            ).map(([k, lbl]) => (
-              <button
-                key={k}
-                type="button"
-                data-fixstatus={k}
-                onClick={() => {
-                  setStatusFilter(k);
-                  setLimit(PAGE_SIZE);
-                }}
-                className={`px-3 py-1.5 rounded-2xl text-xs font-bold transition cursor-pointer ${
-                  statusFilter === k
-                    ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)] shadow-xs'
-                    : 'bg-[var(--md-surface-container-lowest)] text-[var(--md-on-surface-variant)] border border-[var(--md-outline-variant)]'
-                }`}
-              >
-                {lbl}
-              </button>
-            ))}
+            ).map(([k, lbl]) => {
+              const active = statusFilter === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  data-fixstatus={k}
+                  onClick={() => {
+                    setStatusFilter(k);
+                    setLimit(PAGE_SIZE);
+                  }}
+                  className={`px-3 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-[13px] whitespace-nowrap lg-interactive cursor-pointer ${
+                    active
+                      ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] font-semibold'
+                      : 'font-medium text-[var(--lg-titanium)] hover:text-[var(--lg-ink)]'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -144,7 +154,7 @@ export function FixturesView() {
                 setLimit(PAGE_SIZE);
               }}
               aria-label="主分类"
-              className="h-9 px-3 rounded-xl text-xs bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)]"
+              className="h-9 px-3.5 rounded-full text-xs font-medium bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] outline-none cursor-pointer"
             >
               <option value="all">全部主分类</option>
               {(catalog.genres?.main || [])
@@ -163,7 +173,7 @@ export function FixturesView() {
                 setLimit(PAGE_SIZE);
               }}
               aria-label="子分类"
-              className="h-9 px-3 rounded-xl text-xs bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)]"
+              className="h-9 px-3.5 rounded-full text-xs font-medium bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] outline-none cursor-pointer"
             >
               <option value="all">全部子分类</option>
               {(catalog.genres?.sub || [])
@@ -175,7 +185,7 @@ export function FixturesView() {
                 ))}
             </select>
 
-            <label className="inline-flex items-center gap-1.5 text-xs px-2.5 h-9 rounded-xl bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-xs font-medium px-3.5 h-9 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={onlyWithUnreadTalk}
@@ -183,12 +193,13 @@ export function FixturesView() {
                   setOnlyWithUnreadTalk(e.target.checked);
                   setLimit(PAGE_SIZE);
                 }}
+                className="accent-[var(--lg-accent)]"
               />
               <span>含未读对话</span>
             </label>
 
             <div className="relative flex-1 min-w-[180px]">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--md-on-surface-variant)]" />
+              <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--lg-titanium-2)]" />
               <input
                 type="search"
                 value={query}
@@ -197,15 +208,25 @@ export function FixturesView() {
                   setLimit(PAGE_SIZE);
                 }}
                 placeholder="搜索家具名称…"
-                className="w-full h-9 pl-8 pr-3 rounded-xl text-xs bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] outline-none focus:border-[var(--md-primary)]"
+                className="w-full h-9 pl-9 pr-3.5 rounded-full text-xs bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:border-[var(--lg-ink)]/30"
               />
             </div>
           </div>
         </div>
 
+        {/* Two-Tone Section Heading */}
+        <div className="flex items-baseline gap-2.5 pt-1">
+          <h2 className="text-[18px] sm:text-[20px] font-semibold tracking-tight text-[var(--lg-ink)]">
+            蓝图与家具目录
+          </h2>
+          <span className="text-[14px] sm:text-[15px] font-medium text-[var(--lg-titanium)] tabular-nums">
+            共 {filtered.length} 件
+          </span>
+        </div>
+
         {/* Grid */}
         {filtered.length === 0 ? (
-          <div className="rounded-3xl p-10 text-center text-sm text-[var(--md-on-surface-variant)] border border-dashed border-[var(--md-outline-variant)]">
+          <div className="lg-card rounded-3xl p-10 text-center text-sm text-[var(--lg-titanium)]">
             没有匹配的家具蓝图
           </div>
         ) : (
@@ -213,32 +234,35 @@ export function FixturesView() {
             {filtered.slice(0, visibleCount).map((item) => (
               <div
                 key={`${item.blueprintId}-${item.fixtureId}`}
-                className="rounded-3xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] shadow-xs flex flex-col gap-2"
+                className="lg-card rounded-3xl p-4 flex flex-col gap-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="font-bold text-sm leading-snug">{item.fixtureName}</div>
+                  <div className="font-semibold text-[15px] leading-snug text-[var(--lg-ink)]">
+                    {item.fixtureName}
+                  </div>
                   <StatusPill status={item.status} />
                 </div>
 
-                <div className="text-[11px] text-[var(--md-on-surface-variant)]">
-                  {item.mainGenreName} / {item.subGenreName} · {LAYOUT_TYPE_CN[item.layoutType] || '其他'}
+                <div className="text-xs text-[var(--lg-titanium)]">
+                  {item.mainGenreName} / {item.subGenreName} ·{' '}
+                  {LAYOUT_TYPE_CN[item.layoutType] || '其他'}
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 mt-auto pt-1">
                   {item.craftedQty > 0 && (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums lg-tile text-[var(--lg-ink)]">
                       库存 ×{item.craftedQty}
                     </span>
                   )}
                   {item.unreadTalkCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--md-warn-container)] text-[var(--md-warn)]">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--lg-amber-wash)] text-[var(--lg-amber)]">
                       未读对话 {item.unreadTalkCount}
                     </span>
                   )}
                   {item.isEnableSketch && (
                     <span
                       title="可在他人烤森中素描获取该家具蓝图"
-                      className="px-2 py-0.5 rounded-full text-[11px] bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)]"
+                      className="px-2.5 py-0.5 rounded-full text-[11px] font-medium lg-tile text-[var(--lg-titanium)]"
                     >
                       可素描
                     </span>
@@ -255,7 +279,7 @@ export function FixturesView() {
               type="button"
               id="fixturesLoadMoreBtn"
               onClick={() => setLimit((n) => n + PAGE_SIZE)}
-              className="px-5 py-2.5 rounded-full text-xs font-bold bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] hover:brightness-95 transition cursor-pointer"
+              className="lg-glass-accent lg-interactive px-6 py-2.5 rounded-full text-xs font-semibold tabular-nums whitespace-nowrap cursor-pointer"
             >
               加载更多（已显示 {visibleCount} / {filtered.length} 条）
             </button>

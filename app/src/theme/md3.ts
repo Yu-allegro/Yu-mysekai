@@ -66,15 +66,22 @@ export function resolveEffectiveMode(mode: ThemeMode): 'light' | 'dark' {
   return 'light';
 }
 
-export function buildMd3Tokens(seedHex: string, mode: 'light' | 'dark'): Record<string, string> {
+export function buildMd3Tokens(
+  seedHex: string,
+  mode: 'light' | 'dark',
+  isDefaultSeed = false,
+): Record<string, string> {
   const [r, g, b] = hexToRgb(seedHex);
-  const { h, s } = rgbToHsl(r, g, b);
+  const { h, s, l } = rgbToHsl(r, g, b);
+  const pLum = relativeLuminance(r, g, b);
   const sat = Math.max(42, Math.min(82, s));
-  const neuSat = Math.min(18, Math.max(8, Math.round(s * 0.22)));
 
   if (mode === 'dark') {
-    const pLum = relativeLuminance(r, g, b);
     const primaryL = pLum > 0.65 ? 74 : 70;
+    const accentBg = hsl(h, Math.min(82, sat), pLum > 0.65 ? 74 : 68);
+    const accentText = hsl(h, Math.min(82, sat), pLum > 0.65 ? 76 : 70);
+    const airSilver = isDefaultSeed ? '#171513' : hsla(h, Math.min(52, sat), 22, 0.32);
+    const airMint = isDefaultSeed ? '#0d1916' : hsla(h, Math.min(52, sat), 22, 0.38);
     return {
       '--md-primary': hsl(h, sat, primaryL),
       '--md-on-primary': hsl(h, sat, 14),
@@ -85,35 +92,79 @@ export function buildMd3Tokens(seedHex: string, mode: 'light' | 'dark'): Record<
       '--md-on-secondary-container': hsl(h, Math.round(sat * 0.5), 90),
       '--md-tertiary': hsl(h + 34, Math.round(sat * 0.56), 74),
       '--md-tertiary-container': hsl(h + 34, Math.round(sat * 0.45), 25),
-      '--md-surface': hsl(h, neuSat, 8),
-      '--md-surface-dim': hsl(h, neuSat, 6),
-      '--md-surface-container-lowest': hsl(h, neuSat, 5),
-      '--md-surface-container-low': hsl(h, neuSat, 11),
-      '--md-surface-container': hsl(h, neuSat, 14),
-      '--md-surface-container-high': hsl(h, neuSat, 18),
-      '--md-surface-container-highest': hsl(h, neuSat, 22),
-      '--md-on-surface': hsl(h, 12, 92),
-      '--md-on-surface-variant': hsl(h, 10, 72),
-      '--md-outline': hsl(h, 10, 52),
-      '--md-outline-variant': hsla(h, 14, 76, 0.14),
-      '--md-glass': hsla(h, neuSat, 13, 0.78),
-      '--md-glass-thick': hsla(h, neuSat, 14, 0.9),
-      '--md-glass-border': hsla(h, 16, 84, 0.14),
-      '--md-glass-selected': hsla(h, sat, 66, 0.22),
-      '--md-ok': '#5fe0b7',
-      '--md-ok-container': 'rgba(43, 182, 138, 0.2)',
-      '--md-warn': '#f5b864',
-      '--md-warn-container': 'rgba(229, 155, 56, 0.2)',
-      '--md-info': '#74c8f4',
-      '--md-info-container': 'rgba(72, 168, 224, 0.2)',
-      '--md-danger': '#f27c8d',
-      '--md-danger-container': 'rgba(226, 86, 110, 0.22)',
+      '--md-surface': '#0b0c10',
+      '--md-surface-dim': '#08090c',
+      '--md-surface-container-lowest': 'rgba(25, 26, 31, 0.88)',
+      '--md-surface-container-low': 'rgba(255, 255, 255, 0.055)',
+      '--md-surface-container': 'rgba(255, 255, 255, 0.08)',
+      '--md-surface-container-high': 'rgba(255, 255, 255, 0.11)',
+      '--md-surface-container-highest': 'rgba(255, 255, 255, 0.14)',
+      '--md-on-surface': '#f4f4f7',
+      '--md-on-surface-variant': '#a0a0aa',
+      '--md-outline': '#72727c',
+      '--md-outline-variant': 'rgba(255, 255, 255, 0.08)',
+      '--md-glass': 'rgba(28, 29, 35, 0.78)',
+      '--md-glass-thick': 'rgba(24, 25, 31, 0.90)',
+      '--md-glass-border': 'rgba(255, 255, 255, 0.16)',
+      '--md-glass-selected': hsla(h, sat, 64, 0.2),
+      '--md-ok': '#34c48b',
+      '--md-ok-container': 'rgba(52, 196, 139, 0.14)',
+      '--md-warn': '#e5a04c',
+      '--md-warn-container': 'rgba(229, 160, 76, 0.15)',
+      '--md-info': '#a0a0aa',
+      '--md-info-container': 'rgba(255, 255, 255, 0.10)',
+      '--md-danger': '#f06a3e',
+      '--md-danger-container': 'rgba(240, 106, 62, 0.16)',
+
+      /* Liquid Glass Design System Tokens (Dark) */
+      '--lg-air': '#0b0c10',
+      '--lg-air-ice': '#111822',
+      '--lg-air-silver': airSilver,
+      '--lg-air-mint': airMint,
+      '--lg-surface': 'rgba(25, 26, 31, 0.88)',
+      '--lg-surface-elevated': 'rgba(31, 32, 38, 0.95)',
+      '--lg-tile': 'rgba(255, 255, 255, 0.055)',
+      '--lg-tile-hover': 'rgba(255, 255, 255, 0.09)',
+      '--lg-tile-strong': 'rgba(255, 255, 255, 0.13)',
+      '--lg-ink': '#f4f4f7',
+      '--lg-ink-solid': 'rgba(244, 244, 247, 0.92)',
+      '--lg-on-ink': '#111114',
+      '--lg-titanium': '#a0a0aa',
+      '--lg-titanium-2': '#72727c',
+      '--lg-hair': 'rgba(255, 255, 255, 0.08)',
+      '--lg-jade': '#34c48b',
+      '--lg-jade-wash': 'rgba(52, 196, 139, 0.14)',
+      '--lg-amber': '#e5a04c',
+      '--lg-amber-wash': 'rgba(229, 160, 76, 0.15)',
+      '--lg-ember': '#f06a3e',
+      '--lg-ember-wash': 'rgba(240, 106, 62, 0.16)',
+      '--lg-lens': 'rgba(255, 255, 255, 0.13)',
+      '--lg-accent': accentBg,
+      '--lg-on-accent': '#111114',
+      '--lg-accent-text': accentText,
+      '--lg-accent-soft': hsla(h, sat, 64, 0.2),
+      '--lg-accent-ring': hsla(h, sat, 68, 0.36),
     };
   }
 
-  // Light mode: ensure strong WCAG AA contrast on light surfaces for pastel seeds (e.g., yellow/pink)
+  // Light mode: keep bright pastel seeds vivid with dark ink text, and deep seeds with white text
   const isWarmLight = (h >= 38 && h <= 82) || (h >= 150 && h <= 190 && s > 60);
   const primaryL = isWarmLight ? 36 : 42;
+  const isBrightSeed = pLum > 0.42;
+  const accentBg = isBrightSeed
+    ? hsl(h, Math.min(88, Math.max(58, s)), Math.min(74, Math.max(58, l)))
+    : hsl(h, Math.min(82, sat + 4), isWarmLight ? 38 : 44);
+  const onAccent = isBrightSeed ? '#111114' : '#ffffff';
+  const accentText = hsl(h, Math.min(82, sat + 6), isWarmLight ? 34 : 40);
+  const accentSoft = hsla(h, Math.min(78, Math.max(45, sat)), 50, 0.14);
+  const accentRing = hsla(h, Math.min(78, Math.max(45, sat)), 45, 0.32);
+  const airSilver = isDefaultSeed
+    ? '#f1eeea'
+    : hsla(h, Math.min(68, Math.max(36, s)), 84, 0.42);
+  const airMint = isDefaultSeed
+    ? '#dceee6'
+    : hsla(h, Math.min(65, Math.max(34, s)), 87, 0.48);
+
   return {
     '--md-primary': hsl(h, Math.min(82, sat + 4), primaryL),
     '--md-on-primary': '#ffffff',
@@ -124,29 +175,58 @@ export function buildMd3Tokens(seedHex: string, mode: 'light' | 'dark'): Record<
     '--md-on-secondary-container': hsl(h, Math.round(sat * 0.5), 18),
     '--md-tertiary': hsl(h + 34, Math.round(sat * 0.55), 40),
     '--md-tertiary-container': hsl(h + 34, Math.round(sat * 0.65), 90),
-    '--md-surface': hsl(h, Math.min(26, neuSat + 6), 97),
-    '--md-surface-dim': hsl(h, neuSat, 89),
-    '--md-surface-container-lowest': '#ffffff',
-    '--md-surface-container-low': hsl(h, neuSat + 2, 95),
-    '--md-surface-container': hsl(h, neuSat, 92),
-    '--md-surface-container-high': hsl(h, neuSat, 89),
-    '--md-surface-container-highest': hsl(h, neuSat, 86),
-    '--md-on-surface': hsl(h, 18, 12),
-    '--md-on-surface-variant': hsl(h, 12, 30),
-    '--md-outline': hsl(h, 10, 50),
-    '--md-outline-variant': hsla(h, 18, 34, 0.14),
-    '--md-glass': hsla(h, 25, 99, 0.8),
-    '--md-glass-thick': hsla(h, 25, 99, 0.92),
-    '--md-glass-border': hsla(h, 25, 100, 0.72),
-    '--md-glass-selected': hsla(h, sat, primaryL, 0.14),
-    '--md-ok': '#167d5c',
-    '--md-ok-container': '#d3f5e7',
-    '--md-warn': '#a85a12',
-    '--md-warn-container': '#ffebd4',
-    '--md-info': '#1b6999',
-    '--md-info-container': '#d8eeff',
-    '--md-danger': '#be374f',
-    '--md-danger-container': '#ffe2e7',
+    '--md-surface': '#f3f4f6',
+    '--md-surface-dim': '#e5e7eb',
+    '--md-surface-container-lowest': 'rgba(255, 255, 255, 0.90)',
+    '--md-surface-container-low': '#f4f4f6',
+    '--md-surface-container': '#ebebf0',
+    '--md-surface-container-high': '#e4e4ea',
+    '--md-surface-container-highest': '#dcdce2',
+    '--md-on-surface': '#111114',
+    '--md-on-surface-variant': '#63636a',
+    '--md-outline': '#9c9ca3',
+    '--md-outline-variant': 'rgba(17, 17, 20, 0.07)',
+    '--md-glass': 'rgba(255, 255, 255, 0.78)',
+    '--md-glass-thick': 'rgba(255, 255, 255, 0.90)',
+    '--md-glass-border': 'rgba(255, 255, 255, 0.88)',
+    '--md-glass-selected': accentSoft,
+    '--md-ok': '#1a9e6f',
+    '--md-ok-container': 'rgba(26, 158, 111, 0.11)',
+    '--md-warn': '#a86018',
+    '--md-warn-container': 'rgba(168, 96, 24, 0.11)',
+    '--md-info': '#63636a',
+    '--md-info-container': '#e4e4ea',
+    '--md-danger': '#d9480f',
+    '--md-danger-container': 'rgba(217, 72, 15, 0.11)',
+
+    /* Liquid Glass Design System Tokens (Light) */
+    '--lg-air': '#f3f4f6',
+    '--lg-air-ice': '#e4ecf4',
+    '--lg-air-silver': airSilver,
+    '--lg-air-mint': airMint,
+    '--lg-surface': 'rgba(255, 255, 255, 0.90)',
+    '--lg-surface-elevated': 'rgba(255, 255, 255, 0.96)',
+    '--lg-tile': '#f4f4f6',
+    '--lg-tile-hover': '#ebebf0',
+    '--lg-tile-strong': '#e4e4ea',
+    '--lg-ink': '#111114',
+    '--lg-ink-solid': 'rgba(17, 17, 20, 0.90)',
+    '--lg-on-ink': '#ffffff',
+    '--lg-titanium': '#63636a',
+    '--lg-titanium-2': '#9c9ca3',
+    '--lg-hair': 'rgba(17, 17, 20, 0.07)',
+    '--lg-jade': '#1a9e6f',
+    '--lg-jade-wash': 'rgba(26, 158, 111, 0.11)',
+    '--lg-amber': '#a86018',
+    '--lg-amber-wash': 'rgba(168, 96, 24, 0.11)',
+    '--lg-ember': '#d9480f',
+    '--lg-ember-wash': 'rgba(217, 72, 15, 0.11)',
+    '--lg-lens': 'rgba(17, 17, 20, 0.075)',
+    '--lg-accent': accentBg,
+    '--lg-on-accent': onAccent,
+    '--lg-accent-text': accentText,
+    '--lg-accent-soft': accentSoft,
+    '--lg-accent-ring': accentRing,
   };
 }
 
@@ -156,7 +236,7 @@ export function applyMd3Theme(seedHex: string, seedId: string, mode: ThemeMode):
   const root = document.documentElement;
   root.setAttribute('data-theme', effective);
   root.setAttribute('data-seed', seedId);
-  const tokens = buildMd3Tokens(seedHex, effective);
+  const tokens = buildMd3Tokens(seedHex, effective, seedId === 'mysekai_mint');
   for (const [k, v] of Object.entries(tokens)) {
     root.style.setProperty(k, v);
   }

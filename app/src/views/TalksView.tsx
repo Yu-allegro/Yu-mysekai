@@ -1,21 +1,44 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Search, Sparkles, Users } from 'lucide-react';
+import { ChevronDown, ChevronUp, Search, Sparkles, Users, Wand2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { LAYOUT_TYPE_CN, STATUS_LABELS, type FixtureOwnershipStatus } from '../lib/progress';
+import {
+  computeVisitorPlacementPlan,
+  LAYOUT_TYPE_CN,
+  STATUS_LABELS,
+  type FixtureOwnershipStatus,
+  type VisitorFixtureScope,
+} from '../lib/progress';
 
-type TalkSubTab = 'recommend' | 'unread' | 'characters' | 'all';
+type TalkSubTab = 'recommend' | 'visitor' | 'unread' | 'characters' | 'all';
 
 const PAGE_SIZE = 60;
+const LS_VISITOR_CHARS_KEY = 'mysekai_visitor_chars_v1';
+
+function loadSavedVisitorIds(): number[] {
+  try {
+    const raw = localStorage.getItem(LS_VISITOR_CHARS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((x): x is number => typeof x === 'number' && Number.isFinite(x));
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
 
 export function StatusPill({ status }: { status: FixtureOwnershipStatus }) {
   const styles: Record<FixtureOwnershipStatus, string> = {
-    placed: 'bg-[var(--md-ok-container)] text-[var(--md-ok)]',
-    crafted: 'bg-[var(--md-warn-container)] text-[var(--md-warn)]',
-    blueprint_only: 'bg-[var(--md-info-container)] text-[var(--md-info)]',
-    missing: 'bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)]',
+    placed: 'bg-[var(--lg-jade-wash)] text-[var(--lg-jade)]',
+    crafted: 'bg-[var(--lg-amber-wash)] text-[var(--lg-amber)]',
+    blueprint_only: 'bg-[var(--lg-tile-strong)] text-[var(--lg-ink)]',
+    missing: 'bg-[var(--lg-tile)] text-[var(--lg-titanium)]',
   };
   return (
-    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${styles[status]}`}>
+    <span
+      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${styles[status]}`}
+    >
       {STATUS_LABELS[status]}
     </span>
   );
@@ -31,6 +54,27 @@ export function TalksView() {
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [expandedRecId, setExpandedRecId] = useState<number | null>(null);
+
+  const [selectedVisitorIds, setSelectedVisitorIds] = useState<number[]>(loadSavedVisitorIds);
+  const [visitorScope, setVisitorScope] = useState<VisitorFixtureScope>('crafted');
+  const [visitorIncludeLocked, setVisitorIncludeLocked] = useState(false);
+  const [expandedStepId, setExpandedStepId] = useState<number | null>(null);
+  const [showAlreadyCovered, setShowAlreadyCovered] = useState(false);
+  const [showUnmatched, setShowUnmatched] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_VISITOR_CHARS_KEY, JSON.stringify(selectedVisitorIds));
+    } catch {
+      // ignore
+    }
+  }, [selectedVisitorIds]);
+
+  const toggleVisitorChar = (id: number) => {
+    setSelectedVisitorIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
 
   useEffect(() => {
     if (talksFilterChar) {
@@ -75,9 +119,17 @@ export function TalksView() {
     });
   }, [progress, subTab, statusFilter, onlyHidden, charFilter, query]);
 
-  if (!progress || !catalog) {
+  const visitorPlan = useMemo(() => {
+    if (!progress) return null;
+    return computeVisitorPlacementPlan(progress, selectedVisitorIds, {
+      scope: visitorScope,
+      includeLocked: visitorIncludeLocked || !progress.hasTalkState,
+    });
+  }, [progress, selectedVisitorIds, visitorScope, visitorIncludeLocked]);
+
+  if (!progress || !catalog || !visitorPlan) {
     return (
-      <div className="p-8 text-center text-sm text-[var(--md-on-surface-variant)]">
+      <div className="h-full flex items-center justify-center p-8 text-sm text-[var(--lg-titanium)]">
         正在加载对话目录…
       </div>
     );
@@ -93,91 +145,134 @@ export function TalksView() {
   const listItems = subTab === 'recommend' ? filteredRecs : filteredTalks;
   const visibleCount = Math.min(limit, listItems.length);
 
+  const sectionHeading =
+    subTab === 'recommend'
+      ? ['优先摆放推荐', `${filteredRecs.length} 件家具`]
+      : subTab === 'visitor'
+        ? [
+            '到访最优摆放方案',
+            selectedVisitorIds.length > 0
+              ? `已选 ${selectedVisitorIds.length} 位来访角色`
+              : '多选今日来访角色，自动计算最省家具组合',
+          ]
+        : subTab === 'unread'
+          ? ['未读角色对话', `${filteredTalks.length} 组待看`]
+          : subTab === 'characters'
+            ? ['角色进度总览', '6 个组合 · 26 位角色']
+            : ['全部对话组', `共 ${filteredTalks.length} 组`];
+
   return (
-    <div className="h-full overflow-y-auto px-3 sm:px-6 safe-scroll-view pt-2">
-      <div className="max-w-7xl mx-auto space-y-4">
-        {/* Top KPI Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-3xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] shadow-xs">
-            <div className="flex items-baseline justify-between mb-1">
-              <span className="text-xs font-semibold text-[var(--md-on-surface-variant)]">
-                对话组已读进度
-              </span>
-              <span className="text-xs font-bold text-[var(--md-primary)]">{readPct}%</span>
-            </div>
-            <div className="text-2xl font-black tabular-nums">
-              {progress.readTalkGroups}{' '}
-              <span className="text-sm font-medium text-[var(--md-on-surface-variant)]">
-                / {progress.totalTalkGroups}
-              </span>
-            </div>
-            <div className="mt-2.5 h-2 rounded-full bg-[var(--md-surface-container-high)] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[var(--md-primary)] transition-all duration-300"
-                style={{ width: `${Math.min(100, readPct)}%` }}
-              />
+    <div className="h-full overflow-y-auto px-4 sm:px-6 safe-scroll-view">
+      <div className="max-w-7xl mx-auto space-y-5">
+        {/* Data Hero Card (Modeled on Liquid Glass Data Screen) */}
+        <div className="lg-card rounded-3xl p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-[var(--lg-titanium)]">
+              对话组已读进度
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold tabular-nums bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)]">
+              已读 {readPct}%
+            </span>
+          </div>
+
+          <div className="mt-1.5 flex items-baseline gap-2">
+            <span className="text-[40px] sm:text-[44px] font-semibold tracking-tight leading-none tabular-nums text-[var(--lg-ink)]">
+              {progress.readTalkGroups}
+            </span>
+            <span className="text-base font-medium text-[var(--lg-titanium)] tabular-nums">
+              / {progress.totalTalkGroups} 组
+            </span>
+          </div>
+
+          {/* Theme-Accented Progress Track + End-Dot */}
+          <div className="mt-3.5 h-1.5 rounded-full bg-[var(--lg-tile)] relative overflow-visible">
+            <div
+              className="h-full rounded-full bg-[var(--lg-accent)] relative transition-all duration-300"
+              style={{ width: `${Math.min(100, readPct)}%` }}
+            >
+              {readPct > 0 && (
+                <span className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[var(--lg-accent)] ring-4 ring-[var(--lg-accent-soft)]" />
+              )}
             </div>
           </div>
 
-          <div className="rounded-3xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] shadow-xs">
-            <div className="text-xs font-semibold text-[var(--md-on-surface-variant)] mb-1">
-              已解锁未读对话组
+          {/* Concentric 2-Tile Stat Row */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4">
+            <div className="lg-tile rounded-[14px] p-3.5">
+              <div className="text-xs font-medium text-[var(--lg-titanium)]">
+                已解锁未读对话组
+              </div>
+              <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-[var(--lg-ink)]">
+                {progress.hasTalkState ? progress.unlockedUnreadTalkGroups : '—'}
+              </div>
+              <div className="text-[11px] text-[var(--lg-titanium-2)] mt-0.5">
+                {progress.hasTalkState
+                  ? `另有 ${progress.lockedTalkGroups} 组尚未解锁`
+                  : '同步游戏数据后即可查看每组对话的已读与解锁状态'}
+              </div>
             </div>
-            <div className="text-2xl font-black tabular-nums text-[var(--md-warn)]">
-              {progress.hasTalkState ? progress.unlockedUnreadTalkGroups : '—'}
-            </div>
-            <div className="text-[11px] text-[var(--md-on-surface-variant)] mt-1">
-              {progress.hasTalkState
-                ? `另有 ${progress.lockedTalkGroups} 组尚未解锁`
-                : '同步游戏数据后即可查看每组对话的已读与解锁状态'}
-            </div>
-          </div>
 
-          <div className="rounded-3xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] shadow-xs">
-            <div className="text-xs font-semibold text-[var(--md-on-surface-variant)] mb-1">
-              待摆放的成品家具
-            </div>
-            <div className="text-2xl font-black tabular-nums text-[var(--md-ok)]">
-              {readyToPlaceCount}
-            </div>
-            <div className="text-[11px] text-[var(--md-on-surface-variant)] mt-1">
-              背包里已有成品，摆进烤森即可触发新对话
+            <div className="lg-tile rounded-[14px] p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[var(--lg-titanium)]">
+                  待摆放的成品家具
+                </span>
+                {readyToPlaceCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--lg-jade-wash)] text-[var(--lg-jade)]">
+                    可立即触发
+                  </span>
+                )}
+              </div>
+              <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-[var(--lg-ink)]">
+                {readyToPlaceCount}
+              </div>
+              <div className="text-[11px] text-[var(--lg-titanium-2)] mt-0.5">
+                背包里已有成品，摆进烤森即可触发新对话
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Sub-tab & Filter Capsule */}
-        <div className="rounded-3xl p-3 bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)] space-y-2.5">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Segmented Liquid Glass Capsule + Compact Filter Strip */}
+        <div className="space-y-2.5">
+          <div
+            className="lg-glass rounded-full p-1 flex items-center gap-0.5 overflow-x-auto no-scrollbar max-w-full"
+            role="tablist"
+            aria-label="对话视图切换"
+          >
             {(
               [
-                ['recommend', '优先摆放推荐', Sparkles],
-                ['unread', '未读角色对话', null],
-                ['characters', '角色进度总览', Users],
-                ['all', '全部对话组', null],
+                ['recommend', '优先推荐', Sparkles],
+                ['visitor', '到访配家具', Wand2],
+                ['unread', '未读对话', null],
+                ['characters', '角色进度', Users],
+                ['all', '全部对话', null],
               ] as const
-            ).map(([k, label, Icon]) => (
-              <button
-                key={k}
-                type="button"
-                data-talktab={k}
-                onClick={() => {
-                  setSubTab(k);
-                  setLimit(PAGE_SIZE);
-                }}
-                className={`px-3.5 py-1.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
-                  subTab === k
-                    ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)] shadow-xs'
-                    : 'bg-[var(--md-surface-container-lowest)] text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] border border-[var(--md-outline-variant)]'
-                }`}
-              >
-                {Icon && <Icon className="w-3.5 h-3.5" />}
-                <span>{label}</span>
-              </button>
-            ))}
+            ).map(([k, label, Icon]) => {
+              const active = subTab === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  data-talktab={k}
+                  onClick={() => {
+                    setSubTab(k);
+                    setLimit(PAGE_SIZE);
+                  }}
+                  className={`px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11.5px] sm:text-[13px] whitespace-nowrap flex items-center gap-1 sm:gap-1.5 lg-interactive cursor-pointer ${
+                    active
+                      ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] font-semibold'
+                      : 'font-medium text-[var(--lg-titanium)] hover:text-[var(--lg-ink)]'
+                  }`}
+                >
+                  {Icon && <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />}
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
 
-          {subTab !== 'characters' && (
+          {subTab !== 'characters' && subTab !== 'visitor' && (
             <div className="flex flex-wrap items-center gap-2">
               {subTab === 'recommend' && (
                 <div className="flex flex-wrap gap-1.5">
@@ -189,23 +284,26 @@ export function TalksView() {
                       ['placed', '已摆放'],
                       ['missing', '未持有'],
                     ] as const
-                  ).map(([st, lbl]) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => {
-                        setRecFilter(st);
-                        setLimit(PAGE_SIZE);
-                      }}
-                      className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold transition cursor-pointer ${
-                        recFilter === st
-                          ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
-                          : 'bg-[var(--md-surface-container-lowest)] text-[var(--md-on-surface-variant)]'
-                      }`}
-                    >
-                      {lbl}
-                    </button>
-                  ))}
+                  ).map(([st, lbl]) => {
+                    const active = recFilter === st;
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => {
+                          setRecFilter(st);
+                          setLimit(PAGE_SIZE);
+                        }}
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap lg-interactive cursor-pointer ${
+                          active
+                            ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] font-semibold'
+                            : 'bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-titanium)] hover:text-[var(--lg-ink)]'
+                        }`}
+                      >
+                        {lbl}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
@@ -216,7 +314,7 @@ export function TalksView() {
                     setStatusFilter(e.target.value as typeof statusFilter);
                     setLimit(PAGE_SIZE);
                   }}
-                  className="h-9 px-3 rounded-xl text-xs bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)]"
+                  className="h-9 px-3.5 rounded-full text-xs font-medium bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] outline-none cursor-pointer"
                 >
                   <option value="all">全部阅读状态</option>
                   <option value="unlocked_unread">已解锁未读</option>
@@ -232,7 +330,7 @@ export function TalksView() {
                   setLimit(PAGE_SIZE);
                 }}
                 aria-label="按角色筛选"
-                className="h-9 px-3 rounded-xl text-xs bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)]"
+                className="h-9 px-3.5 rounded-full text-xs font-medium bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] outline-none cursor-pointer"
               >
                 <option value="all">全部 26 角色</option>
                 {catalog.characters.map((c) => (
@@ -243,7 +341,7 @@ export function TalksView() {
               </select>
 
               {subTab !== 'recommend' && (
-                <label className="inline-flex items-center gap-1.5 text-xs px-2.5 h-9 rounded-xl bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium px-3.5 h-9 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={onlyHidden}
@@ -251,13 +349,14 @@ export function TalksView() {
                       setOnlyHidden(e.target.checked);
                       setLimit(PAGE_SIZE);
                     }}
+                    className="accent-[var(--lg-accent)]"
                   />
                   <span>仅含隐藏对话</span>
                 </label>
               )}
 
               <div className="relative flex-1 min-w-[180px]">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--md-on-surface-variant)]" />
+                <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--lg-titanium-2)]" />
                 <input
                   type="search"
                   value={query}
@@ -266,30 +365,439 @@ export function TalksView() {
                     setLimit(PAGE_SIZE);
                   }}
                   placeholder="搜索角色或关联家具…"
-                  className="w-full h-9 pl-8 pr-3 rounded-xl text-xs bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] outline-none focus:border-[var(--md-primary)]"
+                  className="w-full h-9 pl-9 pr-3.5 rounded-full text-xs bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:border-[var(--lg-ink)]/30"
                 />
               </div>
             </div>
           )}
         </div>
 
-        {/* Character Progress Overview */}
+        {/* Two-Tone Section Heading */}
+        <div className="flex items-baseline gap-2.5 pt-1">
+          <h2 className="text-[18px] sm:text-[20px] font-semibold tracking-tight text-[var(--lg-ink)]">
+            {sectionHeading[0]}
+          </h2>
+          <span className="text-[14px] sm:text-[15px] font-medium text-[var(--lg-titanium)] tabular-nums">
+            {sectionHeading[1]}
+          </span>
+        </div>
+
+        {/* Visiting Character Optimal Placement Planner */}
+        {subTab === 'visitor' && (
+          <div className="space-y-4">
+            {/* Character Picker Card */}
+            <div className="lg-card rounded-3xl p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-sm font-semibold text-[var(--lg-ink)]">
+                    选择本次来访角色
+                  </div>
+                  <div className="text-xs text-[var(--lg-titanium)] mt-0.5">
+                    支持多选同场角色；多人联动对话仅在所有参与角色都选中时计入推荐
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums lg-tile text-[var(--lg-ink)]">
+                    已选 {selectedVisitorIds.length} 位
+                  </span>
+                  {selectedVisitorIds.length > 0 && (
+                    <button
+                      type="button"
+                      id="clearVisitorCharsBtn"
+                      onClick={() => setSelectedVisitorIds([])}
+                      className="px-3 py-1 rounded-full text-xs font-medium lg-tile hover:bg-[var(--lg-tile-hover)] text-[var(--lg-titanium)] hover:text-[var(--lg-ink)] lg-interactive cursor-pointer"
+                    >
+                      清空已选
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {progress.unitProgress.map((u) => (
+                  <div key={u.unit} className="lg-tile rounded-[16px] p-3">
+                    <div className="text-[11px] font-semibold text-[var(--lg-titanium)] mb-2">
+                      {u.unitName}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {u.characters.map((ch) => {
+                        const active = selectedVisitorIds.includes(ch.id);
+                        return (
+                          <button
+                            key={ch.id}
+                            type="button"
+                            data-visitor-char={ch.id}
+                            aria-pressed={active}
+                            onClick={() => toggleVisitorChar(ch.id)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs lg-interactive cursor-pointer border ${
+                              active
+                                ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] border-transparent font-semibold'
+                                : 'bg-[var(--lg-surface)] text-[var(--lg-ink)] border-[var(--lg-hair)] font-medium hover:bg-[var(--lg-tile-hover)]'
+                            }`}
+                          >
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/10"
+                              style={{ backgroundColor: ch.colorCode }}
+                            />
+                            <span>{ch.name}</span>
+                            {ch.unlockedUnread > 0 && (
+                              <span
+                                className={`text-[10px] tabular-nums ${
+                                  active ? 'opacity-80' : 'text-[var(--lg-amber)] font-semibold'
+                                }`}
+                              >
+                                {ch.unlockedUnread}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Scope & Locked Options */}
+              <div className="pt-3 border-t border-[var(--lg-hair)] flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      ['crafted', '仅已有成品（立刻可摆）'],
+                      ['craftable', '含已有蓝图（可制作）'],
+                      ['all', '全部家具（含未持有）'],
+                    ] as const
+                  ).map(([scopeKey, scopeLabel]) => {
+                    const active = visitorScope === scopeKey;
+                    return (
+                      <button
+                        key={scopeKey}
+                        type="button"
+                        data-visitor-scope={scopeKey}
+                        onClick={() => setVisitorScope(scopeKey)}
+                        className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap lg-interactive cursor-pointer ${
+                          active
+                            ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] font-semibold'
+                            : 'lg-tile text-[var(--lg-titanium)] hover:text-[var(--lg-ink)] font-medium'
+                        }`}
+                      >
+                        {scopeLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {progress.hasTalkState && (
+                  <label className="inline-flex items-center gap-1.5 text-xs font-medium px-3 h-8 rounded-full lg-tile text-[var(--lg-ink)] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={visitorIncludeLocked}
+                      onChange={(e) => setVisitorIncludeLocked(e.target.checked)}
+                      className="accent-[var(--lg-accent)]"
+                    />
+                    <span>包含尚未解锁对话</span>
+                  </label>
+                )}
+              </div>
+            </div>
+
+            {/* Empty Prompt when no character selected */}
+            {selectedVisitorIds.length === 0 ? (
+              <div className="lg-card rounded-3xl p-8 text-center space-y-2">
+                <div className="text-sm font-semibold text-[var(--lg-ink)]">
+                  点选上方来访角色，立即算出最优家具搭配
+                </div>
+                <p className="text-xs text-[var(--lg-titanium)] max-w-lg mx-auto leading-relaxed">
+                  系统会自动识别所选角色的单人与多人联动未读对话，剔除已摆放家具已覆盖的重复对话，再按每件家具能新增解锁的对话数从多到少推荐。
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Plan Summary Card */}
+                <div className="lg-card rounded-3xl p-4 sm:p-5 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="lg-tile rounded-[14px] p-3.5">
+                      <div className="text-xs font-medium text-[var(--lg-titanium)]">
+                        推荐新摆家具
+                      </div>
+                      <div className="mt-1 text-2xl font-semibold tabular-nums text-[var(--lg-ink)]">
+                        {visitorPlan.steps.length}
+                        <span className="text-xs font-medium text-[var(--lg-titanium)] ml-1">件</span>
+                      </div>
+                      <div className="text-[11px] text-[var(--lg-titanium-2)] mt-0.5">
+                        已按覆盖去重精简数量
+                      </div>
+                    </div>
+
+                    <div className="lg-tile rounded-[14px] p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-[var(--lg-titanium)]">
+                          本次可新增触发
+                        </span>
+                        {visitorPlan.newlyCoveredCount > 0 && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--lg-jade-wash)] text-[var(--lg-jade)]">
+                            净增量
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1 text-2xl font-semibold tabular-nums text-[var(--lg-ink)]">
+                        +{visitorPlan.newlyCoveredCount}
+                        <span className="text-xs font-medium text-[var(--lg-titanium)] ml-1">组</span>
+                      </div>
+                      <div className="text-[11px] text-[var(--lg-titanium-2)] mt-0.5">
+                        不含已摆放家具重复项
+                      </div>
+                    </div>
+
+                    <div className="lg-tile rounded-[14px] p-3.5">
+                      <div className="text-xs font-medium text-[var(--lg-titanium)]">
+                        总计可覆盖未读
+                      </div>
+                      <div className="mt-1 text-2xl font-semibold tabular-nums text-[var(--lg-ink)]">
+                        {visitorPlan.alreadyCoveredTalks.length + visitorPlan.newlyCoveredCount}
+                        <span className="text-sm font-medium text-[var(--lg-titanium)] ml-1">
+                          / {visitorPlan.totalEligibleCount} 组
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[var(--lg-titanium-2)] mt-0.5 tabular-nums">
+                        当前已摆放已覆盖 {visitorPlan.alreadyCoveredTalks.length} 组
+                      </div>
+                    </div>
+                  </div>
+
+                  {visitorScope === 'crafted' && visitorPlan.craftableExtraCount > 0 && (
+                    <div className="rounded-[14px] px-3.5 py-2.5 bg-[var(--lg-amber-wash)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-[var(--lg-amber)] font-medium">
+                        另有 {visitorPlan.craftableExtraCount} 组未读对话对应的家具已有蓝图，制作后即可触发
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setVisitorScope('craftable')}
+                        className="px-3 py-1 rounded-full text-xs font-semibold bg-[var(--lg-accent)] text-[var(--lg-on-accent)] whitespace-nowrap lg-interactive cursor-pointer"
+                      >
+                        切至「含已有蓝图」查看
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Ranked Optimal Placement Steps */}
+                {visitorPlan.steps.length === 0 ? (
+                  <div className="lg-card rounded-3xl p-8 text-center space-y-1.5">
+                    <div className="text-sm font-semibold text-[var(--lg-ink)]">
+                      {visitorPlan.alreadyCoveredTalks.length > 0
+                        ? '当前已摆放的家具已覆盖所选范围的全部可触发对话'
+                        : '当前筛选范围内暂无可新触发的未读对话'}
+                    </div>
+                    <p className="text-xs text-[var(--lg-titanium)]">
+                      {visitorScope === 'crafted' && visitorPlan.craftableExtraCount > 0
+                        ? '可以切换上方范围至「含已有蓝图」查看可制作的新家具。'
+                        : '可尝试增加更多来访角色，或切换上方的家具拥有范围。'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {visitorPlan.steps.map((step) => {
+                      const expanded = expandedStepId === step.fixtureId;
+                      const previewTalks = expanded
+                        ? step.newTalkGroups
+                        : step.newTalkGroups.slice(0, 3);
+                      return (
+                        <div
+                          key={step.fixtureId}
+                          data-visitor-step={step.rank}
+                          className="lg-card rounded-3xl p-4 flex flex-col gap-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--lg-accent)] text-[var(--lg-on-accent)] shrink-0 mt-0.5">
+                                #{step.rank}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="font-semibold text-[15px] leading-snug truncate text-[var(--lg-ink)]">
+                                  {step.fixtureName}
+                                </div>
+                                <div className="text-xs text-[var(--lg-titanium)] mt-0.5 tabular-nums">
+                                  {LAYOUT_TYPE_CN[step.layoutType] || '其他'}
+                                  {step.craftedQty > 0 ? ` · 库存 ×${step.craftedQty}` : ''}
+                                </div>
+                              </div>
+                            </div>
+                            <StatusPill status={step.status} />
+                          </div>
+
+                          <div className="lg-tile rounded-[12px] px-3 py-2 flex flex-wrap items-center justify-between gap-1.5">
+                            <div className="flex items-center gap-1.5">
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--lg-jade-wash)] text-[var(--lg-jade)]">
+                                新增 +{step.newCount} 组
+                              </span>
+                              {step.multiCharTalkCount > 0 && (
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--lg-amber-wash)] text-[var(--lg-amber)]">
+                                  含 {step.multiCharTalkCount} 组联动
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-[var(--lg-titanium)] tabular-nums">
+                              累计 {step.cumulativeCoveredCount} 组
+                            </span>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            {previewTalks.map((tg) => (
+                              <div
+                                key={tg.id}
+                                className="rounded-[10px] px-2.5 py-1.5 lg-tile flex items-center justify-between gap-2 text-xs"
+                              >
+                                <div className="flex flex-wrap items-center gap-1 min-w-0">
+                                  {tg.characters.map((ch) => (
+                                    <span
+                                      key={ch.id}
+                                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--lg-ink)]"
+                                    >
+                                      <span
+                                        className="w-2 h-2 rounded-full shrink-0"
+                                        style={{ backgroundColor: ch.colorCode }}
+                                      />
+                                      {ch.name}
+                                    </span>
+                                  ))}
+                                  {tg.hasHiddenTalks && (
+                                    <span className="text-[10px] text-[var(--lg-titanium)]">(隐藏)</span>
+                                  )}
+                                </div>
+                                <span
+                                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${
+                                    tg.status === 'unlocked_unread'
+                                      ? 'bg-[var(--lg-amber-wash)] text-[var(--lg-amber)]'
+                                      : 'bg-[var(--lg-surface)] text-[var(--lg-titanium)]'
+                                  }`}
+                                >
+                                  {tg.status === 'unlocked_unread' ? '未读' : '未解锁'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+
+                          {step.newTalkGroups.length > 3 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedStepId(expanded ? null : step.fixtureId)
+                              }
+                              className="mt-auto pt-2 border-t border-[var(--lg-hair)] flex items-center justify-between text-xs font-medium text-[var(--lg-ink)] cursor-pointer"
+                            >
+                              <span>
+                                {expanded
+                                  ? '收起部分对话组'
+                                  : `展开全部 ${step.newTalkGroups.length} 组对话`}
+                              </span>
+                              {expanded ? (
+                                <ChevronUp className="w-4 h-4 text-[var(--lg-titanium)]" />
+                              ) : (
+                                <ChevronDown className="w-4 h-4 text-[var(--lg-titanium)]" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Collapsible: Already Covered by Placed Fixtures */}
+                {visitorPlan.alreadyCoveredTalks.length > 0 && (
+                  <div className="lg-card rounded-3xl p-4">
+                    <button
+                      type="button"
+                      onClick={() => setShowAlreadyCovered((v) => !v)}
+                      className="w-full flex items-center justify-between gap-2 text-xs font-semibold text-[var(--lg-ink)] cursor-pointer"
+                    >
+                      <span>
+                        当前已摆放家具即可触发（{visitorPlan.alreadyCoveredTalks.length} 组，无需重复摆放）
+                      </span>
+                      {showAlreadyCovered ? (
+                        <ChevronUp className="w-4 h-4 text-[var(--lg-titanium)]" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-[var(--lg-titanium)]" />
+                      )}
+                    </button>
+                    {showAlreadyCovered && (
+                      <div className="mt-3 pt-3 border-t border-[var(--lg-hair)] grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto">
+                        {visitorPlan.alreadyCoveredTalks.map((tg) => (
+                          <div
+                            key={tg.id}
+                            className="lg-tile rounded-[12px] px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                          >
+                            <span className="truncate font-medium text-[var(--lg-ink)]">
+                              {tg.characters.map((c) => c.name).join(' · ')}
+                            </span>
+                            <span className="text-[11px] text-[var(--lg-jade)] truncate shrink-0 max-w-[48%]">
+                              {tg.fixtures
+                                .filter((f) => f.status === 'placed')
+                                .map((f) => f.name)
+                                .join(' / ')}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Collapsible: Unmatched Talks */}
+                {visitorPlan.unmatchedTalks.length > 0 && (
+                  <div className="lg-card rounded-3xl p-4">
+                    <button
+                      type="button"
+                      onClick={() => setShowUnmatched((v) => !v)}
+                      className="w-full flex items-center justify-between gap-2 text-xs font-semibold text-[var(--lg-titanium)] hover:text-[var(--lg-ink)] cursor-pointer"
+                    >
+                      <span>
+                        暂未覆盖的未读对话（{visitorPlan.unmatchedTalks.length} 组，缺少对应成品或未持蓝图）
+                      </span>
+                      {showUnmatched ? (
+                        <ChevronUp className="w-4 h-4" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4" />
+                      )}
+                    </button>
+                    {showUnmatched && (
+                      <div className="mt-3 pt-3 border-t border-[var(--lg-hair)] grid grid-cols-1 md:grid-cols-2 gap-2 max-h-64 overflow-y-auto">
+                        {visitorPlan.unmatchedTalks.map((tg) => (
+                          <div
+                            key={tg.id}
+                            className="lg-tile rounded-[12px] px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                          >
+                            <span className="truncate font-medium text-[var(--lg-ink)]">
+                              {tg.characters.map((c) => c.name).join(' · ')}
+                            </span>
+                            <span className="text-[11px] text-[var(--lg-titanium)] truncate shrink-0 max-w-[52%]">
+                              {tg.fixtures.map((f) => `${f.name}(${STATUS_LABELS[f.status]})`).join(' / ')}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Character Progress Overview (Must preserve exactly 6 <section> elements) */}
         {subTab === 'characters' && (
           <div className="space-y-4">
             {progress.unitProgress.map((u) => (
-              <section
-                key={u.unit}
-                className="rounded-3xl p-4 bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)]"
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <div>
-                    <h3 className="text-sm font-bold">{u.unitName}</h3>
-                    <p className="text-[11px] text-[var(--md-on-surface-variant)]">
-                      团队总进度 {u.read} / {u.total}（{u.pct}%）
-                    </p>
+              <section key={u.unit} className="lg-card rounded-3xl p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-2 mb-3.5">
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <h3 className="text-base font-semibold text-[var(--lg-ink)]">{u.unitName}</h3>
+                    <span className="text-xs font-medium text-[var(--lg-titanium)] tabular-nums">
+                      团队进度 {u.read} / {u.total}（{u.pct}%）
+                    </span>
                   </div>
                   {u.unlockedUnread > 0 && (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--md-warn-container)] text-[var(--md-warn)]">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--lg-amber-wash)] text-[var(--lg-amber)]">
                       可看未读 {u.unlockedUnread}
                     </span>
                   )}
@@ -304,30 +812,34 @@ export function TalksView() {
                         setSubTab('unread');
                         setLimit(PAGE_SIZE);
                       }}
-                      className="text-left rounded-2xl p-3 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] hover:border-[var(--md-primary)] transition cursor-pointer"
+                      className="text-left lg-tile hover:bg-[var(--lg-tile-hover)] rounded-[14px] p-3.5 lg-interactive cursor-pointer"
                     >
-                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <div className="flex items-center justify-between gap-2 mb-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <span
-                            className="w-3 h-3 rounded-full shrink-0 border border-black/10"
+                            className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/10"
                             style={{ backgroundColor: ch.colorCode }}
                           />
-                          <span className="font-bold text-xs truncate">{ch.name}</span>
+                          <span className="font-semibold text-[13px] truncate text-[var(--lg-ink)]">
+                            {ch.name}
+                          </span>
                         </div>
-                        <span className="text-xs font-bold tabular-nums">{ch.pct}%</span>
+                        <span className="text-xs font-semibold tabular-nums text-[var(--lg-ink)]">
+                          {ch.pct}%
+                        </span>
                       </div>
-                      <div className="h-1.5 rounded-full bg-[var(--md-surface-container-high)] overflow-hidden mb-1.5">
+                      <div className="h-1.5 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden mb-2">
                         <div
                           className="h-full rounded-full"
                           style={{ width: `${Math.min(100, ch.pct)}%`, backgroundColor: ch.colorCode }}
                         />
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-[var(--md-on-surface-variant)] tabular-nums">
+                      <div className="flex items-center justify-between text-[11px] text-[var(--lg-titanium)] tabular-nums">
                         <span>
                           已读 {ch.read}/{ch.total}
                         </span>
                         {ch.unlockedUnread > 0 && (
-                          <span className="text-[var(--md-warn)] font-semibold">
+                          <span className="text-[var(--lg-amber)] font-semibold">
                             未读 {ch.unlockedUnread}
                           </span>
                         )}
@@ -342,94 +854,104 @@ export function TalksView() {
 
         {/* Placement Recommender List */}
         {subTab === 'recommend' && (
-          <div className="space-y-2.5">
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-              {filteredRecs.slice(0, visibleCount).map((rec) => {
-                const expanded = expandedRecId === rec.fixtureId;
-                return (
-                  <div
-                    key={rec.fixtureId}
-                    className="rounded-3xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] shadow-xs flex flex-col gap-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-bold text-sm truncate">{rec.fixtureName}</div>
-                        <div className="text-[11px] text-[var(--md-on-surface-variant)] mt-0.5">
-                          摆放位置：{LAYOUT_TYPE_CN[rec.layoutType] || '其他'}
-                          {rec.craftedQty > 0 ? ` · 库存 ×${rec.craftedQty}` : ''}
-                        </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {filteredRecs.slice(0, visibleCount).map((rec) => {
+              const expanded = expandedRecId === rec.fixtureId;
+              return (
+                <div
+                  key={rec.fixtureId}
+                  className="lg-card rounded-3xl p-4 flex flex-col gap-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[15px] leading-snug truncate text-[var(--lg-ink)]">
+                        {rec.fixtureName}
                       </div>
-                      <StatusPill status={rec.status} />
+                      <div className="text-xs text-[var(--lg-titanium)] mt-0.5 tabular-nums">
+                        摆放位置：{LAYOUT_TYPE_CN[rec.layoutType] || '其他'}
+                        {rec.craftedQty > 0 ? ` · 库存 ×${rec.craftedQty}` : ''}
+                      </div>
                     </div>
+                    <StatusPill status={rec.status} />
+                  </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {rec.unlockedUnreadCount > 0 && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--md-warn-container)] text-[var(--md-warn)]">
-                          摆放可看 {rec.unlockedUnreadCount} 组
-                        </span>
-                      )}
-                      <span className="px-2 py-0.5 rounded-full text-[11px] bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)]">
-                        全部未读 {rec.totalUnreadCount} 组（含未解锁）
+                  <div className="lg-tile rounded-[12px] px-3 py-2 flex items-center justify-between gap-2">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-[11px] text-[var(--lg-titanium)]">全部未读</span>
+                      <span className="text-base font-semibold tabular-nums text-[var(--lg-ink)]">
+                        {rec.totalUnreadCount}
                       </span>
+                      <span className="text-[11px] text-[var(--lg-titanium-2)]">组</span>
                     </div>
-
-                    <div className="flex flex-wrap gap-1">
-                      {rec.characters.slice(0, 6).map((ch) => (
-                        <span
-                          key={ch.id}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)]"
-                        >
-                          <span
-                            className="w-2 h-2 rounded-full"
-                            style={{ backgroundColor: ch.colorCode }}
-                          />
-                          {ch.name}
-                        </span>
-                      ))}
-                      {rec.characters.length > 6 && (
-                        <span className="text-[11px] text-[var(--md-on-surface-variant)] px-1">
-                          +{rec.characters.length - 6}
-                        </span>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setExpandedRecId(expanded ? null : rec.fixtureId)}
-                      className="mt-auto pt-2 border-t border-[var(--md-outline-variant)] flex items-center justify-between text-xs font-semibold text-[var(--md-primary)] cursor-pointer"
-                    >
-                      <span>{expanded ? '收起相关对话组' : `查看 ${rec.talkGroups.length} 组对话详情`}</span>
-                      {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                    </button>
-
-                    {expanded && (
-                      <div className="space-y-1.5 pt-1 max-h-48 overflow-y-auto">
-                        {rec.talkGroups.map((tg) => (
-                          <div
-                            key={tg.id}
-                            className="rounded-xl px-2.5 py-1.5 bg-[var(--md-surface-container-low)] flex items-center justify-between gap-2 text-xs"
-                          >
-                            <span className="truncate">
-                              {tg.characters.map((c) => c.name).join(' · ') || `对话组 #${tg.id}`}
-                              {tg.hasHiddenTalks ? ' (含隐藏)' : ''}
-                            </span>
-                            <span
-                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${
-                                tg.status === 'unlocked_unread'
-                                  ? 'bg-[var(--md-warn-container)] text-[var(--md-warn)]'
-                                  : 'bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)]'
-                              }`}
-                            >
-                              {tg.status === 'unlocked_unread' ? '已解锁未读' : '尚未解锁'}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
+                    {rec.unlockedUnreadCount > 0 && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums bg-[var(--lg-jade-wash)] text-[var(--lg-jade)]">
+                        摆放可看 {rec.unlockedUnreadCount} 组
+                      </span>
                     )}
                   </div>
-                );
-              })}
-            </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {rec.characters.slice(0, 6).map((ch) => (
+                      <span
+                        key={ch.id}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium lg-tile text-[var(--lg-ink)]"
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full"
+                          style={{ backgroundColor: ch.colorCode }}
+                        />
+                        {ch.name}
+                      </span>
+                    ))}
+                    {rec.characters.length > 6 && (
+                      <span className="text-[11px] text-[var(--lg-titanium-2)] px-1 tabular-nums">
+                        +{rec.characters.length - 6}
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setExpandedRecId(expanded ? null : rec.fixtureId)}
+                    className="mt-auto pt-2.5 border-t border-[var(--lg-hair)] flex items-center justify-between text-xs font-medium text-[var(--lg-ink)] hover:opacity-80 cursor-pointer"
+                  >
+                    <span>
+                      {expanded ? '收起相关对话组' : `查看 ${rec.talkGroups.length} 组对话详情`}
+                    </span>
+                    {expanded ? (
+                      <ChevronUp className="w-4 h-4 text-[var(--lg-titanium)]" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-[var(--lg-titanium)]" />
+                    )}
+                  </button>
+
+                  {expanded && (
+                    <div className="space-y-1.5 pt-0.5 max-h-48 overflow-y-auto">
+                      {rec.talkGroups.map((tg) => (
+                        <div
+                          key={tg.id}
+                          className="rounded-[12px] px-3 py-2 lg-tile flex items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="truncate text-[var(--lg-ink)]">
+                            {tg.characters.map((c) => c.name).join(' · ') || `对话组 #${tg.id}`}
+                            {tg.hasHiddenTalks ? ' (含隐藏)' : ''}
+                          </span>
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                              tg.status === 'unlocked_unread'
+                                ? 'bg-[var(--lg-amber-wash)] text-[var(--lg-amber)]'
+                                : 'bg-[var(--lg-surface)] text-[var(--lg-titanium)]'
+                            }`}
+                          >
+                            {tg.status === 'unlocked_unread' ? '已解锁未读' : '尚未解锁'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -439,51 +961,48 @@ export function TalksView() {
             {filteredTalks.slice(0, visibleCount).map((tg) => {
               const badgeCls =
                 tg.status === 'read'
-                  ? 'bg-[var(--md-ok-container)] text-[var(--md-ok)]'
+                  ? 'bg-[var(--lg-jade-wash)] text-[var(--lg-jade)]'
                   : tg.status === 'unlocked_unread'
-                    ? 'bg-[var(--md-warn-container)] text-[var(--md-warn)]'
-                    : 'bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)]';
+                    ? 'bg-[var(--lg-amber-wash)] text-[var(--lg-amber)]'
+                    : 'bg-[var(--lg-tile)] text-[var(--lg-titanium)]';
               const badgeTxt =
                 tg.status === 'read' ? '已读' : tg.status === 'unlocked_unread' ? '已解锁未读' : '尚未解锁';
 
               return (
-                <div
-                  key={tg.id}
-                  className="rounded-3xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] shadow-xs space-y-2"
-                >
+                <div key={tg.id} className="lg-card rounded-3xl p-4 space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex flex-wrap gap-1.5">
                       {tg.characters.length ? (
                         tg.characters.map((ch) => (
                           <span
                             key={ch.id}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--md-surface-container-low)]"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold lg-tile text-[var(--lg-ink)]"
                           >
                             <span
-                              className="w-2.5 h-2.5 rounded-full"
+                              className="w-2 h-2 rounded-full"
                               style={{ backgroundColor: ch.colorCode }}
                             />
                             {ch.name}
                           </span>
                         ))
                       ) : (
-                        <span className="text-sm font-bold">对话组 #{tg.id}</span>
+                        <span className="text-sm font-semibold">对话组 #{tg.id}</span>
                       )}
                     </div>
-                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${badgeCls}`}>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${badgeCls}`}>
                       {badgeTxt}
                     </span>
                   </div>
 
-                  <div className="text-xs text-[var(--md-on-surface-variant)] space-y-1">
+                  <div className="text-xs text-[var(--lg-titanium)] space-y-1.5 pt-2 border-t border-[var(--lg-hair)]">
                     {tg.fixtures.map((f) => (
                       <div key={f.id} className="flex items-center justify-between gap-2">
-                        <span className="truncate">{f.name}</span>
+                        <span className="truncate text-[var(--lg-ink)]">{f.name}</span>
                         <StatusPill status={f.status} />
                       </div>
                     ))}
                     {tg.hasHiddenTalks && (
-                      <div className="text-[11px] text-[var(--md-primary)] font-semibold">
+                      <div className="text-[11px] text-[var(--lg-jade)] font-semibold">
                         含隐藏触发对话
                       </div>
                     )}
@@ -495,19 +1014,19 @@ export function TalksView() {
         )}
 
         {/* Empty + Pagination */}
-        {subTab !== 'characters' && listItems.length === 0 && (
-          <div className="rounded-3xl p-10 text-center text-sm text-[var(--md-on-surface-variant)] border border-dashed border-[var(--md-outline-variant)]">
+        {subTab !== 'characters' && subTab !== 'visitor' && listItems.length === 0 && (
+          <div className="lg-card rounded-3xl p-10 text-center text-sm text-[var(--lg-titanium)]">
             没有符合条件的记录，可尝试清空搜索词或切换筛选
           </div>
         )}
 
-        {subTab !== 'characters' && listItems.length > visibleCount && (
+        {subTab !== 'characters' && subTab !== 'visitor' && listItems.length > visibleCount && (
           <div className="flex items-center justify-center pt-2">
             <button
               type="button"
               id="talksLoadMoreBtn"
               onClick={() => setLimit((n) => n + PAGE_SIZE)}
-              className="px-5 py-2.5 rounded-full text-xs font-bold bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] hover:brightness-95 transition cursor-pointer"
+              className="lg-glass-accent lg-interactive px-6 py-2.5 rounded-full text-xs font-semibold tabular-nums whitespace-nowrap cursor-pointer"
             >
               加载更多（已显示 {visibleCount} / {listItems.length} 条）
             </button>

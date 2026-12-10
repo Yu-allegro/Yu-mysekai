@@ -146,6 +146,17 @@ async function waitForServer(url, timeoutMs = 10000) {
       assert.ok(afterLoadMore > beforeLoadMore, 'Pagination should load more recommendation cards');
     }
 
+    // Check visitor optimal furniture planner tab
+    await page.click('[data-talktab="visitor"]');
+    await page.waitForSelector('[data-visitor-char="1"]');
+    await page.click('[data-visitor-char="1"]');
+    await page.click('[data-visitor-char="2"]');
+    await page.click('[data-visitor-char="21"]');
+    const visitorText = await page.$eval('main', (el) => el.innerText);
+    assert.match(visitorText, /推荐新摆家具/);
+    assert.match(visitorText, /本次可新增触发/);
+    await page.click('#clearVisitorCharsBtn');
+
     // Switch to Character Overview (26 chars)
     await page.click('[data-talktab="characters"]');
     const unitCount = await page.$$eval('main section', (els) => els.length);

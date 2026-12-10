@@ -434,3 +434,227 @@ export function computeProgressSnapshot(
     recommendations,
   };
 }
+
+export type VisitorFixtureScope = 'crafted' | 'craftable' | 'all';
+
+export interface VisitorPlanStep {
+  rank: number;
+  fixtureId: number;
+  fixtureName: string;
+  status: FixtureOwnershipStatus;
+  craftedQty: number;
+  layoutType: string;
+  newTalkGroups: EnrichedTalkGroup[];
+  newCount: number;
+  multiCharTalkCount: number;
+  cumulativeCoveredCount: number;
+  characters: CharacterBadgeInfo[];
+}
+
+export interface VisitorPlacementPlan {
+  selectedCharIds: number[];
+  scope: VisitorFixtureScope;
+  includeLocked: boolean;
+  totalEligibleCount: number;
+  alreadyCoveredTalks: EnrichedTalkGroup[];
+  steps: VisitorPlanStep[];
+  newlyCoveredCount: number;
+  unmatchedTalks: EnrichedTalkGroup[];
+  craftableExtraCount: number;
+}
+
+const OWNERSHIP_PRIORITY: Record<FixtureOwnershipStatus, number> = {
+  placed: 3,
+  crafted: 2,
+  blueprint_only: 1,
+  missing: 0,
+};
+
+function isFixtureInScope(status: FixtureOwnershipStatus, scope: VisitorFixtureScope): boolean {
+  if (status === 'placed') return false;
+  if (scope === 'crafted') return status === 'crafted';
+  if (scope === 'craftable') return status === 'crafted' || status === 'blueprint_only';
+  return true;
+}
+
+/**
+ * Compute a greedy set-cover furniture placement plan for a selected set of visiting characters.
+ * Ensures multi-character talks require all participants present and avoids double-counting
+ * already-covered or overlapping talk groups.
+ */
+export function computeVisitorPlacementPlan(
+  progress: ProgressSnapshot,
+  selectedCharIds: number[],
+  options?: { scope?: VisitorFixtureScope; includeLocked?: boolean },
+): VisitorPlacementPlan {
+  const uniqueIds = [...new Set(selectedCharIds)];
+  const scope: VisitorFixtureScope = options?.scope ?? 'crafted';
+  const includeLocked = options?.includeLocked ?? !progress.hasTalkState;
+
+  if (uniqueIds.length === 0) {
+    return {
+      selectedCharIds: [],
+      scope,
+      includeLocked,
+      totalEligibleCount: 0,
+      alreadyCoveredTalks: [],
+      steps: [],
+      newlyCoveredCount: 0,
+      unmatchedTalks: [],
+      craftableExtraCount: 0,
+    };
+  }
+
+  const selectedSet = new Set(uniqueIds);
+  const eligible = progress.talkGroups.filter((tg) => {
+    if (tg.status === 'read') return false;
+    if (!includeLocked && progress.hasTalkState && tg.status !== 'unlocked_unread') return false;
+    if (tg.characters.length === 0 || tg.fixtures.length === 0) return false;
+    return tg.characters.every((c) => selectedSet.has(c.id));
+  });
+
+  const alreadyCoveredTalks: EnrichedTalkGroup[] = [];
+  const uncoveredTalks: EnrichedTalkGroup[] = [];
+  for (const tg of eligible) {
+    if (tg.fixtures.some((f) => f.status === 'placed')) {
+      alreadyCoveredTalks.push(tg);
+    } else {
+      uncoveredTalks.push(tg);
+    }
+  }
+
+  const recByFixture = new Map<number, FixtureRecommendation>();
+  for (const r of progress.recommendations) {
+    recByFixture.set(r.fixtureId, r);
+  }
+
+  interface CandidateFixture {
+    fixtureId: number;
+    fixtureName: string;
+    status: FixtureOwnershipStatus;
+    craftedQty: number;
+    layoutType: string;
+    talksById: Map<number, EnrichedTalkGroup>;
+  }
+
+  const candidates = new Map<number, CandidateFixture>();
+  for (const tg of uncoveredTalks) {
+    for (const f of tg.fixtures) {
+      if (!isFixtureInScope(f.status, scope)) continue;
+      let cand = candidates.get(f.id);
+      if (!cand) {
+        const rec = recByFixture.get(f.id);
+        cand = {
+          fixtureId: f.id,
+          fixtureName: rec?.fixtureName || f.name,
+          status: f.status,
+          craftedQty: rec?.craftedQty ?? f.craftedQty,
+          layoutType: rec?.layoutType || '-',
+          talksById: new Map(),
+        };
+        candidates.set(f.id, cand);
+      }
+      cand.talksById.set(tg.id, tg);
+    }
+  }
+
+  const remaining = new Set(uncoveredTalks.map((t) => t.id));
+  const usedFixtures = new Set<number>();
+  const steps: VisitorPlanStep[] = [];
+  let newlyCoveredCount = 0;
+
+  while (remaining.size > 0) {
+    let bestCand: CandidateFixture | null = null;
+    let bestNewTalks: EnrichedTalkGroup[] = [];
+    let bestUnlocked = -1;
+    let bestPriority = -1;
+    let bestMulti = -1;
+    let bestCharCount = -1;
+
+    for (const cand of candidates.values()) {
+      if (usedFixtures.has(cand.fixtureId)) continue;
+      const newTalks: EnrichedTalkGroup[] = [];
+      for (const tg of cand.talksById.values()) {
+        if (remaining.has(tg.id)) newTalks.push(tg);
+      }
+      if (newTalks.length === 0) continue;
+
+      const unlocked = newTalks.filter((t) => t.status === 'unlocked_unread').length;
+      const priority = OWNERSHIP_PRIORITY[cand.status];
+      const multi = newTalks.filter((t) => t.characters.length >= 2).length;
+      const charIds = new Set<number>();
+      for (const t of newTalks) {
+        for (const c of t.characters) charIds.add(c.id);
+      }
+      const charCount = charIds.size;
+
+      let better = false;
+      if (!bestCand || newTalks.length !== bestNewTalks.length) {
+        better = newTalks.length > bestNewTalks.length;
+      } else if (unlocked !== bestUnlocked) {
+        better = unlocked > bestUnlocked;
+      } else if (priority !== bestPriority) {
+        better = priority > bestPriority;
+      } else if (multi !== bestMulti) {
+        better = multi > bestMulti;
+      } else if (charCount !== bestCharCount) {
+        better = charCount > bestCharCount;
+      } else {
+        better = cand.fixtureId < bestCand.fixtureId;
+      }
+
+      if (better) {
+        bestCand = cand;
+        bestNewTalks = newTalks;
+        bestUnlocked = unlocked;
+        bestPriority = priority;
+        bestMulti = multi;
+        bestCharCount = charCount;
+      }
+    }
+
+    if (!bestCand || bestNewTalks.length === 0) break;
+
+    usedFixtures.add(bestCand.fixtureId);
+    for (const t of bestNewTalks) remaining.delete(t.id);
+    newlyCoveredCount += bestNewTalks.length;
+
+    const stepCharMap = new Map<number, CharacterBadgeInfo>();
+    for (const t of bestNewTalks) {
+      for (const c of t.characters) {
+        if (!stepCharMap.has(c.id)) stepCharMap.set(c.id, c);
+      }
+    }
+
+    steps.push({
+      rank: steps.length + 1,
+      fixtureId: bestCand.fixtureId,
+      fixtureName: bestCand.fixtureName,
+      status: bestCand.status,
+      craftedQty: bestCand.craftedQty,
+      layoutType: bestCand.layoutType,
+      newTalkGroups: bestNewTalks,
+      newCount: bestNewTalks.length,
+      multiCharTalkCount: bestMulti,
+      cumulativeCoveredCount: alreadyCoveredTalks.length + newlyCoveredCount,
+      characters: [...stepCharMap.values()],
+    });
+  }
+
+  const unmatchedTalks = uncoveredTalks.filter((t) => remaining.has(t.id));
+  const craftableExtraCount = unmatchedTalks.filter((tg) =>
+    tg.fixtures.some((f) => f.status === 'blueprint_only'),
+  ).length;
+
+  return {
+    selectedCharIds: uniqueIds,
+    scope,
+    includeLocked,
+    totalEligibleCount: eligible.length,
+    alreadyCoveredTalks,
+    steps,
+    newlyCoveredCount,
+    unmatchedTalks,
+    craftableExtraCount,
+  };
+}

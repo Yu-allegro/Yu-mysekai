@@ -7,7 +7,7 @@ export interface ThemeSeed {
 }
 
 export const UNIT_META: Array<{ id: string; label: string; color: string }> = [
-  { id: 'default', label: '默认主题', color: '#3bb89e' },
+  { id: 'default', label: '默认主题', color: '#1a9e6f' },
   { id: 'light_sound', label: 'Leo/need', color: '#4455dd' },
   { id: 'idol', label: 'MORE MORE JUMP！', color: '#64dd17' },
   { id: 'street', label: 'Vivid BAD SQUAD', color: '#ee1166' },
@@ -17,7 +17,7 @@ export const UNIT_META: Array<{ id: string; label: string; color: string }> = [
 ];
 
 export const THEME_SEEDS: ThemeSeed[] = [
-  { id: 'mysekai_mint', name: '烤森翠绿', unit: 'default', color: '#1b8c74' },
+  { id: 'mysekai_mint', name: '烤森翠绿', unit: 'default', color: '#1a9e6f' },
   // Leo/need
   { id: 'char_1', characterId: 1, name: '星乃一歌', unit: 'light_sound', color: '#33aaee' },
   { id: 'char_2', characterId: 2, name: '天马咲希', unit: 'light_sound', color: '#ffdd44' },

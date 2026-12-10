@@ -167,28 +167,28 @@ export function OnboardingModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center safe-modal-overlay bg-black/45 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center safe-modal-overlay bg-black/30 backdrop-blur-xs"
       onClick={() => closeOnboarding(true)}
     >
       <div
         role="dialog"
         aria-label="新手引导"
-        className="glass-thick w-full max-w-2xl rounded-3xl p-5 sm:p-6 max-h-full flex flex-col overflow-hidden text-[var(--md-on-surface)]"
+        className="lg-card-elevated w-full max-w-2xl rounded-[28px] p-5 sm:p-6 max-h-full flex flex-col overflow-hidden text-[var(--lg-ink)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 pb-4 border-b border-[var(--md-outline-variant)]">
+        <div className="flex items-center justify-between gap-3 pb-4 border-b border-[var(--lg-hair)]">
           <div className="flex items-center gap-3 min-w-0">
             <img
               src="./app-icon.png"
               alt="烤森资源工具"
-              className="w-10 h-10 rounded-2xl object-cover shadow-xs shrink-0"
+              className="w-10 h-10 rounded-[12px] object-cover ring-1 ring-black/5 shrink-0"
             />
             <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-bold leading-tight">
+              <h2 className="text-base sm:text-lg font-semibold leading-tight tracking-tight">
                 欢迎使用烤森资源工具 · 新手引导
               </h2>
-              <p className="text-xs text-[var(--md-on-surface-variant)] mt-0.5">
+              <p className="text-xs text-[var(--lg-titanium)] mt-0.5 tabular-nums">
                 步骤 {step + 1} / 3 ·{' '}
                 {step === 0 ? '功能概览' : step === 1 ? '接入游戏数据' : '外观与主题'}
               </p>
@@ -198,25 +198,25 @@ export function OnboardingModal() {
             type="button"
             onClick={() => closeOnboarding(true)}
             aria-label="关闭新手引导"
-            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[var(--md-surface-container-high)] cursor-pointer shrink-0"
+            className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--lg-tile)] hover:bg-[var(--lg-tile-hover)] text-[var(--lg-titanium)] hover:text-[var(--lg-ink)] lg-interactive cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Step Indicator Pills */}
-        <div className="grid grid-cols-3 gap-2 py-3">
+        {/* Step Indicator Segmented Capsule */}
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-full lg-tile my-3.5">
           {(['1. 功能一览', '2. 接入数据', '3. 主题外观'] as const).map((label, idx) => (
             <button
               key={label}
               type="button"
               onClick={() => setStep(idx as 0 | 1 | 2)}
-              className={`py-1.5 px-2 rounded-2xl text-xs font-semibold transition cursor-pointer ${
+              className={`py-1.5 px-2 rounded-full text-xs lg-interactive cursor-pointer ${
                 step === idx
-                  ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-bold'
+                  ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] font-semibold'
                   : idx < step
-                    ? 'bg-[var(--md-ok-container)] text-[var(--md-ok)]'
-                    : 'bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)]'
+                    ? 'bg-[var(--lg-jade-wash)] text-[var(--lg-jade)] font-medium'
+                    : 'font-medium text-[var(--lg-titanium)] hover:text-[var(--lg-ink)]'
               }`}
             >
               {label}
@@ -225,50 +225,50 @@ export function OnboardingModal() {
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto py-2 space-y-4">
+        <div className="flex-1 overflow-y-auto py-1 space-y-4">
           {step === 0 && (
             <div className="space-y-3">
-              <div className="rounded-2xl p-3.5 bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)] flex items-center justify-between gap-2 text-xs">
-                <span className="font-semibold">当前数据状态</span>
+              <div className="lg-tile rounded-[16px] p-3.5 flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-[var(--lg-ink)]">当前数据状态</span>
                 {mysekai ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--md-ok-container)] text-[var(--md-ok)] font-bold">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--lg-jade-wash)] text-[var(--lg-jade)] font-semibold">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     已同步游戏数据（{formatStateTimeFull(mysekai) || '上次保存'}）
                   </span>
                 ) : (
-                  <span className="px-2.5 py-1 rounded-full bg-[var(--md-warn-container)] text-[var(--md-warn)] font-bold">
+                  <span className="px-2.5 py-1 rounded-full bg-[var(--lg-amber-wash)] text-[var(--lg-amber)] font-semibold">
                     尚未同步数据 · 下一步快速配置
                   </span>
                 )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-2xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] space-y-2">
-                  <span className="w-8 h-8 rounded-xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] flex items-center justify-center">
+                <div className="lg-tile rounded-[16px] p-4 space-y-2">
+                  <span className="w-8 h-8 rounded-[10px] bg-[var(--lg-surface)] text-[var(--lg-ink)] flex items-center justify-center">
                     <MapPin className="w-4 h-4" />
                   </span>
-                  <div className="text-sm font-bold">资源地图点位</div>
-                  <p className="text-xs text-[var(--md-on-surface-variant)] leading-relaxed">
+                  <div className="text-sm font-semibold">资源地图点位</div>
+                  <p className="text-xs text-[var(--lg-titanium)] leading-relaxed">
                     覆盖 4 张烤森采集地图，支持滚轮/双指缩放、材料高亮搜索与采集点掉落详情查看。
                   </p>
                 </div>
 
-                <div className="rounded-2xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] space-y-2">
-                  <span className="w-8 h-8 rounded-xl bg-[var(--md-warn-container)] text-[var(--md-warn)] flex items-center justify-center">
+                <div className="lg-tile rounded-[16px] p-4 space-y-2">
+                  <span className="w-8 h-8 rounded-[10px] bg-[var(--lg-surface)] text-[var(--lg-ink)] flex items-center justify-center">
                     <Armchair className="w-4 h-4" />
                   </span>
-                  <div className="text-sm font-bold">对话与家具检查</div>
-                  <p className="text-xs text-[var(--md-on-surface-variant)] leading-relaxed">
+                  <div className="text-sm font-semibold">对话与家具检查</div>
+                  <p className="text-xs text-[var(--lg-titanium)] leading-relaxed">
                     自动区分「已摆放 / 已制作未摆 / 仅蓝图 / 未持有」，并排行推荐优先摆放家具触发新对话。
                   </p>
                 </div>
 
-                <div className="rounded-2xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] space-y-2">
-                  <span className="w-8 h-8 rounded-xl bg-[var(--md-info-container)] text-[var(--md-info)] flex items-center justify-center">
+                <div className="lg-tile rounded-[16px] p-4 space-y-2">
+                  <span className="w-8 h-8 rounded-[10px] bg-[var(--lg-surface)] text-[var(--lg-ink)] flex items-center justify-center">
                     <Sparkles className="w-4 h-4" />
                   </span>
-                  <div className="text-sm font-bold">一键同步与在线更新</div>
-                  <p className="text-xs text-[var(--md-on-surface-variant)] leading-relaxed">
+                  <div className="text-sm font-semibold">一键同步与在线更新</div>
+                  <p className="text-xs text-[var(--lg-titanium)] leading-relaxed">
                     应用内一键获取最新进度并离线保存；支持 26 位角色主题色，功能与资料可免重装在线更新。
                   </p>
                 </div>
@@ -277,14 +277,11 @@ export function OnboardingModal() {
           )}
 
           {step === 1 && (
-            <div className="space-y-4">
-              <form
-                onSubmit={handleSyncNow}
-                className="rounded-2xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] space-y-3"
-              >
+            <div className="space-y-3.5">
+              <form onSubmit={handleSyncNow} className="lg-tile rounded-[16px] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-sm font-bold">
-                    <CloudDownload className="w-4 h-4 text-[var(--md-primary)]" />
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <CloudDownload className="w-4 h-4 text-[var(--lg-ink)]" />
                     <span>方式一：连接同步服务器（推荐）</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -294,7 +291,7 @@ export function OnboardingModal() {
                         id="onboardingImportServerJsonBtn"
                         onClick={() => void handleImportServerJson()}
                         title="选择已配置好的服务器配置文件自动填入"
-                        className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] hover:brightness-95 flex items-center gap-1 cursor-pointer"
+                        className="px-3 py-1 rounded-full text-[11px] font-semibold bg-[var(--lg-surface)] border border-[var(--lg-hair)] hover:bg-[var(--lg-tile-hover)] flex items-center gap-1 cursor-pointer"
                       >
                         <FileJson className="w-3.5 h-3.5" />
                         从本机配置文件读取
@@ -304,7 +301,7 @@ export function OnboardingModal() {
                       type="button"
                       id="onboardingToggleTokenBtn"
                       onClick={() => setShowTokenBox((v) => !v)}
-                      className="px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] flex items-center gap-1 cursor-pointer"
+                      className="px-3 py-1 rounded-full text-[11px] font-medium bg-[var(--lg-surface)] border border-[var(--lg-hair)] hover:bg-[var(--lg-tile-hover)] flex items-center gap-1 cursor-pointer"
                     >
                       <KeyRound className="w-3.5 h-3.5" />
                       粘贴口令 / 选配置文件
@@ -313,23 +310,23 @@ export function OnboardingModal() {
                 </div>
 
                 {showTokenBox && (
-                  <div className="rounded-xl p-2.5 bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)] space-y-2 text-xs">
+                  <div className="rounded-[12px] p-2.5 bg-[var(--lg-surface)] border border-[var(--lg-hair)] space-y-2 text-xs">
                     <div className="flex flex-wrap items-center gap-2">
                       <input
                         type="text"
                         value={tokenInput}
                         onChange={(e) => setTokenInput(e.target.value)}
                         placeholder="粘贴从电脑端「复制连接口令」得到的文本"
-                        className="flex-1 min-w-[180px] h-8 px-2.5 rounded-lg bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] outline-none focus:border-[var(--md-primary)]"
+                        className="flex-1 min-w-[180px] h-8 px-3 rounded-full lg-tile border border-transparent outline-none focus:border-[var(--lg-hair)]"
                       />
                       <button
                         type="button"
                         onClick={() => void handleApplyToken()}
-                        className="h-8 px-3 rounded-lg font-bold bg-[var(--md-primary)] text-[var(--md-on-primary)] cursor-pointer"
+                        className="h-8 px-3.5 rounded-full font-semibold bg-[var(--lg-accent)] text-[var(--lg-on-accent)] whitespace-nowrap cursor-pointer"
                       >
                         填入配置
                       </button>
-                      <label className="h-8 px-2.5 rounded-lg font-semibold bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] inline-flex items-center cursor-pointer">
+                      <label className="h-8 px-3 rounded-full font-medium lg-tile hover:bg-[var(--lg-tile-hover)] inline-flex items-center cursor-pointer">
                         选配置文件 (.json)
                         <input
                           type="file"
@@ -343,51 +340,45 @@ export function OnboardingModal() {
                 )}
 
                 {cfgNotice && (
-                  <div className="text-xs font-semibold text-[var(--md-primary)]">{cfgNotice}</div>
+                  <div className="text-xs font-semibold text-[var(--lg-jade)]">{cfgNotice}</div>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                   <label className="block sm:col-span-2">
-                    <span className="font-semibold text-[var(--md-on-surface-variant)]">
-                      服务器地址
-                    </span>
+                    <span className="font-medium text-[var(--lg-titanium)]">服务器地址</span>
                     <input
                       type="url"
                       value={serverUrl}
                       onChange={(e) => setServerUrl(e.target.value)}
                       placeholder="例如 http://192.168.1.10:8000"
-                      className="mt-1 w-full h-9 px-3 rounded-xl bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)] outline-none focus:border-[var(--md-primary)]"
+                      className="mt-1 w-full h-9 px-3 rounded-[12px] bg-[var(--lg-surface)] border border-[var(--lg-hair)] outline-none focus:border-[var(--lg-ink)]/35"
                     />
                   </label>
                   <label className="block">
-                    <span className="font-semibold text-[var(--md-on-surface-variant)]">
-                      同步账号
-                    </span>
+                    <span className="font-medium text-[var(--lg-titanium)]">同步账号</span>
                     <input
                       type="text"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       placeholder="填写服务器访问账号"
-                      className="mt-1 w-full h-9 px-3 rounded-xl bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)] outline-none focus:border-[var(--md-primary)]"
+                      className="mt-1 w-full h-9 px-3 rounded-[12px] bg-[var(--lg-surface)] border border-[var(--lg-hair)] outline-none focus:border-[var(--lg-ink)]/35"
                     />
                   </label>
                   <label className="block">
-                    <span className="font-semibold text-[var(--md-on-surface-variant)]">
-                      同步密码
-                    </span>
+                    <span className="font-medium text-[var(--lg-titanium)]">同步密码</span>
                     <div className="relative mt-1">
                       <input
                         type={showPwd ? 'text' : 'password'}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="填写访问密码（仅保存在本机）"
-                        className="w-full h-9 pl-3 pr-9 rounded-xl bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)] outline-none focus:border-[var(--md-primary)]"
+                        className="w-full h-9 pl-3 pr-9 rounded-[12px] bg-[var(--lg-surface)] border border-[var(--lg-hair)] outline-none focus:border-[var(--lg-ink)]/35"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPwd((v) => !v)}
                         aria-label="切换密码显示"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--md-on-surface-variant)] cursor-pointer"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--lg-titanium)] cursor-pointer"
                       >
                         {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -396,13 +387,16 @@ export function OnboardingModal() {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <span className="text-[11px] text-[var(--md-on-surface-variant)]">
-                    手机/iPad 抓包代理地址（Wi-Fi 代理→自动 填入）：<code className="px-1.5 py-0.5 rounded bg-[var(--md-surface-container)]">{pacUrl}</code>
+                  <span className="text-[11px] text-[var(--lg-titanium)]">
+                    手机/iPad 抓包代理地址（Wi-Fi 代理→自动 填入）：
+                    <code className="px-1.5 py-0.5 rounded bg-[var(--lg-surface)] text-[var(--lg-ink)]">
+                      {pacUrl}
+                    </code>
                   </span>
                   <button
                     type="submit"
                     disabled={syncing}
-                    className="px-4 py-2 rounded-2xl text-xs font-bold bg-[var(--md-primary)] text-[var(--md-on-primary)] hover:brightness-105 flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--lg-accent)] text-[var(--lg-on-accent)] whitespace-nowrap lg-interactive flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
                     {syncing ? '正在同步…' : '保存并立即同步'}
@@ -412,7 +406,7 @@ export function OnboardingModal() {
                 {lastSyncResult && (
                   <div
                     className={`text-xs font-semibold pt-1 ${
-                      lastSyncResult.ok ? 'text-[var(--md-ok)]' : 'text-[var(--md-danger)]'
+                      lastSyncResult.ok ? 'text-[var(--lg-jade)]' : 'text-[var(--lg-ember)]'
                     }`}
                   >
                     {lastSyncResult.ok
@@ -422,22 +416,22 @@ export function OnboardingModal() {
                 )}
               </form>
 
-              <div className="rounded-2xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] flex flex-wrap items-center justify-between gap-3">
+              <div className="lg-tile rounded-[16px] p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="text-sm font-bold flex items-center gap-1.5">
-                    <Upload className="w-4 h-4 text-[var(--md-secondary)]" />
+                  <div className="text-sm font-semibold flex items-center gap-1.5">
+                    <Upload className="w-4 h-4 text-[var(--lg-ink)]" />
                     <span>方式二：导入本地数据文件</span>
                   </div>
-                  <p className="text-xs text-[var(--md-on-surface-variant)] mt-0.5">
+                  <p className="text-xs text-[var(--lg-titanium)] mt-0.5">
                     已有导出的烤森数据文件，或从 Haruki 工具箱下载的数据文件（.json）时可直接导入
                   </p>
                 </div>
-                <label className="px-4 py-2 rounded-2xl text-xs font-bold bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] hover:brightness-95 cursor-pointer">
+                <label className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--lg-surface)] border border-[var(--lg-hair)] hover:bg-[var(--lg-tile-hover)] cursor-pointer">
                   选择数据文件 (.json)
                   <input type="file" accept=".json" onChange={handleImportJson} className="hidden" />
                 </label>
                 {importNotice && (
-                  <div className="w-full text-xs font-semibold text-[var(--md-primary)]">
+                  <div className="w-full text-xs font-semibold text-[var(--lg-jade)]">
                     {importNotice}
                   </div>
                 )}
@@ -446,20 +440,20 @@ export function OnboardingModal() {
           )}
 
           {step === 2 && (
-            <div className="space-y-4">
-              <div className="rounded-2xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] space-y-3">
-                <div className="flex items-center gap-2 text-sm font-bold">
-                  <Compass className="w-4 h-4 text-[var(--md-primary)]" />
+            <div className="space-y-3.5">
+              <div className="lg-tile rounded-[16px] p-4 space-y-3">
+                <div className="flex items-center gap-2 text-sm font-semibold">
+                  <Compass className="w-4 h-4 text-[var(--lg-ink)]" />
                   <span>明暗模式</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setThemeMode('light')}
-                    className={`py-2 rounded-2xl text-xs font-bold transition cursor-pointer border ${
+                    className={`py-2 rounded-full text-xs font-semibold lg-interactive cursor-pointer border ${
                       effectiveTheme === 'light'
-                        ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] border-[var(--md-primary)]'
-                        : 'bg-[var(--md-surface-container-low)] border-[var(--md-outline-variant)]'
+                        ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] border-transparent'
+                        : 'bg-[var(--lg-surface)] border-[var(--lg-hair)] text-[var(--lg-ink)]'
                     }`}
                   >
                     浅色模式（推荐日间）
@@ -467,10 +461,10 @@ export function OnboardingModal() {
                   <button
                     type="button"
                     onClick={() => setThemeMode('dark')}
-                    className={`py-2 rounded-2xl text-xs font-bold transition cursor-pointer border ${
+                    className={`py-2 rounded-full text-xs font-semibold lg-interactive cursor-pointer border ${
                       effectiveTheme === 'dark'
-                        ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] border-[var(--md-primary)]'
-                        : 'bg-[var(--md-surface-container-low)] border-[var(--md-outline-variant)]'
+                        ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] border-transparent'
+                        : 'bg-[var(--lg-surface)] border-[var(--lg-hair)] text-[var(--lg-ink)]'
                     }`}
                   >
                     深色模式（护眼夜间）
@@ -478,13 +472,13 @@ export function OnboardingModal() {
                 </div>
               </div>
 
-              <div className="rounded-2xl p-4 bg-[var(--md-surface-container-lowest)] border border-[var(--md-outline-variant)] space-y-3">
+              <div className="lg-tile rounded-[16px] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-sm font-bold">
-                    <Palette className="w-4 h-4 text-[var(--md-primary)]" />
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <Palette className="w-4 h-4 text-[var(--lg-ink)]" />
                     <span>快捷选择角色主题色</span>
                   </div>
-                  <span className="text-[11px] text-[var(--md-on-surface-variant)]">
+                  <span className="text-[11px] text-[var(--lg-titanium)]">
                     右上角可随时切换全部 26 位角色
                   </span>
                 </div>
@@ -497,14 +491,14 @@ export function OnboardingModal() {
                         key={seed.id}
                         type="button"
                         onClick={() => setThemeSeed(seed.id)}
-                        className={`flex items-center gap-2 px-3 py-1.5 rounded-2xl text-xs font-semibold transition cursor-pointer border ${
+                        className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs lg-interactive cursor-pointer border ${
                           active
-                            ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] border-[var(--md-primary)] font-bold'
-                            : 'bg-[var(--md-surface-container-low)] border-[var(--md-outline-variant)]'
+                            ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)] border-transparent font-semibold'
+                            : 'bg-[var(--lg-surface)] border-[var(--lg-hair)] font-medium text-[var(--lg-ink)]'
                         }`}
                       >
                         <span
-                          className="w-3.5 h-3.5 rounded-full border border-black/15"
+                          className="w-3.5 h-3.5 rounded-full ring-1 ring-black/15"
                           style={{ backgroundColor: seed.color }}
                         />
                         <span>{seed.name}</span>
@@ -518,11 +512,11 @@ export function OnboardingModal() {
         </div>
 
         {/* Footer */}
-        <div className="pt-4 border-t border-[var(--md-outline-variant)] flex items-center justify-between gap-2">
+        <div className="pt-4 mt-2 border-t border-[var(--lg-hair)] flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => closeOnboarding(true)}
-            className="px-3 py-2 rounded-xl text-xs font-semibold text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)] cursor-pointer"
+            className="px-3 py-2 rounded-full text-xs font-medium text-[var(--lg-titanium)] hover:bg-[var(--lg-tile)] hover:text-[var(--lg-ink)] cursor-pointer"
           >
             跳过引导
           </button>
@@ -532,7 +526,7 @@ export function OnboardingModal() {
               <button
                 type="button"
                 onClick={() => setStep((s) => (s - 1) as 0 | 1 | 2)}
-                className="px-4 py-2 rounded-2xl text-xs font-bold bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-container-high)] flex items-center gap-1 cursor-pointer"
+                className="px-4 py-2 rounded-full text-xs font-semibold lg-tile hover:bg-[var(--lg-tile-hover)] text-[var(--lg-ink)] flex items-center gap-1 lg-interactive cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 上一步
@@ -544,7 +538,7 @@ export function OnboardingModal() {
                 type="button"
                 id="onboardingNextBtn"
                 onClick={() => setStep((s) => (s + 1) as 0 | 1 | 2)}
-                className="px-5 py-2 rounded-2xl text-xs font-bold bg-[var(--md-primary)] text-[var(--md-on-primary)] hover:brightness-105 flex items-center gap-1 cursor-pointer"
+                className="lg-glass-accent lg-interactive px-5 py-2 rounded-full text-xs font-semibold flex items-center gap-1 whitespace-nowrap cursor-pointer"
               >
                 下一步
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -554,7 +548,7 @@ export function OnboardingModal() {
                 type="button"
                 id="onboardingFinishBtn"
                 onClick={() => closeOnboarding(true)}
-                className="px-5 py-2 rounded-2xl text-xs font-bold bg-[var(--md-primary)] text-[var(--md-on-primary)] hover:brightness-105 cursor-pointer"
+                className="lg-glass-accent lg-interactive px-5 py-2 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer"
               >
                 完成并开始使用
               </button>
