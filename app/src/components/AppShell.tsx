@@ -52,6 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const activeSeed = findThemeSeed(seedId);
   const canQuickSync = Boolean(config.serverUrl && config.username && config.password);
   const unreadCount = progress?.unlockedUnreadTalkGroups ?? 0;
+  const upgradableGateCount = progress?.gateUpgrade.upgradableCount ?? 0;
   const activeNav = NAV_ITEMS.find((n) => n.id === navTab);
   const isMapView = navTab === 'map';
   const syncStatusLabel = mysekai ? `同步于 ${formatStateTimeShort(mysekai)}` : '尚未同步';
@@ -118,6 +119,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     } px-1.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums bg-[var(--lg-amber-wash)] text-[var(--lg-amber)]`}
                   >
                     {unreadCount}
+                  </span>
+                )}
+                {item.id === 'fixtures' && upgradableGateCount > 0 && (
+                  <span
+                    title={`${upgradableGateCount} 座烤森大门满足升级条件`}
+                    className={`${
+                      railExpanded ? 'ml-auto' : 'absolute top-1.5 right-1.5'
+                    } px-1.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums bg-[var(--lg-jade-wash)] text-[var(--lg-jade)]`}
+                  >
+                    {upgradableGateCount}
                   </span>
                 )}
               </button>
@@ -290,6 +301,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className="absolute top-0.5 right-[12%] px-1.5 py-[1px] min-w-[16px] text-center rounded-full text-[9px] leading-tight font-bold tabular-nums bg-[var(--lg-ember)] text-white ring-1 ring-white/85 dark:ring-[#18191f]/90"
                   >
                     {unreadCount}
+                  </span>
+                )}
+                {item.id === 'fixtures' && upgradableGateCount > 0 && (
+                  <span
+                    title={`${upgradableGateCount} 座烤森大门满足升级条件`}
+                    className="absolute top-0.5 right-[12%] px-1.5 py-[1px] min-w-[16px] text-center rounded-full text-[9px] leading-tight font-bold tabular-nums bg-[var(--lg-jade)] text-white ring-1 ring-white/85 dark:ring-[#18191f]/90"
+                  >
+                    {upgradableGateCount}
                   </span>
                 )}
               </button>

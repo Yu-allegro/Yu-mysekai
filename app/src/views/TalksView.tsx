@@ -1,5 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Search, Sparkles, Users, Wand2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronUp,
+  PackageCheck,
+  Radio,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Users,
+  Wand2,
+} from 'lucide-react';
 import { Switch } from '@/components/liquid-glass/controls/Switch';
 import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
@@ -9,6 +19,8 @@ import { useIsNarrow } from '../lib/useIsNarrow';
 import {
   computeVisitorPlacementPlan,
   LAYOUT_TYPE_CN,
+  matchesCharacterFilter,
+  MIKU_CHARACTER_ID,
   STATUS_LABELS,
   type FixtureOwnershipStatus,
   type VisitorFixtureScope,
@@ -19,6 +31,15 @@ type TalkSubTab = 'recommend' | 'visitor' | 'unread' | 'characters' | 'all';
 
 const PAGE_SIZE = 60;
 const VISITOR_CHARS_STORAGE_NAME = 'mysekai_visitor_chars_v1';
+const VISITOR_AUTO_SIG_STORAGE_NAME = 'mysekai_visitor_auto_sig_v1';
+
+const LEGACY_VS_CHAR_TO_UNIT: Record<number, number> = {
+  22: 33,
+  23: 39,
+  24: 42,
+  25: 49,
+  26: 55,
+};
 
 function loadSavedVisitorIds(): number[] {
   try {
@@ -26,12 +47,32 @@ function loadSavedVisitorIds(): number[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
-      return parsed.filter((x): x is number => typeof x === 'number' && Number.isFinite(x));
+      const normalized = parsed
+        .filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
+        .map((id) => LEGACY_VS_CHAR_TO_UNIT[id] ?? id);
+      return [...new Set(normalized)];
     }
   } catch {
     // ignore
   }
   return [];
+}
+
+function formatEpochShort(ms: number | null | undefined): string {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return '';
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return '';
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  return `${mm}-${dd} ${hh}:${mi}`;
+}
+
+function sameNumberSet(a: number[], b: number[]): boolean {
+  if (a.length !== b.length) return false;
+  const setB = new Set(b);
+  return a.every((x) => setB.has(x));
 }
 
 export function StatusPill({ status }: { status: FixtureOwnershipStatus }) {
@@ -63,13 +104,24 @@ export function TalksView() {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [expandedRecId, setExpandedRecId] = useState<number | null>(null);
 
-  const charFilterOptions = useMemo(
-    () => [
-      { value: 'all', label: '全部 26 角色' },
-      ...(catalog?.characters || []).map((c) => ({ value: c.name, label: c.name })),
-    ],
-    [catalog],
-  );
+  const charFilterOptions = useMemo(() => {
+    const opts: Array<{ value: string; label: string }> = [{ value: 'all', label: '全部角色' }];
+    const mikuWorlds = progress?.mikuWorldProgress || [];
+    for (const c of catalog?.characters || []) {
+      if (c.id === MIKU_CHARACTER_ID && mikuWorlds.length > 0) {
+        opts.push({ value: c.name, label: `${c.name}（全部世界）` });
+        for (const m of mikuWorlds) {
+          opts.push({
+            value: `unit:${m.characterUnitId}`,
+            label: `${c.name} · ${m.sekaiLabel}`,
+          });
+        }
+      } else {
+        opts.push({ value: c.name, label: c.name });
+      }
+    }
+    return opts;
+  }, [catalog, progress]);
 
   const talkStatusOptions = useMemo(
     () => [
@@ -87,6 +139,33 @@ export function TalksView() {
   const [expandedStepId, setExpandedStepId] = useState<number | null>(null);
   const [showAlreadyCovered, setShowAlreadyCovered] = useState(false);
   const [showUnmatched, setShowUnmatched] = useState(false);
+
+  const lastAutoSigRef = useRef<string>(
+    (() => {
+      try {
+        return localStorage.getItem(VISITOR_AUTO_SIG_STORAGE_NAME) || '';
+      } catch {
+        return '';
+      }
+    })(),
+  );
+
+  // Auto-apply live detected visitors whenever a new visit snapshot arrives
+  useEffect(() => {
+    const visit = progress?.detectedVisit;
+    if (!visit || !visit.hasLiveVisitData || visit.visitors.length === 0) return;
+    const ids = visit.visitors.map((v) => v.characterUnitId);
+    const sig = `${visit.lastRefreshedAt ?? 0}:${ids.join(',')}`;
+    if (sig !== lastAutoSigRef.current) {
+      lastAutoSigRef.current = sig;
+      try {
+        localStorage.setItem(VISITOR_AUTO_SIG_STORAGE_NAME, sig);
+      } catch {
+        // ignore
+      }
+      setSelectedVisitorIds(ids);
+    }
+  }, [progress?.detectedVisit]);
 
   useEffect(() => {
     try {
@@ -116,9 +195,11 @@ export function TalksView() {
     const q = query.trim().toLowerCase();
     return progress.recommendations.filter((r) => {
       if (recFilter !== 'all' && r.status !== recFilter) return false;
-      if (charFilter !== 'all' && !r.characters.some((c) => c.name === charFilter)) return false;
+      if (!matchesCharacterFilter(r.characters, charFilter)) return false;
       if (q) {
-        const hay = `${r.fixtureName} ${r.characters.map((c) => c.name).join(' ')}`.toLowerCase();
+        const hay = `${r.fixtureName} ${r.characters
+          .map((c) => `${c.name} ${c.baseName} ${c.sekaiLabel || ''}`)
+          .join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -136,14 +217,63 @@ export function TalksView() {
         if (t.status !== statusFilter) return false;
       }
       if (onlyHidden && !t.hasHiddenTalks) return false;
-      if (charFilter !== 'all' && !t.characters.some((c) => c.name === charFilter)) return false;
+      if (!matchesCharacterFilter(t.characters, charFilter)) return false;
       if (q) {
-        const hay = `${t.characters.map((c) => c.name).join(' ')} ${t.fixtures.map((f) => f.name).join(' ')}`.toLowerCase();
+        const hay = `${t.characters
+          .map((c) => `${c.name} ${c.baseName} ${c.sekaiLabel || ''}`)
+          .join(' ')} ${t.fixtures.map((f) => f.name).join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
   }, [progress, subTab, statusFilter, onlyHidden, charFilter, query]);
+
+  const visitorPickerUnits = useMemo(() => {
+    if (!progress || !catalog) return [];
+    const unitByCharId = new Map<number, number>();
+    for (const cu of catalog.characterUnits || []) {
+      if (cu.gameCharacterId !== MIKU_CHARACTER_ID && !unitByCharId.has(cu.gameCharacterId)) {
+        unitByCharId.set(cu.gameCharacterId, cu.id);
+      }
+    }
+
+    return progress.unitProgress.map((u) => {
+      if (u.unit !== 'piapro') {
+        return {
+          unit: u.unit,
+          unitName: u.unitName,
+          options: u.characters.map((ch) => ({
+            selectId: ch.id,
+            name: ch.name,
+            colorCode: ch.colorCode,
+            unlockedUnread: ch.unlockedUnread,
+          })),
+        };
+      }
+
+      const mikuOpts = progress.mikuWorldProgress.map((m) => ({
+        selectId: m.characterUnitId,
+        name: `初音·${m.sekaiLabel}`,
+        colorCode: m.colorCode,
+        unlockedUnread: m.unlockedUnread,
+      }));
+
+      const otherVsOpts = u.characters
+        .filter((ch) => ch.id !== MIKU_CHARACTER_ID)
+        .map((ch) => ({
+          selectId: unitByCharId.get(ch.id) ?? ch.id,
+          name: ch.name,
+          colorCode: ch.colorCode,
+          unlockedUnread: ch.unlockedUnread,
+        }));
+
+      return {
+        unit: u.unit,
+        unitName: u.unitName,
+        options: [...mikuOpts, ...otherVsOpts],
+      };
+    });
+  }, [progress, catalog]);
 
   const visitorPlan = useMemo(() => {
     if (!progress) return null;
@@ -168,6 +298,13 @@ export function TalksView() {
     (r) => r.status === 'crafted' && r.unlockedUnreadCount > 0,
   ).length;
 
+  const isMikuFilterActive =
+    charFilter === '初音未来' || charFilter.startsWith('unit:');
+  const { detectedVisit } = progress;
+  const detectedUnitIds = detectedVisit.visitors.map((v) => v.characterUnitId);
+  const matchesDetectedVisitors =
+    detectedVisit.hasLiveVisitData && sameNumberSet(selectedVisitorIds, detectedUnitIds);
+
   const listItems = subTab === 'recommend' ? filteredRecs : filteredTalks;
   const visibleCount = Math.min(limit, listItems.length);
 
@@ -190,7 +327,7 @@ export function TalksView() {
   return (
     <div className="h-full overflow-y-auto px-4 sm:px-6 safe-scroll-view">
       <div className="max-w-7xl mx-auto space-y-5">
-        {/* Data Hero Card (Modeled on Liquid Glass Data Screen) */}
+        {/* Data Hero Card */}
         <div className="lg-card rounded-3xl p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-medium text-[var(--lg-titanium)]">
@@ -257,6 +394,25 @@ export function TalksView() {
               </div>
             </div>
           </div>
+
+          {/* Live Visitor Quick Jump Banner */}
+          {detectedVisit.hasLiveVisitData && (
+            <button
+              type="button"
+              onClick={() => setSubTab('visitor')}
+              className="mt-3 w-full rounded-[14px] px-3.5 py-2.5 bg-[var(--lg-jade-wash)]/70 hover:bg-[var(--lg-jade-wash)] flex flex-wrap items-center justify-between gap-2 text-left lg-interactive cursor-pointer"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Radio className="w-4 h-4 text-[var(--lg-jade)] shrink-0" />
+                <span className="text-xs font-semibold text-[var(--lg-ink)] truncate">
+                  检测到当前来访：{detectedVisit.visitors.map((v) => v.name).join('、')}
+                </span>
+              </div>
+              <span className="text-[11px] font-semibold text-[var(--lg-jade)] shrink-0">
+                查看自动配家具方案 →
+              </span>
+            </button>
+          )}
         </div>
 
         {/* Segmented Liquid Glass Capsule + Compact Filter Strip */}
@@ -278,7 +434,12 @@ export function TalksView() {
                 },
                 {
                   value: 'visitor',
-                  label: <span data-talktab="visitor">{isNarrow ? '配家具' : '到访配家具'}</span>,
+                  label: (
+                    <span data-talktab="visitor">
+                      {isNarrow ? '配家具' : '到访配家具'}
+                      {detectedVisit.hasLiveVisitData ? ` (${detectedVisit.visitors.length})` : ''}
+                    </span>
+                  ),
                   icon: isNarrow ? undefined : <Wand2 />,
                 },
                 {
@@ -339,7 +500,7 @@ export function TalksView() {
 
                 <GlassSelect
                   label={<span className="text-xs text-[var(--lg-titanium)]">按角色筛选</span>}
-                  placeholder="全部 26 角色"
+                  placeholder="全部角色"
                   tempo="quick"
                   value={charFilter}
                   onValueChange={(next) => {
@@ -348,11 +509,26 @@ export function TalksView() {
                   }}
                   className={
                     subTab === 'all'
-                      ? 'w-[calc(50%-0.3125rem)] sm:w-48'
-                      : 'w-full sm:w-48'
+                      ? 'w-[calc(50%-0.3125rem)] sm:w-52'
+                      : 'w-full sm:w-52'
                   }
                   options={charFilterOptions}
                 />
+
+                {!isMikuFilterActive && progress.mikuWorldProgress.length > 0 && (
+                  <button
+                    type="button"
+                    data-miku-shortcut="true"
+                    onClick={() => {
+                      setCharFilter('初音未来');
+                      setLimit(PAGE_SIZE);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 h-12 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-xs font-medium text-[var(--lg-ink)] hover:bg-[var(--lg-tile)] lg-interactive cursor-pointer shrink-0"
+                  >
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#33ccbb]" />
+                    <span>初音分世界</span>
+                  </button>
+                )}
 
                 {subTab !== 'recommend' && (
                   <div className="inline-flex items-center px-3.5 h-12 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] shrink-0">
@@ -378,11 +554,66 @@ export function TalksView() {
                       setQuery(e.target.value);
                       setLimit(PAGE_SIZE);
                     }}
-                    placeholder="搜索角色或关联家具…"
+                    placeholder="搜索角色、世界或关联家具…"
                     className="w-full h-12 pl-10 pr-4 rounded-full text-sm bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:border-[var(--lg-ink)]/30"
                   />
                 </div>
               </div>
+
+              {/* Quick Sekai Switcher Bar for Hatsune Miku */}
+              {isMikuFilterActive && progress.mikuWorldProgress.length > 0 && (
+                <div className="lg-card rounded-2xl p-3 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-[var(--lg-titanium)] px-1.5">
+                    初音未来所属世界：
+                  </span>
+                  <button
+                    type="button"
+                    data-miku-world="all"
+                    onClick={() => {
+                      setCharFilter('初音未来');
+                      setLimit(PAGE_SIZE);
+                    }}
+                    className={`px-3 py-1 rounded-full text-xs lg-interactive cursor-pointer border ${
+                      charFilter === '初音未来'
+                        ? 'bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)] border-[var(--lg-accent-ring)] font-semibold'
+                        : 'bg-[var(--lg-surface)] text-[var(--lg-ink)] border-[var(--lg-hair)] font-medium hover:bg-[var(--lg-tile)]'
+                    }`}
+                  >
+                    全部世界
+                  </button>
+                  {progress.mikuWorldProgress.map((m) => {
+                    const val = `unit:${m.characterUnitId}`;
+                    const active = charFilter === val;
+                    return (
+                      <button
+                        key={m.characterUnitId}
+                        type="button"
+                        data-miku-world={m.characterUnitId}
+                        onClick={() => {
+                          setCharFilter(val);
+                          setLimit(PAGE_SIZE);
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs lg-interactive cursor-pointer border ${
+                          active
+                            ? 'bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)] border-[var(--lg-accent-ring)] font-semibold'
+                            : 'bg-[var(--lg-surface)] text-[var(--lg-ink)] border-[var(--lg-hair)] font-medium hover:bg-[var(--lg-tile)]'
+                        }`}
+                      >
+                        <span>{m.sekaiLabel}</span>
+                        {m.unlockedUnread > 0 && (
+                          <span
+                            className={`text-[10px] tabular-nums ${
+                              active ? 'opacity-85' : 'text-[var(--lg-amber)] font-semibold'
+                            }`}
+                          >
+                            {m.unlockedUnread}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -400,6 +631,101 @@ export function TalksView() {
         {/* Visiting Character Optimal Placement Planner */}
         {subTab === 'visitor' && (
           <div className="space-y-4">
+            {/* Live Visitor Auto-Detection Card */}
+            {detectedVisit.hasLiveVisitData ? (
+              <div
+                data-visitor-detected="true"
+                className="lg-card rounded-3xl p-4 sm:p-5 space-y-3 ring-1 ring-[var(--lg-jade)]/35"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-7 h-7 rounded-full bg-[var(--lg-jade-wash)] text-[var(--lg-jade)] inline-flex items-center justify-center shrink-0">
+                      <Radio className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[var(--lg-ink)] flex flex-wrap items-center gap-2">
+                        <span>自动检测到当前来访角色</span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--lg-jade-wash)] text-[var(--lg-jade)]">
+                          已自动计算方案
+                        </span>
+                      </div>
+                      <div className="text-xs text-[var(--lg-titanium)] mt-0.5 tabular-nums">
+                        {detectedVisit.gateName || '当前大门'}
+                        {detectedVisit.gateLevel != null ? `（Lv.${detectedVisit.gateLevel}）` : ''}
+                        {detectedVisit.lastRefreshedAt
+                          ? ` · 刷新于 ${formatEpochShort(detectedVisit.lastRefreshedAt)}`
+                          : ''}
+                      </div>
+                    </div>
+                  </div>
+
+                  {!matchesDetectedVisitors && (
+                    <GlassButton
+                      id="restoreDetectedVisitorsBtn"
+                      size="sm"
+                      material="tinted"
+                      onClick={() => setSelectedVisitorIds(detectedUnitIds)}
+                      className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>恢复当前来访角色</span>
+                    </GlassButton>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {detectedVisit.visitors.map((v) => (
+                    <span
+                      key={v.characterUnitId}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold lg-tile text-[var(--lg-ink)]"
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: v.colorCode }}
+                      />
+                      <span>{v.name}</span>
+                      {v.isReservation && (
+                        <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)]">
+                          预约
+                        </span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div
+                data-visitor-detected="fallback"
+                className="lg-card rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3"
+              >
+                <div className="space-y-1">
+                  <div className="text-xs font-semibold text-[var(--lg-ink)]">
+                    暂未检测到实时来访名单
+                  </div>
+                  <div className="text-xs text-[var(--lg-titanium)] leading-relaxed">
+                    {detectedVisit.activeHomeGateName
+                      ? `当前庭院安放：${detectedVisit.activeHomeGateName}${
+                          detectedVisit.activeHomeGateLevel != null
+                            ? `（Lv.${detectedVisit.activeHomeGateLevel}）`
+                            : ''
+                        }。重新进入一次烤森后同步数据即可自动识别本次到访角色，也可先手动点选下方角色。`
+                      : '同步包含实时进门信息的游戏数据后，即可自动勾选当前来访角色并计算摆放方案。'}
+                  </div>
+                </div>
+                {detectedVisit.activeHomeGatePossibleUnitIds.length > 0 && (
+                  <GlassButton
+                    id="selectGatePoolBtn"
+                    size="sm"
+                    material="tinted"
+                    onClick={() => setSelectedVisitorIds(detectedVisit.activeHomeGatePossibleUnitIds)}
+                    className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white shrink-0"
+                  >
+                    选中当前大门全部候选角色
+                  </GlassButton>
+                )}
+              </div>
+            )}
+
             {/* Character Picker Card */}
             <div className="lg-card rounded-3xl p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -408,7 +734,7 @@ export function TalksView() {
                     选择本次来访角色
                   </div>
                   <div className="text-xs text-[var(--lg-titanium)] mt-0.5">
-                    支持多选同场角色；多人联动对话仅在所有参与角色都选中时计入推荐
+                    支持按不同世界精准选择初音未来；多人联动对话仅在全员到齐时计入推荐
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -430,21 +756,21 @@ export function TalksView() {
               </div>
 
               <div className="space-y-2.5">
-                {progress.unitProgress.map((u) => (
+                {visitorPickerUnits.map((u) => (
                   <div key={u.unit} className="lg-tile rounded-[16px] p-3">
                     <div className="text-[11px] font-semibold text-[var(--lg-titanium)] mb-2">
                       {u.unitName}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {u.characters.map((ch) => {
-                        const active = selectedVisitorIds.includes(ch.id);
+                      {u.options.map((ch) => {
+                        const active = selectedVisitorIds.includes(ch.selectId);
                         return (
                           <button
-                            key={ch.id}
+                            key={ch.selectId}
                             type="button"
-                            data-visitor-char={ch.id}
+                            data-visitor-char={ch.selectId}
                             aria-pressed={active}
-                            onClick={() => toggleVisitorChar(ch.id)}
+                            onClick={() => toggleVisitorChar(ch.selectId)}
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs lg-interactive cursor-pointer border ${
                               active
                                 ? 'bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)] border-[var(--lg-accent-ring)] font-semibold'
@@ -647,7 +973,15 @@ export function TalksView() {
                                 </div>
                               </div>
                             </div>
-                            <StatusPill status={step.status} />
+                            <div className="flex flex-col items-end gap-1 shrink-0">
+                              <StatusPill status={step.status} />
+                              {step.status === 'blueprint_only' && step.canCraftWithMaterials && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--lg-jade-wash)] text-[var(--lg-jade)]">
+                                  <PackageCheck className="w-3 h-3" />
+                                  <span>材料齐全可做</span>
+                                </span>
+                              )}
+                            </div>
                           </div>
 
                           <div className="lg-tile rounded-[12px] px-3 py-2 flex flex-wrap items-center justify-between gap-1.5">
@@ -675,7 +1009,7 @@ export function TalksView() {
                                 <div className="flex flex-wrap items-center gap-1 min-w-0">
                                   {tg.characters.map((ch) => (
                                     <span
-                                      key={ch.id}
+                                      key={ch.characterUnitId}
                                       className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--lg-ink)]"
                                     >
                                       <span
@@ -872,6 +1206,63 @@ export function TalksView() {
                     </button>
                   ))}
                 </div>
+
+                {/* 5-World Hatsune Miku Breakdown inside the 6th <section> */}
+                {u.unit === 'piapro' && progress.mikuWorldProgress.length > 0 && (
+                  <div className="mt-4 pt-4 border-t border-[var(--lg-hair)]">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2.5">
+                      <span className="text-xs font-semibold text-[var(--lg-ink)]">
+                        不同世界的初音未来
+                      </span>
+                      <span className="text-[11px] text-[var(--lg-titanium)]">
+                        点击对应世界即可直接筛选该世界的初音未来对话
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                      {progress.mikuWorldProgress.map((m) => (
+                        <button
+                          key={m.characterUnitId}
+                          type="button"
+                          data-miku-overview={m.characterUnitId}
+                          onClick={() => {
+                            setCharFilter(`unit:${m.characterUnitId}`);
+                            setSubTab('unread');
+                            setLimit(PAGE_SIZE);
+                          }}
+                          className="text-left lg-tile hover:bg-[var(--lg-tile-hover)] rounded-[14px] p-3 lg-interactive cursor-pointer"
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
+                            <span className="font-semibold text-xs truncate text-[var(--lg-ink)]">
+                              {m.sekaiLabel}
+                            </span>
+                            <span className="text-[11px] font-semibold tabular-nums text-[var(--lg-ink)]">
+                              {m.pct}%
+                            </span>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden mb-1.5">
+                            <div
+                              className="h-full rounded-full"
+                              style={{
+                                width: `${Math.min(100, m.pct)}%`,
+                                backgroundColor: m.colorCode,
+                              }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] text-[var(--lg-titanium)] tabular-nums">
+                            <span>
+                              已读 {m.read}/{m.total}
+                            </span>
+                            {m.unlockedUnread > 0 && (
+                              <span className="text-[var(--lg-amber)] font-semibold">
+                                未读 {m.unlockedUnread}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </section>
             ))}
           </div>
@@ -918,7 +1309,7 @@ export function TalksView() {
                   <div className="flex flex-wrap gap-1.5">
                     {rec.characters.slice(0, 6).map((ch) => (
                       <span
-                        key={ch.id}
+                        key={ch.characterUnitId}
                         className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium lg-tile text-[var(--lg-ink)]"
                       >
                         <span
@@ -1000,7 +1391,7 @@ export function TalksView() {
                       {tg.characters.length ? (
                         tg.characters.map((ch) => (
                           <span
-                            key={ch.id}
+                            key={ch.characterUnitId}
                             className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold lg-tile text-[var(--lg-ink)]"
                           >
                             <span

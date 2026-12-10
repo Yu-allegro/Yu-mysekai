@@ -151,26 +151,41 @@ async function waitForServer(url, timeoutMs = 10000) {
     await page.waitForSelector('[data-visitor-char="1"]');
     await page.click('[data-visitor-char="1"]');
     await page.click('[data-visitor-char="2"]');
-    await page.click('[data-visitor-char="21"]');
+    await page.click('[data-visitor-char="27"]');
     const visitorText = await page.$eval('main', (el) => el.innerText);
     assert.match(visitorText, /推荐新摆家具/);
     assert.match(visitorText, /本次可新增触发/);
     await page.click('#clearVisitorCharsBtn');
 
-    // Switch to Character Overview (26 chars)
+    // Switch to Character Overview (6 unit sections + 5-world Miku breakdown inside 6th section)
     await page.click('[data-talktab="characters"]');
     const unitCount = await page.$$eval('main section', (els) => els.length);
     assert.equal(unitCount, 6, 'Character overview should render 6 unit sections');
-    console.log('PASS Talks view (recommender, pagination, 6-unit character overview)');
+    const mikuOverviewCount = await page.$$eval('[data-miku-overview]', (els) => els.length);
+    assert.equal(mikuOverviewCount, 5, 'Miku overview should render 5 Sekai worlds');
+    await page.click('[data-miku-overview="31"]');
+    await page.waitForSelector('[data-miku-world="31"]');
+    const mikuFilterText = await page.$eval('main', (el) => el.innerText);
+    assert.match(mikuFilterText, /初音未来（无人世界）/);
+    console.log('PASS Talks view (recommender, pagination, 6-unit character overview, 5-world Miku)');
 
-    // 4. Verify Fixtures View: 4-tier statuses & genre filter
+    // 4. Verify Fixtures View: 4-tier statuses, craftable workbench & 5-gate upgrade checker
     await page.click('[data-nav="fixtures"]');
     await page.waitForSelector('[data-fixstatus="placed"]');
     await page.click('[data-fixstatus="placed"]');
     const placedBadge = await page.$eval('main', (el) => el.innerText);
     assert.match(placedBadge, /已摆放/);
     await page.click('[data-fixstatus="crafted"]');
-    console.log('PASS Fixtures view (4-tier status filters)');
+
+    await page.click('[data-fixtab="craftable"]');
+    const craftableText = await page.$eval('main', (el) => el.innerText);
+    assert.match(craftableText, /材料齐全可做清单/);
+
+    await page.click('[data-fixtab="gates"]');
+    await page.waitForSelector('[data-gate-card="1"]');
+    const gateCardCount = await page.$$eval('[data-gate-card]', (els) => els.length);
+    assert.equal(gateCardCount, 5, 'Gates tab should render 5 gate cards');
+    console.log('PASS Fixtures view (4-tier status filters, craftable tab, 5 gate cards)');
 
     // 5. Verify Sync & Update View
     await page.click('[data-nav="sync"]');

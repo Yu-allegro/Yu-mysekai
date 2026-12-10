@@ -47,6 +47,37 @@ export interface MasterSiteLayout {
   depth: number;
 }
 
+export interface MasterBlueprintMaterialCost {
+  id: number;
+  mysekaiBlueprintId: number;
+  mysekaiMaterialId: number;
+  seq?: number;
+  quantity: number;
+}
+
+export interface MasterGate {
+  id: number;
+  unit: string;
+  name: string;
+  assetbundleName?: string;
+}
+
+export interface MasterGateLevel {
+  id: number;
+  mysekaiGateId: number;
+  level: number;
+  mysekaiGateMaterialGroupId: number;
+  mysekaiGateCharacterVisitCountRateId?: number;
+  powerBonusRate?: number;
+}
+
+export interface MasterGateMaterialGroup {
+  id: number;
+  groupId: number;
+  mysekaiMaterialId: number;
+  quantity: number;
+}
+
 export interface MasterVersions {
   app_version?: string;
   app_hash?: string;
@@ -60,6 +91,10 @@ export interface MasterData {
   mysekaiSiteLayouts?: MasterSiteLayout[];
   mysekaiSiteHarvestFixtures?: MasterHarvestFixture[];
   mysekaiMaterials?: MasterMaterial[];
+  mysekaiBlueprintMysekaiMaterialCosts?: MasterBlueprintMaterialCost[];
+  mysekaiGates?: MasterGate[];
+  mysekaiGateLevels?: MasterGateLevel[];
+  mysekaiGateMaterialGroups?: MasterGateMaterialGroup[];
 }
 
 export interface CatalogBlueprint {
@@ -160,12 +195,48 @@ export type RawCharacterTalk =
       isDisplayed?: boolean;
     };
 
+export interface UserMysekaiMaterial {
+  mysekaiMaterialId?: number;
+  id?: number;
+  quantity?: number;
+  lastObtainedAt?: number;
+}
+
+export interface UserMysekaiGate {
+  mysekaiGateId: number;
+  mysekaiGateSkinId?: number;
+  mysekaiGateLevel: number;
+  visitCount?: number;
+  lastRefreshedAt?: number;
+  isSettingAtHomeSite?: boolean;
+}
+
+export interface UserMysekaiGateCharacter {
+  mysekaiGateId: number;
+  mysekaiGameCharacterUnitGroupId: number;
+  isReservation?: boolean;
+  visitCount?: number;
+}
+
+export interface UserMysekaiGateCharacterVisit {
+  userMysekaiGate?: UserMysekaiGate;
+  userMysekaiGateCharacters?: UserMysekaiGateCharacter[];
+  mysekaiCharacterTalkWithReadHistories?: Array<{
+    mysekaiCharacterTalkId: number;
+    isRead?: boolean;
+  }>;
+}
+
 export interface MySekaiResources {
   userMysekaiHarvestMaps?: HarvestMapSite[];
   userMysekaiBlueprints?: UserBlueprint[];
   userMysekaiFixtures?: UserFixture[];
   userMysekaiSiteHousingLayouts?: SiteHousingLayout[];
   userMysekaiCharacterTalks?: RawCharacterTalk[];
+  userMysekaiMaterials?: UserMysekaiMaterial[];
+  userMysekaiGates?: UserMysekaiGate[];
+  userMysekaiGateCharacters?: UserMysekaiGateCharacter[];
+  userMysekaiGateCharacterVisit?: UserMysekaiGateCharacterVisit;
   [key: string]: unknown;
 }
 
@@ -173,6 +244,8 @@ export interface MySekaiState {
   updatedAt?: string;
   source?: string;
   updatedResources?: MySekaiResources;
+  userMysekaiGateCharacterVisit?: UserMysekaiGateCharacterVisit;
+  visitUpdatedAt?: string;
   [key: string]: unknown;
 }
 

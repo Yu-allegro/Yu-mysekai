@@ -17,6 +17,10 @@ const TABLES = [
   'mysekaiSiteHarvestUnavailableSpots',
   'mysekaiMaterials',
   'mysekaiItems',
+  'mysekaiBlueprintMysekaiMaterialCosts',
+  'mysekaiGates',
+  'mysekaiGateLevels',
+  'mysekaiGateMaterialGroups',
 ];
 
 const REMOTE_SOURCES = [

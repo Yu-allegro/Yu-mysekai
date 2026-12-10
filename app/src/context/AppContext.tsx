@@ -181,8 +181,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const progress = useMemo(() => {
     if (!catalog) return null;
-    return computeProgressSnapshot(catalog, mysekai);
-  }, [catalog, mysekai]);
+    return computeProgressSnapshot(catalog, mysekai, master);
+  }, [catalog, mysekai, master]);
 
   const saveConfig = useCallback(async (next: AppConfig) => {
     setConfig(next);
@@ -217,6 +217,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           updatedAt: (parsed.updatedAt as string) || new Date().toISOString(),
           source: 'manual-import',
           updatedResources: incomingRes,
+          ...(parsed.userMysekaiGateCharacterVisit &&
+          typeof parsed.userMysekaiGateCharacterVisit === 'object'
+            ? {
+                userMysekaiGateCharacterVisit:
+                  parsed.userMysekaiGateCharacterVisit as MySekaiState['userMysekaiGateCharacterVisit'],
+              }
+            : {}),
+          ...(typeof parsed.visitUpdatedAt === 'string'
+            ? { visitUpdatedAt: parsed.visitUpdatedAt }
+            : {}),
         };
       } else {
         const cur: MySekaiState = mysekai
@@ -231,10 +241,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           'userMysekaiFixtures',
           'userMysekaiSiteHousingLayouts',
           'userMysekaiCharacterTalks',
+          'userMysekaiMaterials',
+          'userMysekaiGates',
+          'userMysekaiGateCharacters',
         ]) {
           if (Array.isArray(incomingRes[key])) {
             ur[key] = incomingRes[key];
           }
+        }
+        if (
+          parsed.userMysekaiGateCharacterVisit &&
+          typeof parsed.userMysekaiGateCharacterVisit === 'object'
+        ) {
+          cur.userMysekaiGateCharacterVisit =
+            parsed.userMysekaiGateCharacterVisit as MySekaiState['userMysekaiGateCharacterVisit'];
+        }
+        if (typeof parsed.visitUpdatedAt === 'string') {
+          cur.visitUpdatedAt = parsed.visitUpdatedAt;
         }
         nextState = cur;
       }

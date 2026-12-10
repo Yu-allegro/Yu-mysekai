@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { computeProgressSnapshot, computeVisitorPlacementPlan } from './progress';
-import type { CatalogData, MySekaiState } from '../types/mysekai';
+import {
+  computeProgressSnapshot,
+  computeVisitorPlacementPlan,
+  matchesCharacterFilter,
+} from './progress';
+import type { CatalogData, MasterData, MySekaiState } from '../types/mysekai';
 
 const mockCatalog: CatalogData = {
   characters: [
@@ -180,5 +184,194 @@ describe('computeVisitorPlacementPlan', () => {
     expect(craftablePlan.steps[0].newCount).toBe(3); // talks #2, #3, #5
     expect(craftablePlan.steps[1].newCount).toBe(1); // talk #4
     expect(craftablePlan.unmatchedTalks).toHaveLength(0);
+  });
+});
+
+describe('craftable blueprints, gate upgrades, live visitors, and Miku world filtering', () => {
+  const richCatalog: CatalogData = {
+    characters: [
+      { id: 17, name: '宵崎奏', unitVariants: [{ id: 17, gameCharacterId: 17, unit: 'school_refusal', colorCode: '#bb6688' }] },
+      { id: 19, name: '东云绘名', unitVariants: [{ id: 19, gameCharacterId: 19, unit: 'school_refusal', colorCode: '#ccaa88' }] },
+      {
+        id: 21,
+        name: '初音未来',
+        unitVariants: [
+          { id: 27, gameCharacterId: 21, unit: 'light_sound', colorCode: '#33ccbb' },
+          { id: 31, gameCharacterId: 21, unit: 'school_refusal', colorCode: '#33ccbb' },
+        ],
+      },
+    ],
+    characterUnits: [
+      { id: 17, gameCharacterId: 17, unit: 'school_refusal', colorCode: '#bb6688' },
+      { id: 19, gameCharacterId: 19, unit: 'school_refusal', colorCode: '#ccaa88' },
+      { id: 27, gameCharacterId: 21, unit: 'light_sound', colorCode: '#33ccbb' },
+      { id: 31, gameCharacterId: 21, unit: 'school_refusal', colorCode: '#33ccbb' },
+    ],
+    genres: {
+      main: [
+        { id: 2, name: '普通' },
+        { id: 29, name: '玩偶' },
+      ],
+      sub: [
+        { id: 3, name: '桌子' },
+        { id: 10, name: '玩偶' },
+      ],
+    },
+    unitNames: {
+      light_sound: 'Leo/need',
+      school_refusal: '25点，Nightcord见。',
+      piapro: '虚拟歌手',
+    },
+    fixtures: [
+      { id: 301, name: '奏玩偶/S', mysekaiFixtureMainGenreId: 29, mysekaiFixtureSubGenreId: 10, mysekaiSettableLayoutType: 'floor' },
+      { id: 302, name: '一歌玩偶/S', mysekaiFixtureMainGenreId: 29, mysekaiFixtureSubGenreId: 10, mysekaiSettableLayoutType: 'floor' },
+      { id: 303, name: '教室钢琴', mysekaiFixtureMainGenreId: 2, mysekaiFixtureSubGenreId: 3, mysekaiSettableLayoutType: 'floor' },
+      { id: 304, name: '25时茶几', mysekaiFixtureMainGenreId: 2, mysekaiFixtureSubGenreId: 3, mysekaiSettableLayoutType: 'floor' },
+    ],
+    blueprints: [
+      { id: 11, fixtureId: 301, fixtureName: '奏玩偶/S', isEnableSketch: true, isObtainedByConvert: false },
+      { id: 12, fixtureId: 302, fixtureName: '一歌玩偶/S', isEnableSketch: true, isObtainedByConvert: false },
+      { id: 13, fixtureId: 303, fixtureName: '教室钢琴', isEnableSketch: true, isObtainedByConvert: false },
+      { id: 14, fixtureId: 304, fixtureName: '25时茶几', isEnableSketch: true, isObtainedByConvert: false },
+    ],
+    talkGroups: [
+      // LN Miku (27) talk
+      { id: 1, fixtureIds: [303], talkIds: [201], characterUnitIds: [27], hasHiddenTalks: false },
+      // 25ji Miku (31) + Kanade (17) combo talk
+      { id: 2, fixtureIds: [304], talkIds: [202], characterUnitIds: [31, 17], hasHiddenTalks: false },
+      // Kanade (17) solo talk
+      { id: 3, fixtureIds: [301], talkIds: [203], characterUnitIds: [17], hasHiddenTalks: false },
+    ],
+  };
+
+  const richMaster: MasterData = {
+    mysekaiMaterials: [
+      { id: 1, name: '木头', iconAssetbundleName: 'item_wood_1' },
+      { id: 21, name: '棉花', iconAssetbundleName: 'item_cotton' },
+      { id: 52, name: '紫罗兰记忆', iconAssetbundleName: 'item_memoria_17' },
+    ],
+    mysekaiBlueprintMysekaiMaterialCosts: [
+      { id: 1, mysekaiBlueprintId: 11, mysekaiMaterialId: 21, seq: 1, quantity: 2 },
+      { id: 2, mysekaiBlueprintId: 11, mysekaiMaterialId: 52, seq: 2, quantity: 3 },
+      { id: 3, mysekaiBlueprintId: 12, mysekaiMaterialId: 21, seq: 1, quantity: 20 },
+      { id: 4, mysekaiBlueprintId: 14, mysekaiMaterialId: 1, seq: 1, quantity: 5 },
+    ],
+    mysekaiGates: [
+      { id: 1, unit: 'light_sound', name: '连接教室「世界」的大门' },
+      { id: 5, unit: 'school_refusal', name: '连接无人「世界」的大门' },
+    ],
+    mysekaiGateLevels: [
+      { id: 1001, mysekaiGateId: 1, level: 1, mysekaiGateMaterialGroupId: 1001 },
+      { id: 1002, mysekaiGateId: 1, level: 2, mysekaiGateMaterialGroupId: 1002 },
+      { id: 5040, mysekaiGateId: 5, level: 40, mysekaiGateMaterialGroupId: 5040 },
+    ],
+    mysekaiGateMaterialGroups: [
+      { id: 1, groupId: 1001, mysekaiMaterialId: 1, quantity: 4 },
+      { id: 2, groupId: 1002, mysekaiMaterialId: 1, quantity: 6 },
+      { id: 3, groupId: 5040, mysekaiMaterialId: 1, quantity: 99 },
+    ],
+  };
+
+  const richState: MySekaiState = {
+    updatedAt: '2026-12-10T18:00:00Z',
+    userMysekaiGateCharacterVisit: {
+      userMysekaiGate: {
+        mysekaiGateId: 5,
+        mysekaiGateLevel: 40,
+        visitCount: 66,
+        lastRefreshedAt: 1796896517119,
+        isSettingAtHomeSite: true,
+      },
+      userMysekaiGateCharacters: [
+        { mysekaiGateId: 5, mysekaiGameCharacterUnitGroupId: 17, isReservation: false, visitCount: 41 },
+        { mysekaiGateId: 5, mysekaiGameCharacterUnitGroupId: 31, isReservation: true, visitCount: 45 },
+        // Multi-character group ID (>56) should be filtered out from individual visitor detection
+        { mysekaiGateId: 5, mysekaiGameCharacterUnitGroupId: 2566, isReservation: false, visitCount: 24 },
+      ],
+    },
+    updatedResources: {
+      userMysekaiBlueprints: [
+        { mysekaiBlueprintId: 11 },
+        { mysekaiBlueprintId: 12 },
+        { mysekaiBlueprintId: 13 },
+        { mysekaiBlueprintId: 14 },
+      ],
+      userMysekaiFixtures: [],
+      userMysekaiMaterials: [
+        { mysekaiMaterialId: 1, quantity: 10 },
+        { mysekaiMaterialId: 21, quantity: 7 },
+        { mysekaiMaterialId: 52, quantity: 6 },
+      ],
+      userMysekaiGates: [
+        { mysekaiGateId: 1, mysekaiGateLevel: 0, visitCount: 0, isSettingAtHomeSite: false },
+        { mysekaiGateId: 5, mysekaiGateLevel: 40, visitCount: 66, isSettingAtHomeSite: true },
+      ],
+      userMysekaiCharacterTalks: [
+        [201, false],
+        [202, false],
+        [203, false],
+      ],
+    },
+  };
+
+  it('computes craftable owned blueprints & dolls with maxCraftableCount', () => {
+    const snap = computeProgressSnapshot(richCatalog, richState, richMaster);
+    expect(snap.hasMaterialInventory).toBe(true);
+    expect(snap.craftableOwnedBlueprintCount).toBe(2); // bp 11 (doll) + bp 14 (table)
+    expect(snap.craftableDollCount).toBe(1); // bp 11
+    expect(snap.craftableUncraftedDollCount).toBe(1);
+
+    const byBp = new Map(snap.blueprintFixtures.map((b) => [b.blueprintId, b]));
+    expect(byBp.get(11)?.canCraftWithMaterials).toBe(true);
+    expect(byBp.get(11)?.maxCraftableCount).toBe(2); // min(floor(7/2), floor(6/3))
+    expect(byBp.get(12)?.canCraftWithMaterials).toBe(false); // cotton 7 < 20
+    expect(byBp.get(12)?.missingMaterialCount).toBe(1);
+    expect(byBp.get(12)?.materials[0].missing).toBe(13);
+  });
+
+  it('checks gate upgrade conditions, consecutive levels, and max level', () => {
+    const snap = computeProgressSnapshot(richCatalog, richState, richMaster);
+    expect(snap.gateUpgrade.hasUserGateState).toBe(true);
+    expect(snap.gateUpgrade.upgradableCount).toBe(1);
+
+    const gate1 = snap.gateUpgrade.gates.find((g) => g.gateId === 1)!;
+    expect(gate1.canUpgrade).toBe(true);
+    expect(gate1.nextLevel).toBe(1);
+    expect(gate1.consecutiveUpgradableLevels).toBe(2); // 4 + 6 = 10 <= 10
+    expect(gate1.readinessPct).toBe(100);
+
+    const gate5 = snap.gateUpgrade.gates.find((g) => g.gateId === 5)!;
+    expect(gate5.isMaxLevel).toBe(true);
+    expect(gate5.canUpgrade).toBe(false);
+    expect(gate5.isSettingAtHomeSite).toBe(true);
+  });
+
+  it('detects live visitors, ignores combo groups, and matches Miku by Sekai world', () => {
+    const snap = computeProgressSnapshot(richCatalog, richState, richMaster);
+    expect(snap.detectedVisit.hasLiveVisitData).toBe(true);
+    expect(snap.detectedVisit.gateId).toBe(5);
+    expect(snap.detectedVisit.visitors.map((v) => v.characterUnitId)).toEqual([17, 31]);
+    expect(snap.detectedVisit.visitors[1].isReservation).toBe(true);
+    expect(snap.detectedVisit.visitors[1].name).toBe('初音未来（无人世界）');
+
+    // Auto-detected visitors [17, 31] should trigger 25ji Miku+Kanade talk (#2) & Kanade solo (#3), NOT LN Miku talk (#1)
+    const plan = computeVisitorPlacementPlan(
+      snap,
+      snap.detectedVisit.visitors.map((v) => v.characterUnitId),
+      { scope: 'craftable' },
+    );
+    expect(plan.totalEligibleCount).toBe(2);
+    expect(plan.steps.map((s) => s.fixtureId)).toEqual([304, 301]);
+    expect(plan.steps[0].canCraftWithMaterials).toBe(true);
+    expect(plan.steps[1].canCraftWithMaterials).toBe(true);
+
+    // Miku world filtering
+    expect(snap.mikuWorldProgress.map((m) => m.characterUnitId)).toEqual([27, 31]);
+    const talk1 = snap.talkGroups.find((t) => t.id === 1)!;
+    const talk2 = snap.talkGroups.find((t) => t.id === 2)!;
+    expect(matchesCharacterFilter(talk1.characters, '初音未来')).toBe(true);
+    expect(matchesCharacterFilter(talk1.characters, 'unit:27')).toBe(true);
+    expect(matchesCharacterFilter(talk1.characters, 'unit:31')).toBe(false);
+    expect(matchesCharacterFilter(talk2.characters, 'unit:31')).toBe(true);
   });
 });

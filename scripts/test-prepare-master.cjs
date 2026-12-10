@@ -4,11 +4,23 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
+  TABLES,
   REMOTE_SOURCES,
   normalizeVersionInfo,
   fetchTableWithFallback,
   loadFromRemote,
 } = require('../prepare-master.js');
+
+test('TABLES includes blueprint cost and gate upgrade master tables', () => {
+  for (const name of [
+    'mysekaiBlueprintMysekaiMaterialCosts',
+    'mysekaiGates',
+    'mysekaiGateLevels',
+    'mysekaiGateMaterialGroups',
+  ]) {
+    assert.ok(TABLES.includes(name), `Expected TABLES to include ${name}`);
+  }
+});
 
 test('REMOTE_SOURCES includes Team-Haruki/haruki-sekai-sc-master as 3rd fallback', () => {
   assert.equal(REMOTE_SOURCES.length, 3);
