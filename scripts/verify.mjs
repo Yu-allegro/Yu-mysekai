@@ -43,12 +43,15 @@ runStep('[3/5] Electron & master-data unit tests (node:test)', 'node', [
   'app/electron/harukiUpload.test.mjs',
   'scripts/test-prepare-master.cjs',
 ]);
-runStep('[4/5] Type-check & web bundle build', 'npm', ['--prefix', 'app', 'run', 'build']);
-
-if (skipE2e) {
-  console.log('==> [5/5] Headless browser E2E (skipped via --fast / --skip-e2e)');
+if (args.has('--tests-only')) {
+  console.log('==> [4-5/5] Build & browser E2E skipped via --tests-only');
 } else {
-  runStep('[5/5] Headless browser E2E (verify-app-v2.cjs)', 'node', ['scripts/verify-app-v2.cjs']);
+  runStep('[4/5] Type-check & web bundle build', 'npm', ['--prefix', 'app', 'run', 'build']);
+  if (skipE2e) {
+    console.log('==> [5/5] Headless browser E2E (skipped via --fast / --skip-e2e)');
+  } else {
+    runStep('[5/5] Headless browser E2E (verify-app-v2.cjs)', 'node', ['scripts/verify-app-v2.cjs']);
+  }
 }
 
 const elapsedSec = ((performance.now() - started) / 1000).toFixed(2);

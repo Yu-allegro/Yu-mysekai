@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node scripts/verify.mjs --tests-only",
     "sync-master": "node prepare-master.js",
     "sync-icons": "node dl_icons.js",
     "check:ui-copy": "node app/scripts/check-ui-copy.mjs",

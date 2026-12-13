@@ -36,13 +36,16 @@ function syncDir(srcDir, dstDir) {
       const sStat = fs.statSync(sPath);
       if (fs.existsSync(dPath)) {
         const dStat = fs.statSync(dPath);
-        if (dStat.size === sStat.size && Math.floor(dStat.mtimeMs) === Math.floor(sStat.mtimeMs)) {
+        // Compare master data by content. Keep large images on the metadata fast path.
+        if (dStat.size === sStat.size && (entry.name.endsWith('.json')
+          ? fs.readFileSync(sPath).equals(fs.readFileSync(dPath))
+          : Math.abs(dStat.mtimeMs - sStat.mtimeMs) < 0.01)) {
           skipped++;
           continue;
         }
       }
       fs.copyFileSync(sPath, dPath);
-      fs.utimesSync(dPath, sStat.atime, sStat.mtime);
+      fs.utimesSync(dPath, sStat.atimeMs / 1000, sStat.mtimeMs / 1000);
       copied++;
     }
   }

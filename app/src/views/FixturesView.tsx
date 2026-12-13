@@ -35,33 +35,6 @@ export function FixturesView() {
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
 
-  const filteredCatalog = useMemo(() => {
-    if (!progress) return [];
-    const q = query.trim().toLowerCase();
-    return progress.blueprintFixtures.filter((item) => {
-      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
-      if (mainGenreId !== 'all' && String(item.mainGenreId) !== mainGenreId) return false;
-      if (subGenreId !== 'all' && String(item.subGenreId) !== subGenreId) return false;
-      if (onlyWithUnreadTalk && item.unreadTalkCount === 0) return false;
-      if (onlyDolls && !item.isDoll) return false;
-      if (onlyCraftable && !item.canCraftWithMaterials) return false;
-      if (q) {
-        const hay = `${item.fixtureName} ${item.materials.map((m) => m.materialName).join(' ')}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [
-    progress,
-    statusFilter,
-    mainGenreId,
-    subGenreId,
-    onlyWithUnreadTalk,
-    onlyDolls,
-    onlyCraftable,
-    query,
-  ]);
-
   const allCraftable = useMemo(() => {
     if (!progress) return [];
     return progress.blueprintFixtures
@@ -78,20 +51,31 @@ export function FixturesView() {
       });
   }, [progress]);
 
-  const filteredCraftable = useMemo(() => {
+  const activeList = useMemo(() => {
+    if (!progress || subTab === 'gates') return [];
     const q = query.trim().toLowerCase();
-    return allCraftable.filter((item) => {
-      if (craftCategory === 'dolls' && !item.isDoll) return false;
-      if (craftCategory === 'other' && item.isDoll) return false;
-      if (onlyUncraftedCraftable && item.status !== 'blueprint_only') return false;
+    const items = subTab === 'craftable' ? allCraftable : progress.blueprintFixtures;
+    return items.filter((item) => {
       if (onlyWithUnreadTalk && item.unreadTalkCount === 0) return false;
-      if (q) {
-        const hay = `${item.fixtureName} ${item.materials.map((m) => m.materialName).join(' ')}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+      if (subTab === 'craftable') {
+        if (craftCategory === 'dolls' && !item.isDoll) return false;
+        if (craftCategory === 'other' && item.isDoll) return false;
+        if (onlyUncraftedCraftable && item.status !== 'blueprint_only') return false;
+      } else {
+        if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+        if (mainGenreId !== 'all' && String(item.mainGenreId) !== mainGenreId) return false;
+        if (subGenreId !== 'all' && String(item.subGenreId) !== subGenreId) return false;
+        if (onlyDolls && !item.isDoll) return false;
+        if (onlyCraftable && !item.canCraftWithMaterials) return false;
       }
-      return true;
+      if (!q) return true;
+      const hay = `${item.fixtureName} ${item.materials.map((m) => m.materialName).join(' ')}`;
+      return hay.toLowerCase().includes(q);
     });
-  }, [allCraftable, craftCategory, onlyUncraftedCraftable, onlyWithUnreadTalk, query]);
+  }, [
+    progress, subTab, allCraftable, onlyWithUnreadTalk, craftCategory, onlyUncraftedCraftable,
+    statusFilter, mainGenreId, subGenreId, onlyDolls, onlyCraftable, query,
+  ]);
 
   const mainGenreOptions = useMemo(
     () => [
@@ -127,15 +111,14 @@ export function FixturesView() {
   const craftAllCount = allCraftable.length;
   const craftDollsCount = allCraftable.filter((x) => x.isDoll).length;
   const craftOtherCount = craftAllCount - craftDollsCount;
-  const activeList = subTab === 'craftable' ? filteredCraftable : filteredCatalog;
   const visibleCount = Math.min(limit, activeList.length);
   const { gateUpgrade } = progress;
 
   const sectionHeading =
     subTab === 'catalog'
-      ? ['蓝图与家具目录', `共 ${filteredCatalog.length} 件`]
+      ? ['蓝图与家具目录', `共 ${activeList.length} 件`]
       : subTab === 'craftable'
-        ? ['材料齐全可做清单', `共 ${filteredCraftable.length} 件`]
+        ? ['材料齐全可做清单', `共 ${activeList.length} 件`]
         : ['烤森大门升级检查', `共 ${gateUpgrade.gates.length} 座大门`];
 
   return (

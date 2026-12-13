@@ -56,8 +56,8 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
         run: npm --prefix app ci
 
-      - name: Run unit tests
-        run: npm --prefix app run test
+      - name: Check UI copy and run all unit tests
+        run: npm test
 
       - name: Setup Java 21
         if: steps.meta.outputs.should_build_apk == 'true'

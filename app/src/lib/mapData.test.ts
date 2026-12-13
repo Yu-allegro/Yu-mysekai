@@ -43,6 +43,24 @@ describe('mapData', () => {
     expect(BG_CAL[8].a).toBe(31.3038);
   });
 
+  it('preserves the first icon and ordered unique points when selected drops overlap', () => {
+    const master = { mysekaiMaterials: [{ id: 1, name: '木头' }, { id: 2, name: '石头' }] };
+    const drops = [1, 2, 1, 1, 3].map((resourceId, i) => ({
+      resourceId, positionX: i < 3 ? 2 : -1, positionZ: 3, quantity: i === 4 ? 0 : 2,
+    }));
+    const state = { updatedResources: { userMysekaiHarvestMaps: [
+      { mysekaiSiteId: 5, userMysekaiSiteHarvestResourceDrops: drops },
+    ] } };
+    const keys = ['mysekai_material:2', 'mysekai_material:1'];
+    const summary = summarizeSite(master, state, 5, keys);
+    expect(summary.selectedPoints.get(keys[1])).toEqual(new Set(['(2,3)', '(-1,3)']));
+    expect(summary.highDropsByPos['2,3'].mat?.name).toBe('木头');
+    expect(summary.highDropsByPos['2,3'].count).toBe(6);
+    expect(summary.uniqueResources).toBe(3);
+    expect(summary.uniquePoints).toBe(2);
+    expect(summarizeSite(master, state, 6, keys).selectedPoints.get(keys[1])?.size).toBe(0);
+  });
+
   it('supports birthday_plant and new material type colors', () => {
     expect(TYPE_CN.birthday_plant).toBe('生日祝福花');
     expect(colorForMaterial({ id: 70, name: '志步的祝福之花', mysekaiMaterialType: 'birthday_party' })).toBe('#f48fb1');

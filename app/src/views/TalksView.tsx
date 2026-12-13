@@ -134,6 +134,8 @@ export function TalksView() {
   );
 
   const [selectedVisitorIds, setSelectedVisitorIds] = useState<number[]>(loadSavedVisitorIds);
+  const [pickerExpanded, setPickerExpanded] = useState<boolean | null>(null);
+  const pickerOpen = pickerExpanded ?? selectedVisitorIds.length === 0;
   const [visitorScope, setVisitorScope] = useState<VisitorFixtureScope>('crafted');
   const [visitorIncludeLocked, setVisitorIncludeLocked] = useState(false);
   const [expandedStepId, setExpandedStepId] = useState<number | null>(null);
@@ -164,6 +166,7 @@ export function TalksView() {
         // ignore
       }
       setSelectedVisitorIds(ids);
+      setPickerExpanded(false);
     }
   }, [progress?.detectedVisit]);
 
@@ -176,6 +179,7 @@ export function TalksView() {
   }, [selectedVisitorIds]);
 
   const toggleVisitorChar = (id: number) => {
+    setPickerExpanded(true);
     setSelectedVisitorIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
@@ -191,7 +195,7 @@ export function TalksView() {
   }, [talksFilterChar, setTalksFilterChar]);
 
   const filteredRecs = useMemo(() => {
-    if (!progress) return [];
+    if (!progress || subTab !== 'recommend') return [];
     const q = query.trim().toLowerCase();
     return progress.recommendations.filter((r) => {
       if (recFilter !== 'all' && r.status !== recFilter) return false;
@@ -204,10 +208,10 @@ export function TalksView() {
       }
       return true;
     });
-  }, [progress, recFilter, charFilter, query]);
+  }, [progress, subTab, recFilter, charFilter, query]);
 
   const filteredTalks = useMemo(() => {
-    if (!progress) return [];
+    if (!progress || (subTab !== 'unread' && subTab !== 'all')) return [];
     const q = query.trim().toLowerCase();
     return progress.talkGroups.filter((t) => {
       if (subTab === 'unread') {
@@ -276,14 +280,14 @@ export function TalksView() {
   }, [progress, catalog]);
 
   const visitorPlan = useMemo(() => {
-    if (!progress) return null;
+    if (!progress || subTab !== 'visitor') return null;
     return computeVisitorPlacementPlan(progress, selectedVisitorIds, {
       scope: visitorScope,
       includeLocked: visitorIncludeLocked || !progress.hasTalkState,
     });
-  }, [progress, selectedVisitorIds, visitorScope, visitorIncludeLocked]);
+  }, [progress, subTab, selectedVisitorIds, visitorScope, visitorIncludeLocked]);
 
-  if (!progress || !catalog || !visitorPlan) {
+  if (!progress || !catalog) {
     return (
       <div className="h-full flex items-center justify-center p-8 text-sm text-[var(--lg-titanium)]">
         正在加载对话目录…
@@ -629,7 +633,7 @@ export function TalksView() {
         </div>
 
         {/* Visiting Character Optimal Placement Planner */}
-        {subTab === 'visitor' && (
+        {visitorPlan && (
           <div className="space-y-4">
             {/* Live Visitor Auto-Detection Card */}
             {detectedVisit.hasLiveVisitData ? (
@@ -729,33 +733,49 @@ export function TalksView() {
             {/* Character Picker Card */}
             <div className="lg-card rounded-3xl p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="text-sm font-semibold text-[var(--lg-ink)]">
-                    选择本次来访角色
-                  </div>
-                  <div className="text-xs text-[var(--lg-titanium)] mt-0.5">
-                    支持按不同世界精准选择初音未来；多人联动对话仅在全员到齐时计入推荐
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums lg-tile text-[var(--lg-ink)]">
+                <button
+                  type="button"
+                  id="visitorPickerToggle"
+                  aria-expanded={pickerOpen}
+                  aria-controls="visitorPickerOptions"
+                  onClick={() => setPickerExpanded(!pickerOpen)}
+                  className="flex flex-1 min-w-0 items-center gap-2 text-left cursor-pointer text-[var(--lg-ink)]"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">选择本次来访角色</span>
+                    {!pickerOpen && selectedVisitorIds.length > 0 && (
+                      <span className="block truncate text-xs text-[var(--lg-titanium)] mt-0.5">
+                        {visitorPickerUnits.flatMap((u) => u.options)
+                          .filter((ch) => selectedVisitorIds.includes(ch.selectId))
+                          .map((ch) => ch.name).join('、')}
+                      </span>
+                    )}
+                  </span>
+                  <span className="shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums lg-tile">
                     已选 {selectedVisitorIds.length} 位
                   </span>
-                  {selectedVisitorIds.length > 0 && (
-                    <GlassButton
-                      id="clearVisitorCharsBtn"
-                      size="sm"
-                      material="tinted"
-                      onClick={() => setSelectedVisitorIds([])}
-                      className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
-                    >
-                      清空已选
-                    </GlassButton>
-                  )}
-                </div>
+                  {pickerOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                </button>
+                {selectedVisitorIds.length > 0 && (
+                  <GlassButton
+                    id="clearVisitorCharsBtn"
+                    size="sm"
+                    material="tinted"
+                    onClick={() => {
+                      setSelectedVisitorIds([]);
+                      setPickerExpanded(true);
+                    }}
+                    className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+                  >
+                    清空已选
+                  </GlassButton>
+                )}
               </div>
 
-              <div className="space-y-2.5">
+              <div id="visitorPickerOptions" hidden={!pickerOpen} className="space-y-2.5">
+                <div className="text-xs text-[var(--lg-titanium)]">
+                  支持按不同世界精准选择初音未来；多人联动对话仅在全员到齐时计入推荐
+                </div>
                 {visitorPickerUnits.map((u) => (
                   <div key={u.unit} className="lg-tile rounded-[16px] p-3">
                     <div className="text-[11px] font-semibold text-[var(--lg-titanium)] mb-2">
@@ -797,6 +817,13 @@ export function TalksView() {
                     </div>
                   </div>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setPickerExpanded(false)}
+                  className="flex w-full items-center justify-center gap-1 py-2 text-sm font-semibold cursor-pointer text-[var(--lg-ink)]"
+                >
+                  完成选择 <ChevronUp size={16} />
+                </button>
               </div>
 
               {/* Scope & Locked Options */}

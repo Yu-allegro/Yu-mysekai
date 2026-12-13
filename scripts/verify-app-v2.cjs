@@ -1,36 +1,32 @@
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const fs = require('node:fs');
+const server = require('../serve-public.js');
 const path = require('node:path');
 const puppeteer = require('puppeteer-core');
 
 const rootDir = path.resolve(__dirname, '..');
 
-async function waitForServer(url, timeoutMs = 10000) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    try {
-      const r = await fetch(url);
-      if (r.ok) return;
-    } catch {
-      // retry
-    }
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error(`Timed out waiting for ${url}`);
-}
+// No local save or credentials are required. Use one known point on each real map.
+const state = { updatedResources: {
+  userMysekaiBlueprints: [{ mysekaiBlueprintId: 226 }],
+  userMysekaiMaterials: [10, 21, 22].map(mysekaiMaterialId => ({ mysekaiMaterialId, quantity: 2 })),
+  userMysekaiHarvestMaps: [5, 6, 7, 8].map(mysekaiSiteId => ({
+    mysekaiSiteId,
+    userMysekaiSiteHarvestFixtures: [{ mysekaiSiteHarvestFixtureId: 111, positionX: 0, positionZ: 0 }],
+    userMysekaiSiteHarvestResourceDrops: [{ resourceId: 1, positionX: 0, positionZ: 0, quantity: 3 }],
+  })),
+} };
 
 (async () => {
-  const srv = spawn(process.execPath, [path.join(rootDir, 'serve-public.js')], {
-    cwd: rootDir,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-
+  fs.mkdirSync(path.join(rootDir, 'analysis'), { recursive: true });
   let browser;
   try {
-    await waitForServer('http://127.0.0.1:9090');
-
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const origin = `http://127.0.0.1:${server.address().port}`;
     browser = await puppeteer.launch({
-      executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+      ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
       headless: true,
     });
 
@@ -44,8 +40,19 @@ async function waitForServer(url, timeoutMs = 10000) {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
 
-    await page.goto('http://127.0.0.1:9090', { waitUntil: 'networkidle0' });
+    const backgrounds = new Set();
+    await page.setRequestInterception(true);
+    page.on('request', (req) => {
+      const url = req.url();
+      if (url === `${origin}/data/mysekai-state.json`) {
+        return req.respond({ contentType: 'application/json', body: JSON.stringify(state) });
+      }
+      if (url.startsWith(`${origin}/static/bg/`)) backgrounds.add(path.basename(url));
+      return req.continue();
+    });
+    await page.goto(origin, { waitUntil: 'networkidle0' });
     await page.waitForSelector('[data-site="5"]');
+    assert.deepEqual([...backgrounds], ['5.png'], 'Only the displayed background should load on startup');
 
     // 0. Verify Windows-friendly font family (no thin MiSans) & Onboarding wizard
     const bodyFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
@@ -68,7 +75,7 @@ async function waitForServer(url, timeoutMs = 10000) {
       await page.waitForFunction(
         (id) => {
           const img = document.querySelector(`#world img[src*="bg/${id}.png"]`);
-          return img && img.complete && img.naturalWidth > 0;
+          return img && !img.hidden && img.complete && img.naturalWidth > 0;
         },
         {},
         siteId,
@@ -78,6 +85,7 @@ async function waitForServer(url, timeoutMs = 10000) {
       console.log(`PASS map site ${siteId}: fixtures=${nodeCount}`);
     }
 
+    assert.equal(backgrounds.size, 4);
     // Check calibration toggle on site 8
     await page.click('#calibToggle');
     const calibCount = await page.$$eval('.calib-marker', (els) => els.length);
@@ -87,18 +95,21 @@ async function waitForServer(url, timeoutMs = 10000) {
     // Back to site 5: verify material search, highlight, and inspector dialog
     await page.click('[data-site="5"]');
     await page.waitForSelector('#matList button');
-    const firstMatText = await page.$eval('#matList button', (el) => el.innerText.split('\n')[0]);
+    await page.waitForSelector('#world img[src*="bg/5.png"]:not([hidden])');
     await page.click('#matList button');
     await page.waitForSelector('#hi');
     const highText = await page.$eval('#hi', (el) => el.textContent);
     assert.match(highText, /高亮 1 项/);
 
     // Click a highlighted node to open inspector dialog
+    assert.equal(await page.$$eval('.map-node.high', els => els.length), 1, 'One control per highlighted fixture');
     await page.click('.map-node.high');
     await page.waitForSelector('.tip');
+    await page.waitForSelector('.map-node.fixture.high[aria-pressed="true"]');
     const tipText = await page.$eval('.tip', (el) => el.innerText);
-    assert.ok(tipText.length > 5, 'Inspector tip should show content');
+    assert.match(tipText, /×3/, 'Inspector should report the simulated quantity');
     await page.click('.tip-close');
+    await page.waitForSelector('.map-node.fixture.high[aria-pressed="false"]');
     await page.click('#clearHighlights');
 
     // Screenshot desktop map view
@@ -110,13 +121,11 @@ async function waitForServer(url, timeoutMs = 10000) {
     );
     await page.click('#themeSeedBtn');
     await page.waitForSelector('[role="dialog"][aria-label="主题色与外观设置"]');
-    await page.click('button:has-text("宵崎奏")').catch(async () => {
-      // Puppeteer doesn't support :has-text; select by text evaluation
-      await page.evaluate(() => {
-        const btns = [...document.querySelectorAll('button')];
-        const b = btns.find((x) => x.textContent?.includes('宵崎奏'));
-        b?.click();
-      });
+    await page.evaluate(() => {
+      const buttons = document.querySelectorAll('[role="dialog"] button');
+      const seed = [...buttons].find((button) => button.textContent.includes('宵崎奏'));
+      if (!seed) throw new Error('Theme seed unavailable');
+      seed.click();
     });
     await page.click('button[aria-label="关闭主题设置"]');
     const primaryAfter = await page.evaluate(() =>
@@ -139,19 +148,24 @@ async function waitForServer(url, timeoutMs = 10000) {
 
     // Check pagination load-more works
     const beforeLoadMore = await page.$$eval('main .rounded-3xl', (els) => els.length);
-    const loadMoreBtn = await page.$('#talksLoadMoreBtn');
-    if (loadMoreBtn) {
-      await loadMoreBtn.click();
-      const afterLoadMore = await page.$$eval('main .rounded-3xl', (els) => els.length);
-      assert.ok(afterLoadMore > beforeLoadMore, 'Pagination should load more recommendation cards');
-    }
+    await page.click('#talksLoadMoreBtn');
+    const afterLoadMore = await page.$$eval('main .rounded-3xl', (els) => els.length);
+    assert.ok(afterLoadMore > beforeLoadMore, 'Pagination should load more recommendation cards');
 
-    // Check visitor optimal furniture planner tab
+    // Both the full list and visitor planner must populate when first opened
+    await page.click('[data-talktab="all"]');
+    assert.match(await page.$eval('main', (el) => el.innerText), /共 [1-9]\d* 组/);
     await page.click('[data-talktab="visitor"]');
     await page.waitForSelector('[data-visitor-char="1"]');
     await page.click('[data-visitor-char="1"]');
     await page.click('[data-visitor-char="2"]');
     await page.click('[data-visitor-char="27"]');
+    await page.click('#visitorPickerOptions > button');
+    assert.equal(await page.$eval('#visitorPickerOptions', el => el.hidden), true);
+    assert.match(await page.$eval('#visitorPickerToggle', el => el.innerText), /已选 3 位/);
+    await page.click('#visitorPickerToggle');
+    assert.equal(await page.$$eval('[data-visitor-char][aria-pressed="true"]', els => els.length), 3);
+    await page.click('#visitorPickerToggle');
     const visitorText = await page.$eval('main', (el) => el.innerText);
     assert.match(visitorText, /推荐新摆家具/);
     assert.match(visitorText, /本次可新增触发/);
@@ -172,6 +186,13 @@ async function waitForServer(url, timeoutMs = 10000) {
     // 4. Verify Fixtures View: 4-tier statuses, craftable workbench & 5-gate upgrade checker
     await page.click('[data-nav="fixtures"]');
     await page.waitForSelector('[data-fixstatus="placed"]');
+    const search = 'main input[type="search"]';
+    await page.type(search, 'no-match-99999');
+    assert.match(await page.$eval('main', (el) => el.innerText), /共 0 件/);
+    await page.$eval(search, (el) => el.select());
+    await page.keyboard.press('Backspace');
+    assert.equal(await page.$eval(search, (el) => el.value), '');
+    assert.match(await page.$eval('main', (el) => el.innerText), /共 [1-9]\d* 件/);
     await page.click('[data-fixstatus="placed"]');
     const placedBadge = await page.$eval('main', (el) => el.innerText);
     assert.match(placedBadge, /已摆放/);
@@ -180,6 +201,7 @@ async function waitForServer(url, timeoutMs = 10000) {
     await page.click('[data-fixtab="craftable"]');
     const craftableText = await page.$eval('main', (el) => el.innerText);
     assert.match(craftableText, /材料齐全可做清单/);
+    assert.match(craftableText, /大象玩偶/, 'Catalog status filter must not hide a craftable doll');
 
     await page.click('[data-fixtab="gates"]');
     await page.waitForSelector('[data-gate-card="1"]');
@@ -243,7 +265,7 @@ async function waitForServer(url, timeoutMs = 10000) {
     // Close drawer if open from desktop viewport so mobile map renders unobstructed, then test toggle
     const hasAside = await page.$('aside[aria-label="材料筛选与站点统计"]');
     if (hasAside) await page.click('#drawerToggleBtn');
-    await new Promise((r) => setTimeout(r, 150));
+    await page.waitForSelector('#world img[src*="bg/5.png"]:not([hidden])');
 
     const mobileLayoutCheck = await page.evaluate(() => {
       const headerCapsule = document.querySelector('header > div');
@@ -312,8 +334,8 @@ async function waitForServer(url, timeoutMs = 10000) {
     assert.deepEqual(consoleErrors, [], `Unexpected console errors: ${consoleErrors.join('; ')}`);
     console.log('ALL V2 E2E CHECKS PASSED WITH 0 ERRORS');
   } finally {
+    server.close();
     if (browser) await browser.close();
-    srv.kill('SIGTERM');
   }
 })().catch((err) => {
   console.error(err);

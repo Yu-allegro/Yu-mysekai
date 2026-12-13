@@ -42,13 +42,14 @@ The client consumes read-only JSON/binary endpoints from a user-configured origi
 # Install app dependencies
 npm --prefix app ci
 
-# Run frontend unit tests & Electron helper tests
-npm --prefix app run test
-node --test app/electron/harukiUpload.test.mjs
-node --test scripts/test-prepare-master.cjs
+# Choose one verification level from the repository root
+npm test              # UI copy guard and all unit tests, no build
+npm run verify:fast   # Also type-check and build the web bundle (CI)
 
-# Build production web bundle
-npm --prefix app run build
+# Full checks add Chrome E2E with simulated data on a temporary local port.
+# Set CHROME_PATH if the Chrome executable is in a non-standard location.
+npm ci
+npm run verify
 
 # Optional: build Windows installer (Electron) or sync public master metadata
 npm --prefix app run build:win

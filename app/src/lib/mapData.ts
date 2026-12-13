@@ -132,10 +132,6 @@ export function getAllMaterials(master: MasterData | null): KeyedMaterial[] {
   }));
 }
 
-export function findMaterialByKey(master: MasterData | null, key: string): KeyedMaterial | null {
-  return getAllMaterials(master).find((m) => m.key === key) || null;
-}
-
 export function getSiteLevelId(master: MasterData | null, siteId: number): number | null {
   const found = (master?.mysekaiSiteLevels || []).find((y) => y.mysekaiSiteId === siteId);
   return found ? found.id : null;
@@ -186,6 +182,8 @@ export interface SiteSummary {
   typeCounts: Record<string, number>;
   materialCounts: Record<string, number>;
   presentMaterials: Array<KeyedMaterial & { totalQuantity: number }>;
+  materialByKey: Map<string, KeyedMaterial>;
+  selectedPoints: Map<string, Set<string>>;
   highDropsByPos: Record<string, { x: number; z: number; mat: KeyedMaterial | null; count: number }>;
 }
 
@@ -206,44 +204,40 @@ export function summarizeSite(
 
   const materialCounts: Record<string, number> = {};
   const uniquePointKeys = new Set<string>();
-  const uniqueResKeys = new Set<string>();
+  const mats = getAllMaterials(master);
+  const materialByKey = new Map<string, KeyedMaterial>();
+  for (const m of mats) if (!materialByKey.has(m.key)) materialByKey.set(m.key, m);
+  const selectedPoints = new Map(selectedKeys.map((key) => [key, new Set<string>()]));
+  const highDropsByPos: SiteSummary['highDropsByPos'] = {};
   for (const d of drops) {
     const k = resourceKey(d);
-    uniqueResKeys.add(k);
-    uniquePointKeys.add(`${d.positionX},${d.positionZ}`);
-    materialCounts[k] = (materialCounts[k] || 0) + dropQuantity(d);
+    const posKey = `${d.positionX},${d.positionZ}`;
+    const quantity = dropQuantity(d);
+    uniquePointKeys.add(posKey);
+    materialCounts[k] = (materialCounts[k] || 0) + quantity;
+    const points = selectedPoints.get(k);
+    if (!points) continue;
+    points.add(`(${posKey})`);
+    const hit = highDropsByPos[posKey] ??= {
+      x: d.positionX, z: d.positionZ, mat: materialByKey.get(k) ?? null, count: 0,
+    };
+    hit.count += quantity;
   }
 
-  const mats = getAllMaterials(master);
   const presentMaterials = mats
     .filter((m) => materialCounts[m.key] > 0)
     .map((m) => ({ ...m, totalQuantity: materialCounts[m.key] }));
 
-  const highSet = new Set(selectedKeys);
-  const highDropsByPos: SiteSummary['highDropsByPos'] = {};
-  for (const d of drops) {
-    const k = resourceKey(d);
-    if (!highSet.has(k)) continue;
-    const posKey = `${d.positionX},${d.positionZ}`;
-    if (!highDropsByPos[posKey]) {
-      highDropsByPos[posKey] = {
-        x: d.positionX,
-        z: d.positionZ,
-        mat: mats.find((m) => m.key === k) || null,
-        count: 0,
-      };
-    }
-    highDropsByPos[posKey].count += dropQuantity(d);
-  }
-
   return {
     dropsCount: drops.length,
     fixturesCount: fixtures.length,
-    uniqueResources: uniqueResKeys.size,
+    uniqueResources: Object.keys(materialCounts).length,
     uniquePoints: uniquePointKeys.size,
     typeCounts,
     materialCounts,
     presentMaterials,
+    materialByKey,
+    selectedPoints,
     highDropsByPos,
   };
 }

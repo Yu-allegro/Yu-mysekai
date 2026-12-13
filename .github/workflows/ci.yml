@@ -32,16 +32,8 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
         run: npm --prefix app ci
 
-      - name: Run UI copy guard and Node unit tests
-        run: |
-          node app/scripts/check-ui-copy.mjs
-          node --test app/scripts/check-ui-copy.test.mjs app/electron/harukiUpload.test.mjs scripts/test-prepare-master.cjs
-
-      - name: Run unit tests
-        run: npm --prefix app run test
-
-      - name: Type-check and build web bundle
-        run: npm --prefix app run build
+      - name: Check UI copy, run tests and build web bundle
+        run: npm run verify:fast
 
   secret-scan:
     runs-on: ubuntu-latest

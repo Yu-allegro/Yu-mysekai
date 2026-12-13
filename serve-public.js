@@ -65,8 +65,9 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(fp).pipe(res);
 });
 
-server.listen(9090, '127.0.0.1', () => {
-  console.log(
-    `map viewer (${useV2 ? 'v2 app/dist' : 'legacy public'}) at http://127.0.0.1:9090`,
-  );
-});
+module.exports = server;
+if (require.main === module) {
+  server.listen(9090, '127.0.0.1', () => {
+    console.log(`map viewer (${useV2 ? 'v2 app/dist' : 'legacy public'}) at http://127.0.0.1:9090`);
+  });
+}

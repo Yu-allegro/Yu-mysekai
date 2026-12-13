@@ -174,6 +174,20 @@ describe('computeVisitorPlacementPlan', () => {
     expect(pairPlan.unmatchedTalks.map((t) => t.id)).toEqual([4]);
   });
 
+  it('breaks ties by ID, drops shared talks once and leaves the snapshot reusable', () => {
+    const snap = computeProgressSnapshot({ ...visitorCatalog, talkGroups: [
+      { ...visitorCatalog.talkGroups[1], fixtureIds: [203, 202] },
+      { ...visitorCatalog.talkGroups[2], fixtureIds: [203] },
+      { ...visitorCatalog.talkGroups[3], fixtureIds: [202] },
+    ] }, visitorState);
+    for (let i = 0; i < 2; i++) {
+      const plan = computeVisitorPlacementPlan(snap, [1, 2]);
+      expect(plan.steps.map(s => [s.fixtureId, s.newTalkGroups.map(t => t.id)])).toEqual([
+        [202, [2, 4]], [203, [3]],
+      ]);
+    }
+  });
+
   it('includes blueprint_only fixtures when scope is craftable and respects includeLocked', () => {
     const snap = computeProgressSnapshot(visitorCatalog, visitorState);
     const craftablePlan = computeVisitorPlacementPlan(snap, [1, 2, 21], {

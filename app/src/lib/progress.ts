@@ -1101,7 +1101,6 @@ export function computeVisitorPlacementPlan(
   }
 
   const remaining = new Set(uncoveredTalks.map((t) => t.id));
-  const usedFixtures = new Set<number>();
   const steps: VisitorPlanStep[] = [];
   let newlyCoveredCount = 0;
 
@@ -1114,25 +1113,32 @@ export function computeVisitorPlacementPlan(
     let bestCharCount = -1;
 
     for (const cand of candidates.values()) {
-      if (usedFixtures.has(cand.fixtureId)) continue;
-      const newTalks: EnrichedTalkGroup[] = [];
-      for (const tg of cand.talksById.values()) {
-        if (remaining.has(tg.id)) newTalks.push(tg);
+      if (cand.talksById.size < bestNewTalks.length) continue;
+      // Discard covered groups in place. Surviving entries retain catalog order.
+      for (const id of cand.talksById.keys()) {
+        if (!remaining.has(id)) cand.talksById.delete(id);
       }
-      if (newTalks.length === 0) continue;
+      const count = cand.talksById.size;
+      if (!count) {
+        candidates.delete(cand.fixtureId);
+        continue;
+      }
+      if (count < bestNewTalks.length) continue;
 
-      const unlocked = newTalks.filter((t) => t.status === 'unlocked_unread').length;
       const priority = OWNERSHIP_PRIORITY[cand.status];
-      const multi = newTalks.filter((t) => t.characters.length >= 2).length;
+      let unlocked = 0;
+      let multi = 0;
       const charIds = new Set<number>();
-      for (const t of newTalks) {
+      for (const t of cand.talksById.values()) {
+        if (t.status === 'unlocked_unread') unlocked++;
+        if (t.characters.length >= 2) multi++;
         for (const c of t.characters) charIds.add(c.characterUnitId);
       }
       const charCount = charIds.size;
 
       let better = false;
-      if (!bestCand || newTalks.length !== bestNewTalks.length) {
-        better = newTalks.length > bestNewTalks.length;
+      if (!bestCand || count !== bestNewTalks.length) {
+        better = count > bestNewTalks.length;
       } else if (unlocked !== bestUnlocked) {
         better = unlocked > bestUnlocked;
       } else if (priority !== bestPriority) {
@@ -1147,7 +1153,7 @@ export function computeVisitorPlacementPlan(
 
       if (better) {
         bestCand = cand;
-        bestNewTalks = newTalks;
+        bestNewTalks = [...cand.talksById.values()];
         bestUnlocked = unlocked;
         bestPriority = priority;
         bestMulti = multi;
@@ -1157,7 +1163,7 @@ export function computeVisitorPlacementPlan(
 
     if (!bestCand || bestNewTalks.length === 0) break;
 
-    usedFixtures.add(bestCand.fixtureId);
+    candidates.delete(bestCand.fixtureId);
     for (const t of bestNewTalks) remaining.delete(t.id);
     newlyCoveredCount += bestNewTalks.length;
 

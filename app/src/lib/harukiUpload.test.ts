@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { describe, expect, it, vi } from 'vitest';
 import {
   base64ToBytes,
@@ -5,6 +6,7 @@ import {
   buildHarukiUploadUrl,
   bytesToBase64,
   HARUKI_CHUNK_SIZE,
+  interpretHarukiResponse,
   parseUidFromMeta,
   resolveSuiteUid,
   sha256Hex,
@@ -13,6 +15,8 @@ import {
   type ChunkPostRequest,
 } from './harukiUpload';
 
+const desktop = createRequire(import.meta.url)('../../electron/harukiUpload.cjs');
+
 describe('harukiUpload', () => {
   it('parses UID from suite-meta.txt and falls back cleanly', () => {
     const meta = '抓取时间: 2026-12-07 20:00:00\n文件大小: 1.50 MB\n游戏 UID: 1000000000000000001\n';
@@ -20,6 +24,8 @@ describe('harukiUpload', () => {
     expect(resolveSuiteUid(meta, '111')).toBe('1000000000000000001');
     expect(resolveSuiteUid('无UID信息', ' 1000000000000000001 ')).toBe('1000000000000000001');
     expect(resolveSuiteUid('', 'abc')).toBeNull();
+    expect(desktop.parseUidFromMeta(meta)).toBe(parseUidFromMeta(meta));
+    expect(desktop.resolveSuiteUid('', ' 123456 ')).toBe(resolveSuiteUid('', ' 123456 '));
   });
 
   it('builds Haruki URLs cleanly', () => {
@@ -188,5 +194,49 @@ describe('harukiUpload', () => {
     expect(attempt).toBe(2);
     expect(sleepCalls).toEqual([2000]);
     expect(retried.result.status).toBe('uploaded');
+  });
+});
+
+describe('Haruki desktop and mobile contract', () => {
+  it.each([
+    [200, 'not JSON', false, 'uploaded'],
+    [200, 'not JSON', true, 'uploaded'],
+    [200, '{"updatedData":{"upload_result":"skipped"}}', true, 'skipped'],
+    [202, '', true, 'accepted'],
+    [202, '', false, 'error'],
+    [401, '', true, 'error'],
+    [403, '', true, 'error'],
+    [413, '', true, 'error'],
+    [429, '', true, 'error'],
+    [503, '{"message":"try later"}', true, 'error'],
+  ] as const)('HTTP %i (%s, final=%s) yields %s', (status, body, final, expected) => {
+    const mobile = interpretHarukiResponse(status, body, final);
+    expect(mobile.status).toBe(expected);
+    expect(desktop.interpretHarukiResponse(status, body, final)).toEqual(mobile);
+  });
+
+  it.each([
+    [1500, '1', [1000, 1000, 1000]],
+    [1500, '3', [3000, 3000, 3000]],
+    [1500, '4', []],
+    [HARUKI_CHUNK_SIZE + 1, '1', []],
+  ] as const)('limits 429 retries for %i bytes and Retry-After %s', async (size, retryAfter, delays) => {
+    const postChunk = vi.fn(async (_request: ChunkPostRequest) => ({
+      status: 429, bodyText: '', retryAfter, headers: { 'Retry-After': retryAfter },
+    }));
+    const sleep = vi.fn(async (_ms: number) => {});
+    const opts = { bytes: new Uint8Array(size), uid: '123456', uploadCode: 'test /1', uploadId: 'fixed', postChunk, sleep };
+    const { result, nextState } = await uploadSuiteBytes(opts);
+    expect(result.status).toBe('error');
+    expect(nextState).toBeUndefined();
+    expect(sleep.mock.calls.flat()).toEqual(delays);
+    expect(postChunk).toHaveBeenCalledTimes(delays.length + 1);
+    const requests = () => postChunk.mock.calls.map(([{ url, headers, body }]) => ({ url, headers, size: body.length }));
+    const mobile = requests();
+    postChunk.mockClear();
+    sleep.mockClear();
+    expect(await desktop.uploadSuiteToHaruki(opts)).toEqual(result);
+    expect(requests()).toEqual(mobile);
+    expect(sleep.mock.calls.flat()).toEqual(delays);
   });
 });
