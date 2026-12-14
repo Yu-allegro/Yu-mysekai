@@ -6,8 +6,6 @@ import {
   CheckCircle2,
   CloudDownload,
   Compass,
-  Eye,
-  EyeOff,
   FileJson,
   KeyRound,
   MapPin,
@@ -19,8 +17,14 @@ import {
 } from 'lucide-react';
 import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
+import { CharacterChip, ServerAuthInputs, TokenImportBox } from './ui';
 import { useApp } from '../context/AppContext';
-import { decodeConfigToken, parseServerJsonObject } from '../lib/configImport';
+import {
+  decodeConfigToken,
+  mergeImportedConfig,
+  parseServerJsonObject,
+  type ImportedServerConfig,
+} from '../lib/configImport';
 import { DEFAULT_SERVER_URL, platformAPI } from '../lib/platform';
 import { formatStateTimeFull } from '../lib/timeFormat';
 import { useIsNarrow } from '../lib/useIsNarrow';
@@ -59,13 +63,11 @@ export function OnboardingModal() {
   const [serverUrl, setServerUrl] = useState(config.serverUrl || DEFAULT_SERVER_URL);
   const [username, setUsername] = useState(config.username || '');
   const [password, setPassword] = useState(config.password || '');
-  const [showPwd, setShowPwd] = useState(false);
   const [importNotice, setImportNotice] = useState('');
   const [cfgNotice, setCfgNotice] = useState('');
   const [showTokenBox, setShowTokenBox] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
   const isNarrow = useIsNarrow();
-  const configFileInputRef = useRef<HTMLInputElement>(null);
   const dataFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -109,6 +111,16 @@ export function OnboardingModal() {
     }
   };
 
+  const applyImported = async (imported: ImportedServerConfig, notice: string) => {
+    const next = mergeImportedConfig({ ...config, serverUrl, username, password }, imported);
+    setServerUrl(next.serverUrl);
+    setUsername(next.username);
+    setPassword(next.password);
+    await saveConfig(next);
+    setShowTokenBox(false);
+    setCfgNotice(notice);
+  };
+
   const handleImportServerJson = async () => {
     setCfgNotice('');
     const res = await platformAPI.importServerJson();
@@ -117,54 +129,34 @@ export function OnboardingModal() {
       setCfgNotice(res.error || '读取服务器配置文件失败');
       return;
     }
-    const nextUrl = res.serverUrl || serverUrl;
-    const nextUser = res.username || username;
-    const nextPwd = res.password || password;
-    setServerUrl(nextUrl);
-    setUsername(nextUser);
-    setPassword(nextPwd);
-    await saveConfig({ ...config, serverUrl: nextUrl, username: nextUser, password: nextPwd });
-    setCfgNotice('已自动填入服务器连接信息，点击「保存并立即同步」即可获取数据！');
+    await applyImported(
+      { serverUrl: res.serverUrl, username: res.username, password: res.password },
+      '已自动填入服务器连接信息，点击「保存并立即同步」即可获取数据！',
+    );
   };
 
   const handleApplyToken = async () => {
     setCfgNotice('');
     try {
-      const imported = decodeConfigToken(tokenInput);
-      const nextUrl = imported.serverUrl || serverUrl;
-      const nextUser = imported.username ?? username;
-      const nextPwd = imported.password ?? password;
-      setServerUrl(nextUrl);
-      setUsername(nextUser);
-      setPassword(nextPwd);
-      await saveConfig({ ...config, serverUrl: nextUrl, username: nextUser, password: nextPwd });
+      await applyImported(
+        decodeConfigToken(tokenInput),
+        '已填入连接口令中的服务器信息，点击「保存并立即同步」即可！',
+      );
       setTokenInput('');
-      setShowTokenBox(false);
-      setCfgNotice('已填入连接口令中的服务器信息，点击「保存并立即同步」即可！');
     } catch (err) {
       setCfgNotice(err instanceof Error ? err.message : String(err));
     }
   };
 
-  const handlePickConfigFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handlePickConfigFile = async (file: File) => {
     setCfgNotice('');
     try {
-      const imported = parseServerJsonObject(JSON.parse(await file.text()));
-      const nextUrl = imported.serverUrl || serverUrl;
-      const nextUser = imported.username ?? username;
-      const nextPwd = imported.password ?? password;
-      setServerUrl(nextUrl);
-      setUsername(nextUser);
-      setPassword(nextPwd);
-      await saveConfig({ ...config, serverUrl: nextUrl, username: nextUser, password: nextPwd });
-      setShowTokenBox(false);
-      setCfgNotice(`已从 ${file.name} 填入连接信息，点击「保存并立即同步」即可！`);
+      await applyImported(
+        parseServerJsonObject(JSON.parse(await file.text())),
+        `已从 ${file.name} 填入连接信息，点击「保存并立即同步」即可！`,
+      );
     } catch (err) {
       setCfgNotice(err instanceof Error ? err.message : String(err));
-    } finally {
-      e.target.value = '';
     }
   };
 
@@ -246,35 +238,31 @@ export function OnboardingModal() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="lg-tile rounded-[16px] p-4 space-y-2">
-                  <span className="w-8 h-8 rounded-[10px] bg-[var(--lg-surface)] text-[var(--lg-ink)] flex items-center justify-center">
-                    <MapPin className="w-4 h-4" />
-                  </span>
-                  <div className="text-sm font-semibold">资源地图点位</div>
-                  <p className="text-xs text-[var(--lg-titanium)] leading-relaxed">
-                    覆盖 4 张烤森采集地图，支持滚轮/双指缩放、材料高亮搜索与采集点掉落详情查看。
-                  </p>
-                </div>
-
-                <div className="lg-tile rounded-[16px] p-4 space-y-2">
-                  <span className="w-8 h-8 rounded-[10px] bg-[var(--lg-surface)] text-[var(--lg-ink)] flex items-center justify-center">
-                    <Armchair className="w-4 h-4" />
-                  </span>
-                  <div className="text-sm font-semibold">对话与家具检查</div>
-                  <p className="text-xs text-[var(--lg-titanium)] leading-relaxed">
-                    自动区分「已摆放 / 已制作未摆 / 仅蓝图 / 未持有」，并排行推荐优先摆放家具触发新对话。
-                  </p>
-                </div>
-
-                <div className="lg-tile rounded-[16px] p-4 space-y-2">
-                  <span className="w-8 h-8 rounded-[10px] bg-[var(--lg-surface)] text-[var(--lg-ink)] flex items-center justify-center">
-                    <Sparkles className="w-4 h-4" />
-                  </span>
-                  <div className="text-sm font-semibold">一键同步与在线更新</div>
-                  <p className="text-xs text-[var(--lg-titanium)] leading-relaxed">
-                    应用内一键获取最新进度并离线保存；支持 26 位角色主题色，功能与资料可免重装在线更新。
-                  </p>
-                </div>
+                {[
+                  {
+                    Icon: MapPin,
+                    title: '资源地图点位',
+                    desc: '覆盖 4 张烤森采集地图，支持滚轮/双指缩放、材料高亮搜索与采集点掉落详情查看。',
+                  },
+                  {
+                    Icon: Armchair,
+                    title: '对话与家具检查',
+                    desc: '自动区分「已摆放 / 已制作未摆 / 仅蓝图 / 未持有」，并排行推荐优先摆放家具触发新对话。',
+                  },
+                  {
+                    Icon: Sparkles,
+                    title: '一键同步与在线更新',
+                    desc: '应用内一键获取最新进度并离线保存；支持 26 位角色主题色，功能与资料可免重装在线更新。',
+                  },
+                ].map(({ Icon, title, desc }) => (
+                  <div key={title} className="lg-tile rounded-[16px] p-4 space-y-2">
+                    <span className="w-8 h-8 rounded-[10px] bg-[var(--lg-surface)] text-[var(--lg-ink)] flex items-center justify-center">
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    <div className="text-sm font-semibold">{title}</div>
+                    <p className="text-xs text-[var(--lg-titanium)] leading-relaxed">{desc}</p>
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -317,40 +305,15 @@ export function OnboardingModal() {
                 </div>
 
                 {showTokenBox && (
-                  <div className="rounded-[12px] p-2.5 bg-[var(--lg-surface)] border border-[var(--lg-hair)] space-y-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        type="text"
-                        value={tokenInput}
-                        onChange={(e) => setTokenInput(e.target.value)}
-                        placeholder="粘贴从电脑端「复制连接口令」得到的文本"
-                        className="flex-1 min-w-[180px] h-8 px-3 rounded-full lg-tile border border-transparent outline-none focus:border-[var(--lg-hair)]"
-                      />
-                      <GlassButton
-                        size="sm"
-                        material="tinted"
-                        onClick={() => void handleApplyToken()}
-                        className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
-                      >
-                        填入配置
-                      </GlassButton>
-                      <input
-                        ref={configFileInputRef}
-                        type="file"
-                        accept=".json"
-                        onChange={handlePickConfigFile}
-                        className="hidden"
-                      />
-                      <GlassButton
-                        size="sm"
-                        material="tinted"
-                        onClick={() => configFileInputRef.current?.click()}
-                        className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
-                      >
-                        选配置文件 (.json)
-                      </GlassButton>
-                    </div>
-                  </div>
+                  <TokenImportBox
+                    compact
+                    tokenInput={tokenInput}
+                    onTokenInputChange={setTokenInput}
+                    onApplyToken={() => void handleApplyToken()}
+                    onPickConfigJson={(f) => void handlePickConfigFile(f)}
+                    placeholder="粘贴从电脑端「复制连接口令」得到的文本"
+                    fileLabel="选配置文件 (.json)"
+                  />
                 )}
 
                 {cfgNotice && (
@@ -358,46 +321,17 @@ export function OnboardingModal() {
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                  <label className="block sm:col-span-2">
-                    <span className="font-medium text-[var(--lg-titanium)]">服务器地址</span>
-                    <input
-                      type="url"
-                      value={serverUrl}
-                      onChange={(e) => setServerUrl(e.target.value)}
-                      placeholder="例如 http://192.168.1.10:8000"
-                      className="mt-1 w-full h-9 px-3 rounded-[12px] bg-[var(--lg-surface)] border border-[var(--lg-hair)] outline-none focus:border-[var(--lg-ink)]/35"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="font-medium text-[var(--lg-titanium)]">同步账号</span>
-                    <input
-                      type="text"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder="填写服务器访问账号"
-                      className="mt-1 w-full h-9 px-3 rounded-[12px] bg-[var(--lg-surface)] border border-[var(--lg-hair)] outline-none focus:border-[var(--lg-ink)]/35"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="font-medium text-[var(--lg-titanium)]">同步密码</span>
-                    <div className="relative mt-1">
-                      <input
-                        type={showPwd ? 'text' : 'password'}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="填写访问密码（仅保存在本机）"
-                        className="w-full h-9 pl-3 pr-9 rounded-[12px] bg-[var(--lg-surface)] border border-[var(--lg-hair)] outline-none focus:border-[var(--lg-ink)]/35"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPwd((v) => !v)}
-                        aria-label="切换密码显示"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--lg-titanium)] cursor-pointer"
-                      >
-                        {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </label>
+                  <ServerAuthInputs
+                    compact
+                    serverUrl={serverUrl}
+                    username={username}
+                    password={password}
+                    onChange={(patch) => {
+                      if (patch.serverUrl !== undefined) setServerUrl(patch.serverUrl);
+                      if (patch.username !== undefined) setUsername(patch.username);
+                      if (patch.password !== undefined) setPassword(patch.password);
+                    }}
+                  />
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -508,17 +442,18 @@ export function OnboardingModal() {
                         key={seed.id}
                         type="button"
                         onClick={() => setThemeSeed(seed.id)}
-                        className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs lg-interactive cursor-pointer border ${
+                        className={`rounded-full text-xs lg-interactive cursor-pointer border ${
                           active
                             ? 'bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)] border-[var(--lg-accent-ring)] font-semibold'
                             : 'bg-[var(--lg-surface)] border-[var(--lg-hair)] font-medium text-[var(--lg-ink)]'
                         }`}
                       >
-                        <span
-                          className="w-3.5 h-3.5 rounded-full ring-1 ring-black/15"
-                          style={{ backgroundColor: seed.color }}
+                        <CharacterChip
+                          name={seed.name}
+                          colorCode={seed.color}
+                          dotSize="w-3.5 h-3.5 ring-1 ring-black/15"
+                          className="px-3 py-1.5"
                         />
-                        <span>{seed.name}</span>
                       </button>
                     );
                   })}

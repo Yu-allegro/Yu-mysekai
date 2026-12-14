@@ -86,6 +86,26 @@ function base64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
+export function mergeImportedConfig(
+  base: AppConfig,
+  imported: ImportedServerConfig,
+): AppConfig {
+  return {
+    ...base,
+    ...(imported.serverUrl ? { serverUrl: imported.serverUrl } : {}),
+    ...(imported.username !== undefined ? { username: imported.username } : {}),
+    ...(imported.password !== undefined ? { password: imported.password } : {}),
+    ...(imported.updateManifestUrl ? { updateManifestUrl: imported.updateManifestUrl } : {}),
+    ...(imported.harukiUid !== undefined ? { harukiUid: imported.harukiUid } : {}),
+    ...(imported.harukiAutoUpload !== undefined
+      ? { harukiAutoUpload: imported.harukiAutoUpload }
+      : {}),
+    ...(imported.harukiUploadCode !== undefined
+      ? { harukiUploadCode: imported.harukiUploadCode }
+      : {}),
+  };
+}
+
 export function encodeConfigToken(
   cfg: Pick<
     AppConfig,

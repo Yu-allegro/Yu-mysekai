@@ -5,7 +5,6 @@ import {
   Minus,
   Plus,
   RotateCcw,
-  Search,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -16,6 +15,7 @@ import {
   GlassButtonGroupSeparator,
 } from '@/components/liquid-glass/glass-button-group';
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
+import { onActivateKey, SearchPillInput } from '../components/ui';
 import { useApp } from '../context/AppContext';
 import { assetUrl } from '../lib/platform';
 import { useIsNarrow } from '../lib/useIsNarrow';
@@ -36,84 +36,67 @@ import {
   TYPE_CN,
   TYPE_EMOJI,
 } from '../lib/mapData';
-import type { HarvestFixtureNode, HarvestSiteId } from '../types/mysekai';
+import type { HarvestDropNode, HarvestFixtureNode, HarvestSiteId } from '../types/mysekai';
+
+const FIXTURE_SVG_PATHS: Record<string, React.ReactNode> = {
+  wood: (
+    <>
+      <path d="M12 3v18M6 9l6-6 6 6M4 14l8-8 8 8" />
+      <path d="M6 21h12" />
+    </>
+  ),
+  mineral: (
+    <>
+      <path d="m12 3 7 5-3 11H8L5 8l7-5Z" />
+      <path d="m5 8 7 5 7-5M12 13v6" />
+    </>
+  ),
+  plant: (
+    <>
+      <path d="M12 21V10" />
+      <path d="M12 14C7 14 5 11 5 6c5 0 7 3 7 8ZM12 11c0-4 2-7 7-7 0 5-2 8-7 8" />
+    </>
+  ),
+  birthday_plant: (
+    <>
+      <circle cx="12" cy="9" r="2.5" />
+      <path d="M12 6.5a2.5 2.5 0 1 1 2.2-3.7M14.5 9a2.5 2.5 0 1 1 1.7 4M12 11.5a2.5 2.5 0 1 1-4.3 1.2M9.5 9a2.5 2.5 0 1 1-1.7-4" />
+      <path d="M12 12v9M9 18c1.5 0 3-1 3-2.5M15 18c-1.5 0-3-1-3-2.5" />
+    </>
+  ),
+  toolbox: <path d="M4 9h16v10H4zM9 9V7h6v2M4 13h16M10 13h4" />,
+  treasure_box_transport: <path d="M4 9h16v11H4zM3 6h18v3H3zM12 6v14" />,
+  treasure_box_fixed: <path d="M4 9h16v11H4zM3 6h18v3H3zM12 6v14" />,
+  driftage: <path d="M3 15c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2M5 18c2 0 2-2 4-2s2 2 4 2 2-2 4-2" />,
+  tone: (
+    <>
+      <path d="M9 18V6l9-2v12" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="15" cy="16" r="3" />
+    </>
+  ),
+};
 
 function FixtureSvgIcon({ type, className = 'w-4 h-4' }: { type: string; className?: string }) {
-  const props = {
-    className,
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.9,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    'aria-hidden': true,
-  };
-  switch (type) {
-    case 'wood':
-      return (
-        <svg {...props}>
-          <path d="M12 3v18M6 9l6-6 6 6M4 14l8-8 8 8" />
-          <path d="M6 21h12" />
-        </svg>
-      );
-    case 'mineral':
-      return (
-        <svg {...props}>
-          <path d="m12 3 7 5-3 11H8L5 8l7-5Z" />
-          <path d="m5 8 7 5 7-5M12 13v6" />
-        </svg>
-      );
-    case 'plant':
-      return (
-        <svg {...props}>
-          <path d="M12 21V10" />
-          <path d="M12 14C7 14 5 11 5 6c5 0 7 3 7 8ZM12 11c0-4 2-7 7-7 0 5-2 8-7 8" />
-        </svg>
-      );
-    case 'birthday_plant':
-      return (
-        <svg {...props}>
-          <circle cx="12" cy="9" r="2.5" />
-          <path d="M12 6.5a2.5 2.5 0 1 1 2.2-3.7M14.5 9a2.5 2.5 0 1 1 1.7 4M12 11.5a2.5 2.5 0 1 1-4.3 1.2M9.5 9a2.5 2.5 0 1 1-1.7-4" />
-          <path d="M12 12v9M9 18c1.5 0 3-1 3-2.5M15 18c-1.5 0-3-1-3-2.5" />
-        </svg>
-      );
-    case 'toolbox':
-      return (
-        <svg {...props}>
-          <path d="M4 9h16v10H4zM9 9V7h6v2M4 13h16M10 13h4" />
-        </svg>
-      );
-    case 'treasure_box_transport':
-    case 'treasure_box_fixed':
-      return (
-        <svg {...props}>
-          <path d="M4 9h16v11H4zM3 6h18v3H3zM12 6v14" />
-        </svg>
-      );
-    case 'driftage':
-      return (
-        <svg {...props}>
-          <path d="M3 15c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2M5 18c2 0 2-2 4-2s2 2 4 2 2-2 4-2" />
-        </svg>
-      );
-    case 'tone':
-      return (
-        <svg {...props}>
-          <path d="M9 18V6l9-2v12" />
-          <circle cx="6" cy="18" r="3" />
-          <circle cx="15" cy="16" r="3" />
-        </svg>
-      );
-    default:
-      return (
-        <svg {...props}>
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {FIXTURE_SVG_PATHS[type] ?? (
+        <>
           <circle cx="12" cy="12" r="7" />
           <path d="M12 8v4l2 2" />
-        </svg>
-      );
-  }
+        </>
+      )}
+    </svg>
+  );
 }
 
 export function MapView() {
@@ -134,6 +117,7 @@ export function MapView() {
 
   const [background, setBackground] = useState<{ site: HarvestSiteId; w: number; h: number } | null>(null);
   const viewRef = useRef<HTMLDivElement | null>(null);
+  const [viewSize, setViewSize] = useState({ w: 1280, h: 900 });
   const [tf, setTf] = useState({ scale: 1, fitScale: 1, tx: 0, ty: 0 });
   const tfRef = useRef(tf);
   tfRef.current = tf;
@@ -145,17 +129,30 @@ export function MapView() {
 
   const siteMap = useMemo(() => getMapForSite(mysekai, site), [mysekai, site]);
   const fixtures = siteMap?.userMysekaiSiteHarvestFixtures || [];
-  const fixturePositions = useMemo(
-    () => new Set(fixtures.map(f => `${f.positionX},${f.positionZ}`)),
-    [fixtures],
-  );
   const drops = siteMap?.userMysekaiSiteHarvestResourceDrops || [];
+  const selectedMatSet = useMemo(() => new Set(selectedMats), [selectedMats]);
+
+  const { fixturePositions, dropsByPos } = useMemo(() => {
+    const fPos = new Set<string>();
+    for (let i = 0; i < fixtures.length; i++) {
+      fPos.add(`${fixtures[i].positionX},${fixtures[i].positionZ}`);
+    }
+    const dPos = new Map<string, HarvestDropNode[]>();
+    for (let i = 0; i < drops.length; i++) {
+      const d = drops[i];
+      const pk = `${d.positionX},${d.positionZ}`;
+      let list = dPos.get(pk);
+      if (!list) dPos.set(pk, (list = []));
+      list.push(d);
+    }
+    return { fixturePositions: fPos, dropsByPos: dPos };
+  }, [fixtures, drops]);
+
   const summary = useMemo(
     () => summarizeSite(master, mysekai, site, selectedMats),
     [master, mysekai, site, selectedMats],
   );
 
-  // World dimensions & coordinate mapper
   const worldGeom = useMemo(() => {
     if (background?.site === site && background.w > 0) {
       const cal = BG_CAL[site];
@@ -180,11 +177,29 @@ export function MapView() {
     };
   }, [background, master, site]);
 
+  const indexedFixtures = useMemo(
+    () =>
+      fixtures.map((f, idx) => {
+        const fType = getFixtureType(master, f);
+        return {
+          key: `fix-${f.positionX}-${f.positionZ}-${idx}`,
+          f,
+          posKey: `${f.positionX},${f.positionZ}`,
+          wx: worldGeom.mapX(f.positionX, f.positionZ),
+          wy: worldGeom.mapY(f.positionX, f.positionZ),
+          fType,
+          fName: TYPE_CN[fType] || '采集点',
+        };
+      }),
+    [fixtures, master, worldGeom],
+  );
+
   const resetCamera = useCallback(() => {
     const view = viewRef.current;
     if (!view) return;
     const vw = view.clientWidth || 900;
     const vh = view.clientHeight || 600;
+    setViewSize({ w: vw, h: vh });
     const fit = Math.min(vw / worldGeom.w, vh / worldGeom.h) * 0.92;
     setTf({
       scale: fit,
@@ -199,12 +214,10 @@ export function MapView() {
   }, [resetCamera]);
 
   useEffect(() => {
-    const onResize = () => resetCamera();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    window.addEventListener('resize', resetCamera);
+    return () => window.removeEventListener('resize', resetCamera);
   }, [resetCamera]);
 
-  // Escape key closes inspector
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setInspectedPoint(null);
@@ -213,30 +226,11 @@ export function MapView() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Wheel zoom around cursor
-  const handleWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
+  const zoomAt = useCallback((factor: number, ax?: number, ay?: number) => {
     const view = viewRef.current;
     if (!view) return;
-    const rect = view.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    const cur = tfRef.current;
-    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-    const ns = Math.max(cur.fitScale * 0.5, Math.min(cur.fitScale * 8, cur.scale * factor));
-    const ratio = ns / cur.scale;
-    setTf({
-      ...cur,
-      scale: ns,
-      tx: mx - (mx - cur.tx) * ratio,
-      ty: my - (my - cur.ty) * ratio,
-    });
-  }, []);
-
-  const zoomBy = useCallback((factor: number) => {
-    const view = viewRef.current;
-    if (!view) return;
-    const cx = view.clientWidth / 2;
-    const cy = view.clientHeight / 2;
+    const cx = ax ?? view.clientWidth / 2;
+    const cy = ay ?? view.clientHeight / 2;
     const cur = tfRef.current;
     const ns = Math.max(cur.fitScale * 0.5, Math.min(cur.fitScale * 8, cur.scale * factor));
     const ratio = ns / cur.scale;
@@ -248,7 +242,16 @@ export function MapView() {
     });
   }, []);
 
-  // Pointer pan + pinch-to-zoom
+  const handleWheel = useCallback(
+    (e: React.WheelEvent<HTMLDivElement>) => {
+      const view = viewRef.current;
+      if (!view) return;
+      const rect = view.getBoundingClientRect();
+      zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - rect.left, e.clientY - rect.top);
+    },
+    [zoomAt],
+  );
+
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const gestureRef = useRef<{
     tx: number;
@@ -298,11 +301,7 @@ export function MapView() {
     if (!g) return;
 
     if (pts.length === 1 && !g.pinchDist) {
-      setTf((prev) => ({
-        ...prev,
-        tx: g.tx + (pts[0].x - g.startX),
-        ty: g.ty + (pts[0].y - g.startY),
-      }));
+      setTf((prev) => ({ ...prev, tx: g.tx + (pts[0].x - g.startX), ty: g.ty + (pts[0].y - g.startY) }));
     } else if (pts.length === 2 && g.pinchDist && g.pinchCx != null && g.pinchCy != null) {
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
       const ns = Math.max(
@@ -341,41 +340,121 @@ export function MapView() {
   }, [summary.presentMaterials, matSearch]);
 
   const toggleMaterial = (key: string) => {
-    setSelectedMats((prev) =>
-      prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key],
-    );
+    setSelectedMats((prev) => (prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key]));
   };
 
-  // Point inspector aggregated drops
   const inspectedDrops = useMemo(() => {
     if (!inspectedPoint) return [];
-    const same = drops.filter(
-      (d) => d.positionX === inspectedPoint.x && d.positionZ === inspectedPoint.z,
-    );
-    const agg = new Map<
-      string,
-      { name: string; count: number; icon?: string; key: string }
-    >();
-    for (const d of same) {
+    const same = dropsByPos.get(`${inspectedPoint.x},${inspectedPoint.z}`) || [];
+    const agg = new Map<string, { name: string; count: number; icon?: string; key: string }>();
+    for (let i = 0; i < same.length; i++) {
+      const d = same[i];
       const k = resourceKey(d);
       const m = summary.materialByKey.get(k);
-      const cur = agg.get(k) || {
-        key: k,
-        name: m?.name || '未知材料',
-        count: 0,
-        icon: m?.iconAssetbundleName,
-      };
+      let cur = agg.get(k);
+      if (!cur) {
+        cur = { key: k, name: m?.name || '未知材料', count: 0, icon: m?.iconAssetbundleName };
+        agg.set(k, cur);
+      }
       cur.count += dropQuantity(d);
-      agg.set(k, cur);
     }
     return [...agg.values()];
-  }, [drops, inspectedPoint, summary.materialByKey]);
+  }, [dropsByPos, inspectedPoint, summary.materialByKey]);
 
   const fallbackTheme = SITE_THEME[site];
+  const pinWorldSize = Math.min(42, Math.max(isNarrow ? 24 : 29, 36 * tf.scale)) / tf.scale;
+  const invScale = 1 / Math.max(tf.scale, 1e-4);
+  const cullPad = pinWorldSize * 2;
+  const visMinX = -tf.tx * invScale - cullPad;
+  const visMaxX = (viewSize.w - tf.tx) * invScale + cullPad;
+  const visMinY = -tf.ty * invScale - cullPad;
+  const visMaxY = (viewSize.h - tf.ty) * invScale + cullPad;
+
+  const mapNodes: React.ReactNode[] = [];
+  const pushPin = (
+    key: string,
+    cls: string,
+    x: number,
+    z: number,
+    wx: number,
+    wy: number,
+    ariaLabel: string,
+    label: string,
+    icon: React.ReactNode,
+    fixture?: HarvestFixtureNode,
+    dataKind?: string,
+  ) => {
+    const open = () => setInspectedPoint(fixture ? { x, z, fixture } : { x, z });
+    mapNodes.push(
+      <div
+        key={key}
+        role="button"
+        tabIndex={0}
+        className={cls}
+        data-kind={dataKind}
+        aria-pressed={inspectedPoint?.x === x && inspectedPoint.z === z}
+        style={{ left: wx, top: wy }}
+        aria-label={ariaLabel}
+        onClick={(e) => {
+          e.stopPropagation();
+          open();
+        }}
+        onKeyDown={onActivateKey(open)}
+      >
+        {icon}
+        <span className="lbl">{label}</span>
+      </div>,
+    );
+  };
+  for (const [posKey, info] of Object.entries(summary.highDropsByPos)) {
+    if (fixturePositions.has(posKey)) continue;
+    const wx = worldGeom.mapX(info.x, info.z);
+    const wy = worldGeom.mapY(info.x, info.z);
+    if (wx < visMinX || wx > visMaxX || wy < visMinY || wy > visMaxY) continue;
+    const icn = info.mat?.iconAssetbundleName;
+    pushPin(
+      `drop-${posKey}`,
+      'map-node drop high',
+      info.x,
+      info.z,
+      wx,
+      wy,
+      `${info.mat?.name || '材料'} ×${info.count}，坐标 ${info.x}，${info.z}`,
+      info.mat?.name || '材料',
+      icn ? (
+        <img src={assetUrl(`icons/material/${icn}.png`)} alt="" className="object-contain" />
+      ) : (
+        <span>{TYPE_EMOJI[info.mat?.mysekaiMaterialType || ''] || '✦'}</span>
+      ),
+    );
+  }
+  for (let i = 0; i < indexedFixtures.length; i++) {
+    const { key, f, posKey, wx, wy, fType, fName } = indexedFixtures[i];
+    if (wx < visMinX || wx > visMaxX || wy < visMinY || wy > visMaxY) continue;
+    const highInfo = summary.highDropsByPos[posKey];
+    const isHigh = Boolean(highInfo);
+    const highIcon = highInfo?.mat?.iconAssetbundleName;
+    pushPin(
+      key,
+      `map-node fixture ${isHigh ? 'high' : ''}`,
+      f.positionX,
+      f.positionZ,
+      wx,
+      wy,
+      `查看${fName}，坐标 ${f.positionX}，${f.positionZ} 的掉落材料${isHigh ? `，${highInfo.mat?.name || '所选材料'}等共 ${highInfo.count} 份` : ''}`,
+      highInfo?.mat?.name || fName,
+      isHigh && highIcon ? (
+        <img src={assetUrl(`icons/material/${highIcon}.png`)} alt="" className="object-contain" />
+      ) : (
+        <FixtureSvgIcon type={fType} className="w-5 h-5" />
+      ),
+      f,
+      fType,
+    );
+  }
 
   return (
     <div className="relative h-full w-full overflow-hidden lg-air-bg">
-      {/* Full-bleed Map Canvas */}
       <div
         ref={viewRef}
         id="view"
@@ -388,15 +467,16 @@ export function MapView() {
       >
         <div
           id="world"
-          style={{
-            // Keep markers readable at fit zoom without scaling their map anchors.
-            '--pin-size': `${Math.min(42, Math.max(isNarrow ? 24 : 29, 36 * tf.scale)) / tf.scale}px`,
-            width: worldGeom.w,
-            height: worldGeom.h,
-            position: 'absolute',
-            transformOrigin: '0 0',
-            transform: `translate(${tf.tx}px, ${tf.ty}px) scale(${tf.scale})`,
-          } as React.CSSProperties}
+          style={
+            {
+              '--pin-size': `${pinWorldSize}px`,
+              width: worldGeom.w,
+              height: worldGeom.h,
+              position: 'absolute',
+              transformOrigin: '0 0',
+              transform: `translate(${tf.tx}px, ${tf.ty}px) scale(${tf.scale})`,
+            } as React.CSSProperties
+          }
         >
           <img
             key={site}
@@ -413,98 +493,12 @@ export function MapView() {
           {!worldGeom.hasBg && (
             <div
               className="absolute inset-0 rounded-xl"
-              style={{
-                background: `linear-gradient(135deg, ${fallbackTheme.bg1}, ${fallbackTheme.bg2})`,
-              }}
+              style={{ background: `linear-gradient(135deg, ${fallbackTheme.bg1}, ${fallbackTheme.bg2})` }}
             />
           )}
 
-          {/* Highlighted standalone drop nodes */}
-          {Object.entries(summary.highDropsByPos).map(([posKey, info]) => {
-            if (fixturePositions.has(posKey)) return null;
-            const icn = info.mat?.iconAssetbundleName;
-            return (
-              <div
-                key={`drop-${posKey}`}
-                role="button"
-                tabIndex={0}
-                className="map-node drop high"
-                aria-pressed={inspectedPoint?.x === info.x && inspectedPoint.z === info.z}
-                style={{ left: worldGeom.mapX(info.x, info.z), top: worldGeom.mapY(info.x, info.z) }}
-                aria-label={`${info.mat?.name || '材料'} ×${info.count}，坐标 ${info.x}，${info.z}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setInspectedPoint({ x: info.x, z: info.z });
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setInspectedPoint({ x: info.x, z: info.z });
-                  }
-                }}
-              >
-                {icn ? (
-                  <img
-                    src={assetUrl(`icons/material/${icn}.png`)}
-                    alt=""
-                    className="object-contain"
-                  />
-                ) : (
-                  <span>{TYPE_EMOJI[info.mat?.mysekaiMaterialType || ''] || '✦'}</span>
-                )}
-                <span className="lbl">{info.mat?.name || '材料'}</span>
-              </div>
-            );
-          })}
+          {mapNodes}
 
-          {/* Harvest Fixture nodes */}
-          {fixtures.map((f, idx) => {
-            const posKey = `${f.positionX},${f.positionZ}`;
-            const highInfo = summary.highDropsByPos[posKey];
-            const isHigh = Boolean(highInfo);
-            const fType = getFixtureType(master, f);
-            const fName = TYPE_CN[fType] || '采集点';
-            const highIcon = highInfo?.mat?.iconAssetbundleName;
-
-            return (
-              <div
-                key={`fix-${f.positionX}-${f.positionZ}-${idx}`}
-                role="button"
-                tabIndex={0}
-                className={`map-node fixture ${isHigh ? 'high' : ''}`}
-                data-kind={fType}
-                aria-pressed={inspectedPoint?.x === f.positionX && inspectedPoint.z === f.positionZ}
-                style={{
-                  left: worldGeom.mapX(f.positionX, f.positionZ),
-                  top: worldGeom.mapY(f.positionX, f.positionZ),
-                }}
-                aria-label={`查看${fName}，坐标 ${f.positionX}，${f.positionZ} 的掉落材料${isHigh ? `，${highInfo.mat?.name || '所选材料'}等共 ${highInfo.count} 份` : ''}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setInspectedPoint({ x: f.positionX, z: f.positionZ, fixture: f });
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setInspectedPoint({ x: f.positionX, z: f.positionZ, fixture: f });
-                  }
-                }}
-              >
-                {isHigh && highIcon ? (
-                  <img
-                    src={assetUrl(`icons/material/${highIcon}.png`)}
-                    alt=""
-                    className="object-contain"
-                  />
-                ) : (
-                  <FixtureSvgIcon type={fType} className="w-5 h-5" />
-                )}
-                <span className="lbl">{highInfo?.mat?.name || fName}</span>
-              </div>
-            );
-          })}
-
-          {/* Calibration reference markers */}
           {worldGeom.hasBg &&
             showCalib &&
             (CALIB_MARKS[site] || []).map(([color, gx, gz]) => (
@@ -528,7 +522,6 @@ export function MapView() {
         </div>
       </div>
 
-      {/* Top Floating Site Switcher Capsule (sits neatly below floating header) */}
       <div className="absolute map-top-bar left-3 right-3 sm:left-5 sm:right-5 z-10 flex flex-wrap items-center gap-2 pointer-events-none">
         <div className="max-w-full pointer-events-auto">
           <GlassTabs
@@ -590,20 +583,16 @@ export function MapView() {
         </div>
       </div>
 
-      {/* Zoom Controls (bottom-left Liquid Glass button group) */}
-      <div
-        data-map-zoom="true"
-        className="absolute map-zoom-controls left-3 sm:left-5 z-10"
-      >
+      <div data-map-zoom="true" className="absolute map-zoom-controls left-3 sm:left-5 z-10">
         <GlassButtonGroup
           aria-label="地图缩放控制"
           size="md"
           className="bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white"
         >
-          <GlassButtonGroupItem onClick={() => zoomBy(1.25)} aria-label="放大地图" className="px-0">
+          <GlassButtonGroupItem onClick={() => zoomAt(1.25)} aria-label="放大地图" className="px-0">
             <Plus />
           </GlassButtonGroupItem>
-          <GlassButtonGroupItem onClick={() => zoomBy(1 / 1.25)} aria-label="缩小地图" className="px-0">
+          <GlassButtonGroupItem onClick={() => zoomAt(1 / 1.25)} aria-label="缩小地图" className="px-0">
             <Minus />
           </GlassButtonGroupItem>
           <GlassButtonGroupSeparator />
@@ -613,7 +602,6 @@ export function MapView() {
         </GlassButtonGroup>
       </div>
 
-      {/* Elevated Content Layer: Material Filter Drawer */}
       {drawerOpen && (
         <aside
           aria-label="材料筛选与站点统计"
@@ -621,12 +609,8 @@ export function MapView() {
         >
           <div className="flex items-center justify-between mb-3">
             <div>
-              <h2 className="text-base font-semibold leading-tight tracking-tight">
-                {SITE_NAMES[site]}
-              </h2>
-              <p className="text-[11px] text-[var(--lg-titanium)] mt-0.5">
-                点选材料即可在地图高亮点位
-              </p>
+              <h2 className="text-base font-semibold leading-tight tracking-tight">{SITE_NAMES[site]}</h2>
+              <p className="text-[11px] text-[var(--lg-titanium)] mt-0.5">点选材料即可在地图高亮点位</p>
             </div>
             <button
               type="button"
@@ -639,30 +623,17 @@ export function MapView() {
           </div>
 
           <div className="grid grid-cols-2 gap-2 mb-3">
-            <div className="lg-tile rounded-[14px] px-3 py-2">
-              <div className="text-lg font-semibold tabular-nums leading-tight">
-                {summary.dropsCount}
+            {[
+              ['掉落项总数', summary.dropsCount],
+              ['采集点数量', summary.fixturesCount],
+              ['材料种类', summary.uniqueResources],
+              ['含掉落位置', summary.uniquePoints],
+            ].map(([label, val]) => (
+              <div key={String(label)} className="lg-tile rounded-[14px] px-3 py-2">
+                <div className="text-lg font-semibold tabular-nums leading-tight">{val}</div>
+                <div className="text-[11px] text-[var(--lg-titanium)] mt-0.5">{label}</div>
               </div>
-              <div className="text-[11px] text-[var(--lg-titanium)] mt-0.5">掉落项总数</div>
-            </div>
-            <div className="lg-tile rounded-[14px] px-3 py-2">
-              <div className="text-lg font-semibold tabular-nums leading-tight">
-                {summary.fixturesCount}
-              </div>
-              <div className="text-[11px] text-[var(--lg-titanium)] mt-0.5">采集点数量</div>
-            </div>
-            <div className="lg-tile rounded-[14px] px-3 py-2">
-              <div className="text-lg font-semibold tabular-nums leading-tight">
-                {summary.uniqueResources}
-              </div>
-              <div className="text-[11px] text-[var(--lg-titanium)] mt-0.5">材料种类</div>
-            </div>
-            <div className="lg-tile rounded-[14px] px-3 py-2">
-              <div className="text-lg font-semibold tabular-nums leading-tight">
-                {summary.uniquePoints}
-              </div>
-              <div className="text-[11px] text-[var(--lg-titanium)] mt-0.5">含掉落位置</div>
-            </div>
+            ))}
           </div>
 
           {Object.keys(summary.typeCounts).length > 0 && (
@@ -674,27 +645,22 @@ export function MapView() {
                 >
                   <FixtureSvgIcon type={t} className="w-3 h-3 text-[var(--lg-ink)]" />
                   <span>{TYPE_CN[t] || t}</span>
-                  <strong className="text-[var(--lg-ink)] font-semibold tabular-nums">
-                    {count}
-                  </strong>
+                  <strong className="text-[var(--lg-ink)] font-semibold tabular-nums">{count}</strong>
                 </span>
               ))}
             </div>
           )}
 
           <div className="flex items-center gap-2 mb-2.5">
-            <div className="relative flex-1">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--lg-titanium-2)]" />
-              <input
-                id="materialSearch"
-                type="search"
-                value={matSearch}
-                onChange={(e) => setMatSearch(e.target.value)}
-                placeholder="搜索材料名称…"
-                aria-label="搜索材料"
-                className="w-full h-8 pl-8 pr-3 rounded-full text-xs lg-tile border border-transparent focus:bg-[var(--lg-surface)] focus:border-[var(--lg-hair)] outline-none transition"
-              />
-            </div>
+            <SearchPillInput
+              id="materialSearch"
+              value={matSearch}
+              onChange={setMatSearch}
+              placeholder="搜索材料名称…"
+              ariaLabel="搜索材料"
+              className="h-8 pl-8 pr-3 text-xs lg-tile border border-transparent focus:bg-[var(--lg-surface)] focus:border-[var(--lg-hair)] transition"
+              iconClassName="w-3.5 h-3.5 left-3"
+            />
             <GlassButton
               id="clearHighlights"
               size="sm"
@@ -715,9 +681,7 @@ export function MapView() {
                   <div>没有匹配的材料</div>
                 ) : (
                   <>
-                    <div className="font-semibold text-[var(--lg-ink)]">
-                      尚未导入烤森数据
-                    </div>
+                    <div className="font-semibold text-[var(--lg-ink)]">尚未导入烤森数据</div>
                     <div>完成服务器同步或导入本地数据文件后，即可在此高亮查找采集点</div>
                     <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                       <GlassButton
@@ -742,7 +706,7 @@ export function MapView() {
               </div>
             ) : (
               filteredMaterials.map((m) => {
-                const selected = selectedMats.includes(m.key);
+                const selected = selectedMatSet.has(m.key);
                 return (
                   <button
                     key={m.key}
@@ -791,8 +755,8 @@ export function MapView() {
                 const pts = [...(summary.selectedPoints.get(k) ?? [])];
                 return (
                   <div key={k} className="text-[11px] text-[var(--lg-titanium)] tabular-nums">
-                    <span className="font-semibold text-[var(--lg-ink)]">{m.name}</span> ·{' '}
-                    {pts.length} 点位：{pts.slice(0, 4).join(' ')}
+                    <span className="font-semibold text-[var(--lg-ink)]">{m.name}</span> · {pts.length}{' '}
+                    点位：{pts.slice(0, 4).join(' ')}
                     {pts.length > 4 ? '…' : ''}
                   </div>
                 );
@@ -802,7 +766,6 @@ export function MapView() {
         </aside>
       )}
 
-      {/* Elevated Content Dialog: Point Inspector */}
       {inspectedPoint && (
         <section
           role="dialog"
@@ -814,9 +777,7 @@ export function MapView() {
               <span className="w-9 h-9 rounded-[12px] lg-tile text-[var(--lg-ink)] flex items-center justify-center shrink-0">
                 <FixtureSvgIcon
                   type={
-                    inspectedPoint.fixture
-                      ? getFixtureType(master, inspectedPoint.fixture)
-                      : 'other'
+                    inspectedPoint.fixture ? getFixtureType(master, inspectedPoint.fixture) : 'other'
                   }
                   className="w-5 h-5"
                 />

@@ -37,7 +37,6 @@ export interface AffineCal {
   f: number;
 }
 
-// Preserved exact 3-point affine calibrations from public/index.html
 export const BG_CAL: Record<HarvestSiteId, AffineCal> = {
   5: { a: 0.0603, b: -33.3237, c: 958.8977, d: -33.1724, e: 0.0685, f: 500.4428 },
   6: { a: 20.539, b: 0.1748, c: 955.8642, d: 0.0421, e: -20.6465, f: 621.7887 },
@@ -118,29 +117,81 @@ export function dropQuantity(d: { quantity?: number }): number {
     : 1;
 }
 
-export function getAllMaterials(master: MasterData | null): KeyedMaterial[] {
-  const base: MasterMaterial[] = [
-    ...EVENT_MATERIALS,
-    ...(master?.mysekaiMaterials || []).map((m) => ({
+interface MasterMapIndex {
+  allMaterials: KeyedMaterial[];
+  materialByKey: Map<string, KeyedMaterial>;
+  fixtureTypeById: Map<number, string>;
+  siteLevelIdBySiteId: Map<number, number>;
+  siteLayoutByLevelId: Map<number, MasterSiteLayout>;
+}
+
+const masterIndexCache = new WeakMap<MasterData, MasterMapIndex>();
+
+function buildMasterMapIndex(master: MasterData | null): MasterMapIndex {
+  const allMaterials: KeyedMaterial[] = [];
+  const materialByKey = new Map<string, KeyedMaterial>();
+
+  for (const m of EVENT_MATERIALS) {
+    const item: KeyedMaterial = { ...m, key: resourceKey({ resourceType: m.resourceType, resourceId: m.id }) };
+    allMaterials.push(item);
+    if (!materialByKey.has(item.key)) materialByKey.set(item.key, item);
+  }
+  for (const m of master?.mysekaiMaterials || []) {
+    const item: KeyedMaterial = {
       ...m,
       resourceType: 'mysekai_material',
-    })),
-  ];
-  return base.map((m) => ({
-    ...m,
-    key: resourceKey({ resourceType: m.resourceType, resourceId: m.id }),
-  }));
+      key: resourceKey({ resourceType: 'mysekai_material', resourceId: m.id }),
+    };
+    allMaterials.push(item);
+    if (!materialByKey.has(item.key)) materialByKey.set(item.key, item);
+  }
+
+  const fixtureTypeById = new Map<number, string>();
+  for (const f of master?.mysekaiSiteHarvestFixtures || []) {
+    fixtureTypeById.set(f.id, f.mysekaiSiteHarvestFixtureType || 'other');
+  }
+
+  const siteLevelIdBySiteId = new Map<number, number>();
+  for (const lv of master?.mysekaiSiteLevels || []) {
+    if (!siteLevelIdBySiteId.has(lv.mysekaiSiteId)) {
+      siteLevelIdBySiteId.set(lv.mysekaiSiteId, lv.id);
+    }
+  }
+
+  const siteLayoutByLevelId = new Map<number, MasterSiteLayout>();
+  for (const lay of master?.mysekaiSiteLayouts || []) {
+    const cur = siteLayoutByLevelId.get(lay.mysekaiSiteLevelId);
+    if (!cur || (cur.mysekaiLayoutType !== 'floor' && lay.mysekaiLayoutType === 'floor')) {
+      siteLayoutByLevelId.set(lay.mysekaiSiteLevelId, lay);
+    }
+  }
+
+  return { allMaterials, materialByKey, fixtureTypeById, siteLevelIdBySiteId, siteLayoutByLevelId };
+}
+
+const EMPTY_MASTER_INDEX = buildMasterMapIndex(null);
+
+function getMasterMapIndex(master: MasterData | null): MasterMapIndex {
+  if (!master) return EMPTY_MASTER_INDEX;
+  let idx = masterIndexCache.get(master);
+  if (!idx) {
+    idx = buildMasterMapIndex(master);
+    masterIndexCache.set(master, idx);
+  }
+  return idx;
+}
+
+export function getAllMaterials(master: MasterData | null): KeyedMaterial[] {
+  return getMasterMapIndex(master).allMaterials;
 }
 
 export function getSiteLevelId(master: MasterData | null, siteId: number): number | null {
-  const found = (master?.mysekaiSiteLevels || []).find((y) => y.mysekaiSiteId === siteId);
-  return found ? found.id : null;
+  return getMasterMapIndex(master).siteLevelIdBySiteId.get(siteId) ?? null;
 }
 
 export function getSiteLayout(master: MasterData | null, levelId: number | null): MasterSiteLayout | null {
   if (levelId == null) return null;
-  const list = (master?.mysekaiSiteLayouts || []).filter((y) => y.mysekaiSiteLevelId === levelId);
-  return list.find((y) => y.mysekaiLayoutType === 'floor') || list[0] || null;
+  return getMasterMapIndex(master).siteLayoutByLevelId.get(levelId) ?? null;
 }
 
 export function getMapForSite(mysekai: MySekaiState | null, siteId: number): HarvestMapSite | null {
@@ -151,27 +202,21 @@ export function getMapForSite(mysekai: MySekaiState | null, siteId: number): Har
 
 export function getFixtureType(master: MasterData | null, f: HarvestFixtureNode): string {
   const id = f.mysekaiSiteHarvestFixtureId || f.mysekaiFixtureId;
-  const def = (master?.mysekaiSiteHarvestFixtures || []).find((x) => x.id === id);
-  return def?.mysekaiSiteHarvestFixtureType || 'other';
+  if (id == null) return 'other';
+  return getMasterMapIndex(master).fixtureTypeById.get(id) || 'other';
 }
 
+const MATERIAL_COLORS: Record<string, string> = {
+  wood: '#b9804b',
+  mineral: '#9eb1c7',
+  plant: '#e58cb6',
+  birthday_party: '#f48fb1',
+  junk: '#b0bec5',
+  toolbox: '#8fc7e7',
+};
+
 export function colorForMaterial(m: MasterMaterial | null): string {
-  switch (m?.mysekaiMaterialType) {
-    case 'wood':
-      return '#b9804b';
-    case 'mineral':
-      return '#9eb1c7';
-    case 'plant':
-      return '#e58cb6';
-    case 'birthday_party':
-      return '#f48fb1';
-    case 'junk':
-      return '#b0bec5';
-    case 'toolbox':
-      return '#8fc7e7';
-    default:
-      return '#87c8e8';
-  }
+  return (m?.mysekaiMaterialType && MATERIAL_COLORS[m.mysekaiMaterialType]) || '#87c8e8';
 }
 
 export interface SiteSummary {
@@ -187,46 +232,83 @@ export interface SiteSummary {
   highDropsByPos: Record<string, { x: number; z: number; mat: KeyedMaterial | null; count: number }>;
 }
 
-export function summarizeSite(
+interface DropPointAgg {
+  x: number;
+  z: number;
+  posKey: string;
+  label: string;
+  count: number;
+  firstOrder: number;
+}
+
+interface BaseSiteData {
+  dropsCount: number;
+  fixturesCount: number;
+  uniqueResources: number;
+  uniquePoints: number;
+  typeCounts: Record<string, number>;
+  materialCounts: Record<string, number>;
+  presentMaterials: Array<KeyedMaterial & { totalQuantity: number }>;
+  dropPointsByKey: Map<string, DropPointAgg[]>;
+}
+
+const baseSiteCache = new WeakMap<MySekaiState, WeakMap<MasterMapIndex, Map<HarvestSiteId, BaseSiteData>>>();
+
+function buildBaseSiteData(
   master: MasterData | null,
+  idx: MasterMapIndex,
   mysekai: MySekaiState | null,
   siteId: HarvestSiteId,
-  selectedKeys: string[],
-): SiteSummary {
+): BaseSiteData {
   const map = getMapForSite(mysekai, siteId);
   const fixtures = map?.userMysekaiSiteHarvestFixtures || [];
   const drops: HarvestDropNode[] = map?.userMysekaiSiteHarvestResourceDrops || [];
   const typeCounts: Record<string, number> = {};
-  for (const f of fixtures) {
-    const t = getFixtureType(master, f);
+  for (let i = 0; i < fixtures.length; i++) {
+    const t = getFixtureType(master, fixtures[i]);
     typeCounts[t] = (typeCounts[t] || 0) + 1;
   }
 
   const materialCounts: Record<string, number> = {};
   const uniquePointKeys = new Set<string>();
-  const mats = getAllMaterials(master);
-  const materialByKey = new Map<string, KeyedMaterial>();
-  for (const m of mats) if (!materialByKey.has(m.key)) materialByKey.set(m.key, m);
-  const selectedPoints = new Map(selectedKeys.map((key) => [key, new Set<string>()]));
-  const highDropsByPos: SiteSummary['highDropsByPos'] = {};
-  for (const d of drops) {
+  const dropPointsByKey = new Map<string, DropPointAgg[]>();
+  const pointAggByKeyAndPos = new Map<string, Map<string, DropPointAgg>>();
+
+  for (let i = 0; i < drops.length; i++) {
+    const d = drops[i];
     const k = resourceKey(d);
     const posKey = `${d.positionX},${d.positionZ}`;
     const quantity = dropQuantity(d);
     uniquePointKeys.add(posKey);
     materialCounts[k] = (materialCounts[k] || 0) + quantity;
-    const points = selectedPoints.get(k);
-    if (!points) continue;
-    points.add(`(${posKey})`);
-    const hit = highDropsByPos[posKey] ??= {
-      x: d.positionX, z: d.positionZ, mat: materialByKey.get(k) ?? null, count: 0,
-    };
-    hit.count += quantity;
+
+    let posMap = pointAggByKeyAndPos.get(k);
+    if (!posMap) {
+      posMap = new Map();
+      pointAggByKeyAndPos.set(k, posMap);
+    }
+    let agg = posMap.get(posKey);
+    if (!agg) {
+      agg = { x: d.positionX, z: d.positionZ, posKey, label: `(${posKey})`, count: 0, firstOrder: i };
+      posMap.set(posKey, agg);
+      let list = dropPointsByKey.get(k);
+      if (!list) {
+        list = [];
+        dropPointsByKey.set(k, list);
+      }
+      list.push(agg);
+    }
+    agg.count += quantity;
   }
 
-  const presentMaterials = mats
-    .filter((m) => materialCounts[m.key] > 0)
-    .map((m) => ({ ...m, totalQuantity: materialCounts[m.key] }));
+  const presentMaterials: Array<KeyedMaterial & { totalQuantity: number }> = [];
+  for (let i = 0; i < idx.allMaterials.length; i++) {
+    const m = idx.allMaterials[i];
+    const totalQuantity = materialCounts[m.key];
+    if (totalQuantity > 0) {
+      presentMaterials.push({ ...m, totalQuantity });
+    }
+  }
 
   return {
     dropsCount: drops.length,
@@ -236,7 +318,76 @@ export function summarizeSite(
     typeCounts,
     materialCounts,
     presentMaterials,
-    materialByKey,
+    dropPointsByKey,
+  };
+}
+
+export function summarizeSite(
+  master: MasterData | null,
+  mysekai: MySekaiState | null,
+  siteId: HarvestSiteId,
+  selectedKeys: string[],
+): SiteSummary {
+  const idx = getMasterMapIndex(master);
+  let base: BaseSiteData | undefined;
+
+  if (mysekai) {
+    let byMaster = baseSiteCache.get(mysekai);
+    if (!byMaster) {
+      byMaster = new WeakMap();
+      baseSiteCache.set(mysekai, byMaster);
+    }
+    let bySite = byMaster.get(idx);
+    if (!bySite) {
+      bySite = new Map();
+      byMaster.set(idx, bySite);
+    }
+    base = bySite.get(siteId);
+    if (!base) {
+      base = buildBaseSiteData(master, idx, mysekai, siteId);
+      bySite.set(siteId, base);
+    }
+  } else {
+    base = buildBaseSiteData(master, idx, null, siteId);
+  }
+
+  const selectedPoints = new Map<string, Set<string>>();
+  const highDropsByPos: SiteSummary['highDropsByPos'] = {};
+  const firstOrderByPos = new Map<string, number>();
+
+  for (let i = 0; i < selectedKeys.length; i++) {
+    const key = selectedKeys[i];
+    const ptsSet = new Set<string>();
+    selectedPoints.set(key, ptsSet);
+    const aggs = base.dropPointsByKey.get(key);
+    if (!aggs) continue;
+    const mat = idx.materialByKey.get(key) ?? null;
+    for (let j = 0; j < aggs.length; j++) {
+      const agg = aggs[j];
+      ptsSet.add(agg.label);
+      const hit = highDropsByPos[agg.posKey];
+      if (!hit) {
+        highDropsByPos[agg.posKey] = { x: agg.x, z: agg.z, mat, count: agg.count };
+        firstOrderByPos.set(agg.posKey, agg.firstOrder);
+      } else {
+        hit.count += agg.count;
+        if (agg.firstOrder < firstOrderByPos.get(agg.posKey)!) {
+          firstOrderByPos.set(agg.posKey, agg.firstOrder);
+          hit.mat = mat;
+        }
+      }
+    }
+  }
+
+  return {
+    dropsCount: base.dropsCount,
+    fixturesCount: base.fixturesCount,
+    uniqueResources: base.uniqueResources,
+    uniquePoints: base.uniquePoints,
+    typeCounts: base.typeCounts,
+    materialCounts: base.materialCounts,
+    presentMaterials: base.presentMaterials,
+    materialByKey: idx.materialByKey,
     selectedPoints,
     highDropsByPos,
   };

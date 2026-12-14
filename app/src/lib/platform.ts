@@ -139,6 +139,60 @@ function detectPlatform(): 'electron' | 'capacitor' | 'web' {
   return 'web';
 }
 
+function serverAuthHeaders(cfg: AppConfig, targetUrl?: string): Record<string, string> {
+  const base = normalizeServerUrl(cfg.serverUrl);
+  if (targetUrl && (!base || !targetUrl.startsWith(base))) return {};
+  const auth = buildBasicAuth(cfg.username, cfg.password);
+  return auth ? { Authorization: auth } : {};
+}
+
+async function fetchCapMetaText(base: string): Promise<string> {
+  try {
+    const res = await CapacitorHttp.get({
+      url: `${base}/suite-meta.txt`,
+      connectTimeout: 15000,
+      readTimeout: 15000,
+    });
+    if (res.status === 200) {
+      return typeof res.data === 'string' ? res.data : JSON.stringify(res.data);
+    }
+  } catch {
+    // optional metadata
+  }
+  return '';
+}
+
+class HttpStatusError extends Error {}
+
+async function getJsonWithAuth<T>(
+  kind: 'capacitor' | 'web' | 'electron',
+  url: string,
+  headers: Record<string, string>,
+  timeoutMs: number,
+  authError: string,
+  formatStatusError: (status: number) => string,
+): Promise<T> {
+  let status: number;
+  let data: unknown;
+  if (kind === 'capacitor') {
+    const res = await CapacitorHttp.get({
+      url,
+      headers,
+      connectTimeout: timeoutMs,
+      readTimeout: timeoutMs,
+    });
+    status = res.status;
+    data = typeof res.data === 'string' && status >= 200 && status < 300 ? JSON.parse(res.data) : res.data;
+  } else {
+    const res = await fetch(url, { headers, cache: 'no-store' });
+    status = res.status;
+    data = res.ok ? await res.json() : null;
+  }
+  if (status === 401) throw new HttpStatusError(authError);
+  if (status < 200 || status >= 300) throw new HttpStatusError(formatStatusError(status));
+  return data as T;
+}
+
 export const platformAPI = {
   get kind(): 'electron' | 'capacitor' | 'web' {
     return detectPlatform();
@@ -302,79 +356,40 @@ export const platformAPI = {
     if (!base) {
       return { ok: false, error: '请先填写服务器地址，或导入本地配置文件' };
     }
-    const auth = buildBasicAuth(cfg.username, cfg.password);
-    const headers: Record<string, string> = {};
-    if (auth) headers.Authorization = auth;
-
-    if (kind === 'capacitor') {
-      try {
-        let metaText = '';
-        try {
-          const metaRes = await CapacitorHttp.get({
-            url: `${base}/suite-meta.txt`,
-            connectTimeout: 15000,
-            readTimeout: 15000,
-          });
-          if (metaRes.status === 200) {
-            metaText = typeof metaRes.data === 'string' ? metaRes.data : JSON.stringify(metaRes.data);
-          }
-        } catch {
-          // optional meta
-        }
-
-        const stateRes = await CapacitorHttp.get({
-          url: `${base}/mysekai-state.json`,
-          headers,
-          connectTimeout: 20000,
-          readTimeout: 30000,
-        });
-        if (stateRes.status === 401) {
-          return { ok: false, error: '账号或密码不正确，请核对同步账号与密码后重试' };
-        }
-        if (stateRes.status < 200 || stateRes.status >= 300) {
-          return { ok: false, error: `同步服务器响应异常（错误码 ${stateRes.status}），请确认服务器运行正常后重试` };
-        }
-        const parsed =
-          typeof stateRes.data === 'string'
-            ? (JSON.parse(stateRes.data) as MySekaiState)
-            : (stateRes.data as MySekaiState);
-        await this.saveCachedState(parsed);
-
-        let harukiUpload: HarukiUploadResult | undefined;
-        const uploadCode = (cfg.harukiUploadCode || '').trim();
-        if (cfg.harukiAutoUpload && uploadCode) {
-          harukiUpload = await uploadSuiteViaCapacitor({
-            base,
-            metaText,
-            fallbackUid: cfg.harukiUid,
-            uploadCode,
-            force: false,
-          });
-        }
-
-        return { ok: true, state: parsed, metaText, harukiUpload };
-      } catch (e) {
-        return { ok: false, error: e instanceof Error ? e.message : String(e) };
-      }
-    }
-
-    // Web browser mode: attempt fetch (works if same-origin or CORS enabled)
+    const headers = serverAuthHeaders(cfg);
     try {
-      const res = await fetch(`${base}/mysekai-state.json`, { headers, cache: 'no-store' });
-      if (res.status === 401) {
-        return { ok: false, error: '账号或密码不正确，请核对同步账号与密码后重试' };
-      }
-      if (!res.ok) {
-        return { ok: false, error: `同步服务器响应异常（错误码 ${res.status}），请确认服务器运行正常后重试` };
-      }
-      const parsed = (await res.json()) as MySekaiState;
+      const metaText = kind === 'capacitor' ? await fetchCapMetaText(base) : '';
+      const parsed = await getJsonWithAuth<MySekaiState>(
+        kind,
+        `${base}/mysekai-state.json`,
+        headers,
+        30000,
+        '账号或密码不正确，请核对同步账号与密码后重试',
+        (s) => `同步服务器响应异常（错误码 ${s}），请确认服务器运行正常后重试`,
+      );
       await this.saveCachedState(parsed);
-      return { ok: true, state: parsed };
-    } catch {
-      return {
-        ok: false,
-        error: '网页版因浏览器安全限制无法直接连接服务器，请改用电脑客户端、手机 App，或在下方手动导入数据文件',
-      };
+
+      let harukiUpload: HarukiUploadResult | undefined;
+      const uploadCode = (cfg.harukiUploadCode || '').trim();
+      if (kind === 'capacitor' && cfg.harukiAutoUpload && uploadCode) {
+        harukiUpload = await uploadSuiteViaCapacitor({
+          base,
+          metaText,
+          fallbackUid: cfg.harukiUid,
+          uploadCode,
+          force: false,
+        });
+      }
+
+      return { ok: true, state: parsed, ...(metaText ? { metaText } : {}), ...(harukiUpload ? { harukiUpload } : {}) };
+    } catch (e) {
+      if (kind === 'web' && !(e instanceof HttpStatusError)) {
+        return {
+          ok: false,
+          error: '网页版因浏览器安全限制无法直接连接服务器，请改用电脑客户端、手机 App，或在下方手动导入数据文件',
+        };
+      }
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
     }
   },
 
@@ -408,20 +423,7 @@ export const platformAPI = {
       if (!uploadCode) {
         return { status: 'error', message: '请先填写 Haruki 上传码' };
       }
-      let metaText = '';
-      try {
-        const metaRes = await CapacitorHttp.get({
-          url: `${base}/suite-meta.txt`,
-          connectTimeout: 15000,
-          readTimeout: 15000,
-        });
-        if (metaRes.status === 200) {
-          metaText =
-            typeof metaRes.data === 'string' ? metaRes.data : JSON.stringify(metaRes.data);
-        }
-      } catch {
-        // optional metadata
-      }
+      const metaText = await fetchCapMetaText(base);
       return uploadSuiteViaCapacitor({
         base,
         metaText,
@@ -447,28 +449,15 @@ export const platformAPI = {
     if (!url) {
       return { ok: false, error: '请先填写同步服务器地址或更新源地址' };
     }
-    const serverBase = normalizeServerUrl(cfg.serverUrl);
-    const sameServer = Boolean(serverBase) && url.startsWith(serverBase);
-    const auth = sameServer ? buildBasicAuth(cfg.username, cfg.password) : undefined;
-    const headers: Record<string, string> = {};
-    if (auth) headers.Authorization = auth;
-
     try {
-      let manifest: UpdateManifest;
-      if (kind === 'capacitor') {
-        const res = await CapacitorHttp.get({ url, headers, connectTimeout: 15000, readTimeout: 15000 });
-        if (res.status === 401) return { ok: false, error: '更新服务器验证失败，请核对同步账号和密码' };
-        if (res.status < 200 || res.status >= 300) {
-          return { ok: false, error: `检查更新失败（错误码 ${res.status}），请确认地址正确且网络畅通` };
-        }
-        manifest = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
-      } else {
-        const res = await fetch(url, { headers, cache: 'no-store' });
-        if (res.status === 401) return { ok: false, error: '更新服务器验证失败，请核对同步账号和密码' };
-        if (!res.ok) return { ok: false, error: `检查更新失败（错误码 ${res.status}），请确认地址正确且网络畅通` };
-        manifest = (await res.json()) as UpdateManifest;
-      }
-
+      const manifest = await getJsonWithAuth<UpdateManifest>(
+        kind,
+        url,
+        serverAuthHeaders(cfg, url),
+        15000,
+        '更新服务器验证失败，请核对同步账号和密码',
+        (s) => `检查更新失败（错误码 ${s}），请确认地址正确且网络畅通`,
+      );
       const info = await this.getAppInfo();
       const hasWebUpdate = compareSemver(manifest.webVersion, info.webVersion) > 0;
       const shellTarget = kind === 'capacitor' ? manifest.shells?.android : manifest.shells?.win;
@@ -490,13 +479,10 @@ export const platformAPI = {
       return window.mysekaiDesktop.applyWebUpdate(cfg, manifest);
     }
     if (kind === 'capacitor') {
-      const manifestUrl = resolveManifestUrl(cfg);
-      const bundleUrl = resolveResourceUrl(manifestUrl, manifest.webBundleUrl);
-      const sameServer = bundleUrl.startsWith(normalizeServerUrl(cfg.serverUrl));
-      const authHeader = sameServer ? buildBasicAuth(cfg.username, cfg.password) : undefined;
+      const bundleUrl = resolveResourceUrl(resolveManifestUrl(cfg), manifest.webBundleUrl);
       return MysekaiNative.applyOtaBundle({
         url: bundleUrl,
-        authHeader,
+        authHeader: serverAuthHeaders(cfg, bundleUrl).Authorization,
         expectedSha256: manifest.webSha256,
         version: manifest.webVersion,
         includesBg: Boolean(manifest.includesBg),
@@ -514,13 +500,10 @@ export const platformAPI = {
       return window.mysekaiDesktop.downloadShellUpdate(cfg, manifest);
     }
     if (kind === 'capacitor' && manifest.shells?.android) {
-      const manifestUrl = resolveManifestUrl(cfg);
-      const apkUrl = resolveResourceUrl(manifestUrl, manifest.shells.android.url);
-      const sameServer = apkUrl.startsWith(normalizeServerUrl(cfg.serverUrl));
-      const authHeader = sameServer ? buildBasicAuth(cfg.username, cfg.password) : undefined;
+      const apkUrl = resolveResourceUrl(resolveManifestUrl(cfg), manifest.shells.android.url);
       return MysekaiNative.downloadAndInstallApk({
         url: apkUrl,
-        authHeader,
+        authHeader: serverAuthHeaders(cfg, apkUrl).Authorization,
         expectedSha256: manifest.shells.android.sha256,
         fileName: `cn-mysekai-tool-${manifest.shells.android.version}.apk`,
       });

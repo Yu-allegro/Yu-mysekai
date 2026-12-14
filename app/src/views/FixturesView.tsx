@@ -1,20 +1,88 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, DoorOpen, Hammer, PackageCheck, Search } from 'lucide-react';
-import { Switch } from '@/components/liquid-glass/controls/Switch';
-import { GlassButton } from '@/components/liquid-glass/glass-button';
+import { CheckCircle2, DoorOpen, Hammer, PackageCheck } from 'lucide-react';
 import { GlassSelect } from '@/components/liquid-glass/glass-select';
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
+import {
+  KpiTile,
+  LoadMoreButton,
+  ProgressHeroCard,
+  SearchPillInput,
+  SectionHeading,
+  StatusPill,
+  SwitchPill,
+} from '../components/ui';
 import { useApp } from '../context/AppContext';
 import { assetUrl } from '../lib/platform';
-import { LAYOUT_TYPE_CN, type FixtureOwnershipStatus } from '../lib/progress';
+import {
+  getSearchText,
+  LAYOUT_TYPE_CN,
+  type FixtureOwnershipStatus,
+  type MaterialRequirementCheck,
+} from '../lib/progress';
 import { useIsNarrow } from '../lib/useIsNarrow';
 import { findThemeSeed } from '../theme/seeds';
-import { StatusPill } from './TalksView';
 
 type FixtureSubTab = 'catalog' | 'craftable' | 'gates';
 type CraftCategory = 'dolls' | 'all' | 'other';
 
 const PAGE_SIZE = 60;
+
+function MaterialRow({
+  m,
+  hasInventory,
+  compact,
+}: {
+  m: MaterialRequirementCheck;
+  hasInventory: boolean;
+  compact?: boolean;
+}) {
+  const lacking = hasInventory && !m.sufficient;
+  const imgSize = compact ? 'w-4 h-4' : 'w-5 h-5';
+  return (
+    <div
+      className={`${
+        compact ? 'rounded-[10px] px-2.5 py-1.5 text-[11px]' : 'rounded-[12px] px-3 py-2 text-xs'
+      } flex items-center justify-between gap-2 ${
+        lacking
+          ? compact
+            ? 'bg-[var(--lg-amber-wash)] text-[var(--lg-ink)]'
+            : 'bg-[var(--lg-amber-wash)]/70'
+          : 'lg-tile text-[var(--lg-ink)]'
+      }`}
+    >
+      <div className={`flex items-center ${compact ? 'gap-1.5' : 'gap-2'} min-w-0`}>
+        {m.iconAssetbundleName && (
+          <img
+            src={assetUrl(`icons/material/${m.iconAssetbundleName}.png`)}
+            alt={m.materialName}
+            className={`${imgSize} rounded object-contain shrink-0`}
+          />
+        )}
+        <span className="truncate font-medium text-[var(--lg-ink)]">{m.materialName}</span>
+      </div>
+      <div className="flex items-center gap-2 shrink-0 tabular-nums">
+        <span
+          className={`font-semibold ${
+            hasInventory
+              ? m.sufficient
+                ? 'text-[var(--lg-jade)]'
+                : compact
+                  ? 'text-[var(--lg-amber)]'
+                  : 'text-[var(--lg-ink)]'
+              : 'text-[var(--lg-titanium)]'
+          }`}
+        >
+          {hasInventory ? `${m.owned} / ${m.required}` : `需 ${m.required}`}
+        </span>
+        {!compact && lacking && (
+          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--lg-surface)] text-[var(--lg-amber)]">
+            缺 {m.missing}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function FixturesView() {
   const { progress, catalog, seedId } = useApp();
@@ -28,12 +96,15 @@ export function FixturesView() {
   const [onlyWithUnreadTalk, setOnlyWithUnreadTalk] = useState(false);
   const [onlyDolls, setOnlyDolls] = useState(false);
   const [onlyCraftable, setOnlyCraftable] = useState(false);
-
   const [craftCategory, setCraftCategory] = useState<CraftCategory>('dolls');
   const [onlyUncraftedCraftable, setOnlyUncraftedCraftable] = useState(false);
-
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
+
+  const updateQuery = (next: string) => {
+    setQuery(next);
+    setLimit(PAGE_SIZE);
+  };
 
   const allCraftable = useMemo(() => {
     if (!progress) return [];
@@ -42,12 +113,12 @@ export function FixturesView() {
       .sort((a, b) => {
         const aUncrafted = a.status === 'blueprint_only' ? 1 : 0;
         const bUncrafted = b.status === 'blueprint_only' ? 1 : 0;
-        if (bUncrafted !== aUncrafted) return bUncrafted - aUncrafted;
-        if (b.unreadTalkCount !== a.unreadTalkCount) return b.unreadTalkCount - a.unreadTalkCount;
-        if (b.maxCraftableCount !== a.maxCraftableCount) {
-          return b.maxCraftableCount - a.maxCraftableCount;
-        }
-        return a.fixtureId - b.fixtureId;
+        return (
+          bUncrafted - aUncrafted ||
+          b.unreadTalkCount - a.unreadTalkCount ||
+          b.maxCraftableCount - a.maxCraftableCount ||
+          a.fixtureId - b.fixtureId
+        );
       });
   }, [progress]);
 
@@ -68,13 +139,21 @@ export function FixturesView() {
         if (onlyDolls && !item.isDoll) return false;
         if (onlyCraftable && !item.canCraftWithMaterials) return false;
       }
-      if (!q) return true;
-      const hay = `${item.fixtureName} ${item.materials.map((m) => m.materialName).join(' ')}`;
-      return hay.toLowerCase().includes(q);
+      return !q || getSearchText(item).includes(q);
     });
   }, [
-    progress, subTab, allCraftable, onlyWithUnreadTalk, craftCategory, onlyUncraftedCraftable,
-    statusFilter, mainGenreId, subGenreId, onlyDolls, onlyCraftable, query,
+    progress,
+    subTab,
+    allCraftable,
+    onlyWithUnreadTalk,
+    craftCategory,
+    onlyUncraftedCraftable,
+    statusFilter,
+    mainGenreId,
+    subGenreId,
+    onlyDolls,
+    onlyCraftable,
+    query,
   ]);
 
   const mainGenreOptions = useMemo(
@@ -124,114 +203,63 @@ export function FixturesView() {
   return (
     <div className="h-full overflow-y-auto px-4 sm:px-6 safe-scroll-view">
       <div className="max-w-7xl mx-auto space-y-5">
-        {/* Data Hero Card */}
-        <div className="lg-card rounded-3xl p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium text-[var(--lg-titanium)]">蓝图持有率</span>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold tabular-nums bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)]">
-              已持有 {bpPct}%
-            </span>
-          </div>
-
-          <div className="mt-1.5 flex items-baseline gap-2">
-            <span className="text-[40px] sm:text-[44px] font-semibold tracking-tight leading-none tabular-nums text-[var(--lg-ink)]">
-              {progress.ownedBlueprintCount}
-            </span>
-            <span className="text-base font-medium text-[var(--lg-titanium)] tabular-nums">
-              / {progress.totalBlueprintCount} 种
-            </span>
-          </div>
-
-          <div className="mt-3.5 h-1.5 rounded-full bg-[var(--lg-tile)] relative overflow-visible">
-            <div
-              className="h-full rounded-full bg-[var(--lg-accent)] relative transition-all duration-300"
-              style={{ width: `${Math.min(100, bpPct)}%` }}
-            >
-              {bpPct > 0 && (
-                <span className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[var(--lg-accent)] ring-4 ring-[var(--lg-accent-soft)]" />
-              )}
-            </div>
-          </div>
-
-          {/* Concentric 4-Tile Stat Row */}
+        <ProgressHeroCard
+          label="蓝图持有率"
+          badgeText={`已持有 ${bpPct}%`}
+          value={progress.ownedBlueprintCount}
+          totalLabel={`/ ${progress.totalBlueprintCount} 种`}
+          pct={bpPct}
+        >
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4">
-            <button
-              type="button"
+            <KpiTile
+              label="材料齐全玩偶"
+              badge={
+                progress.craftableUncraftedDollCount > 0
+                  ? `未做 ${progress.craftableUncraftedDollCount}`
+                  : null
+              }
+              value={progress.hasMaterialInventory ? progress.craftableDollCount : '—'}
+              hint={
+                progress.hasMaterialInventory
+                  ? `全部可做家具共 ${progress.craftableOwnedBlueprintCount} 件`
+                  : '同步材料库存后自动对比'
+              }
               onClick={() => {
                 setSubTab('craftable');
                 setCraftCategory('dolls');
                 setLimit(PAGE_SIZE);
               }}
-              className="text-left lg-tile hover:bg-[var(--lg-tile-hover)] rounded-[14px] p-3.5 lg-interactive cursor-pointer"
-            >
-              <div className="flex items-center justify-between gap-1.5">
-                <span className="text-xs font-medium text-[var(--lg-titanium)]">材料齐全玩偶</span>
-                {progress.craftableUncraftedDollCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--lg-jade-wash)] text-[var(--lg-jade)]">
-                    未做 {progress.craftableUncraftedDollCount}
-                  </span>
-                )}
-              </div>
-              <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-[var(--lg-ink)]">
-                {progress.hasMaterialInventory ? progress.craftableDollCount : '—'}
-              </div>
-              <div className="text-[11px] text-[var(--lg-titanium-2)] mt-0.5">
-                {progress.hasMaterialInventory
-                  ? `全部可做家具共 ${progress.craftableOwnedBlueprintCount} 件`
-                  : '同步材料库存后自动对比'}
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSubTab('gates')}
-              className="text-left lg-tile hover:bg-[var(--lg-tile-hover)] rounded-[14px] p-3.5 lg-interactive cursor-pointer"
-            >
-              <div className="flex items-center justify-between gap-1.5">
-                <span className="text-xs font-medium text-[var(--lg-titanium)]">大门升级</span>
-                {gateUpgrade.upgradableCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--lg-jade-wash)] text-[var(--lg-jade)]">
-                    可立即升级
-                  </span>
-                )}
-              </div>
-              <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-[var(--lg-ink)]">
-                {gateUpgrade.hasUserGateState
+            />
+            <KpiTile
+              label="大门升级"
+              badge={gateUpgrade.upgradableCount > 0 ? '可立即升级' : null}
+              value={
+                gateUpgrade.hasUserGateState
                   ? `${gateUpgrade.upgradableCount} / ${gateUpgrade.gates.length}`
-                  : '—'}
-              </div>
-              <div className="text-[11px] text-[var(--lg-titanium-2)] mt-0.5">
-                {!gateUpgrade.hasUserGateState || !gateUpgrade.hasMaterialInventory
+                  : '—'
+              }
+              hint={
+                !gateUpgrade.hasUserGateState || !gateUpgrade.hasMaterialInventory
                   ? '同步大门与材料后自动检查'
                   : gateUpgrade.upgradableCount > 0
                     ? '点此查看可升级大门与材料'
-                    : '暂未凑齐下一级材料'}
-              </div>
-            </button>
-
-            <div className="lg-tile rounded-[14px] p-3.5">
-              <div className="text-xs font-medium text-[var(--lg-titanium)]">已制作家具种类</div>
-              <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-[var(--lg-ink)]">
-                {progress.craftedFixtureKindCount}
-              </div>
-              <div className="text-[11px] text-[var(--lg-titanium-2)] mt-0.5">
-                当前背包中已制作好的家具
-              </div>
-            </div>
-
-            <div className="lg-tile rounded-[14px] p-3.5">
-              <div className="text-xs font-medium text-[var(--lg-titanium)]">当前已摆放种类</div>
-              <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-[var(--lg-ink)]">
-                {progress.placedFixtureKindCount}
-              </div>
-              <div className="text-[11px] text-[var(--lg-titanium-2)] mt-0.5">
-                已在房间或庭院中摆出的家具
-              </div>
-            </div>
+                    : '暂未凑齐下一级材料'
+              }
+              onClick={() => setSubTab('gates')}
+            />
+            <KpiTile
+              label="已制作家具种类"
+              value={progress.craftedFixtureKindCount}
+              hint="当前背包中已制作好的家具"
+            />
+            <KpiTile
+              label="当前已摆放种类"
+              value={progress.placedFixtureKindCount}
+              hint="已在房间或庭院中摆出的家具"
+            />
           </div>
-        </div>
+        </ProgressHeroCard>
 
-        {/* Sub-view Switcher & Filters */}
         <div className="space-y-3">
           <div className="max-w-full">
             <GlassTabs
@@ -324,60 +352,43 @@ export function FixturesView() {
                   options={subGenreOptions}
                 />
 
-                <div className="inline-flex items-center px-3.5 h-12 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] shrink-0">
-                  <Switch
-                    size="sm"
-                    color={activeSeed.color}
-                    checked={onlyDolls}
-                    onChange={(checked) => {
-                      setOnlyDolls(checked);
-                      setLimit(PAGE_SIZE);
-                    }}
-                    label="仅看玩偶"
-                  />
-                </div>
+                <SwitchPill
+                  color={activeSeed.color}
+                  checked={onlyDolls}
+                  onChange={(checked) => {
+                    setOnlyDolls(checked);
+                    setLimit(PAGE_SIZE);
+                  }}
+                  label="仅看玩偶"
+                />
 
                 {progress.hasMaterialInventory && (
-                  <div className="inline-flex items-center px-3.5 h-12 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] shrink-0">
-                    <Switch
-                      size="sm"
-                      color={activeSeed.color}
-                      checked={onlyCraftable}
-                      onChange={(checked) => {
-                        setOnlyCraftable(checked);
-                        setLimit(PAGE_SIZE);
-                      }}
-                      label="材料齐全可做"
-                    />
-                  </div>
+                  <SwitchPill
+                    color={activeSeed.color}
+                    checked={onlyCraftable}
+                    onChange={(checked) => {
+                      setOnlyCraftable(checked);
+                      setLimit(PAGE_SIZE);
+                    }}
+                    label="材料齐全可做"
+                  />
                 )}
 
-                <div className="inline-flex items-center px-3.5 h-12 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] shrink-0">
-                  <Switch
-                    size="sm"
-                    color={activeSeed.color}
-                    checked={onlyWithUnreadTalk}
-                    onChange={(checked) => {
-                      setOnlyWithUnreadTalk(checked);
-                      setLimit(PAGE_SIZE);
-                    }}
-                    label="含未读对话"
-                  />
-                </div>
+                <SwitchPill
+                  color={activeSeed.color}
+                  checked={onlyWithUnreadTalk}
+                  onChange={(checked) => {
+                    setOnlyWithUnreadTalk(checked);
+                    setLimit(PAGE_SIZE);
+                  }}
+                  label="含未读对话"
+                />
 
-                <div className="relative flex-1 min-w-[180px]">
-                  <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--lg-titanium-2)]" />
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(e) => {
-                      setQuery(e.target.value);
-                      setLimit(PAGE_SIZE);
-                    }}
-                    placeholder="搜索家具名称或所需材料…"
-                    className="w-full h-12 pl-10 pr-4 rounded-full text-sm bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:border-[var(--lg-ink)]/30"
-                  />
-                </div>
+                <SearchPillInput
+                  value={query}
+                  onChange={updateQuery}
+                  placeholder="搜索家具名称或所需材料…"
+                />
               </div>
             </div>
           )}
@@ -402,68 +413,43 @@ export function FixturesView() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                <div className="inline-flex items-center px-3.5 h-12 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] shrink-0">
-                  <Switch
-                    size="sm"
-                    color={activeSeed.color}
-                    checked={onlyUncraftedCraftable}
-                    onChange={(checked) => {
-                      setOnlyUncraftedCraftable(checked);
-                      setLimit(PAGE_SIZE);
-                    }}
-                    label="仅看尚未制作"
-                  />
-                </div>
+                <SwitchPill
+                  color={activeSeed.color}
+                  checked={onlyUncraftedCraftable}
+                  onChange={(checked) => {
+                    setOnlyUncraftedCraftable(checked);
+                    setLimit(PAGE_SIZE);
+                  }}
+                  label="仅看尚未制作"
+                />
 
-                <div className="inline-flex items-center px-3.5 h-12 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] shrink-0">
-                  <Switch
-                    size="sm"
-                    color={activeSeed.color}
-                    checked={onlyWithUnreadTalk}
-                    onChange={(checked) => {
-                      setOnlyWithUnreadTalk(checked);
-                      setLimit(PAGE_SIZE);
-                    }}
-                    label="含未读对话"
-                  />
-                </div>
+                <SwitchPill
+                  color={activeSeed.color}
+                  checked={onlyWithUnreadTalk}
+                  onChange={(checked) => {
+                    setOnlyWithUnreadTalk(checked);
+                    setLimit(PAGE_SIZE);
+                  }}
+                  label="含未读对话"
+                />
 
-                <div className="relative flex-1 min-w-[180px]">
-                  <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--lg-titanium-2)]" />
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(e) => {
-                      setQuery(e.target.value);
-                      setLimit(PAGE_SIZE);
-                    }}
-                    placeholder="搜索可做家具名称或材料…"
-                    className="w-full h-12 pl-10 pr-4 rounded-full text-sm bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:border-[var(--lg-ink)]/30"
-                  />
-                </div>
+                <SearchPillInput
+                  value={query}
+                  onChange={updateQuery}
+                  placeholder="搜索可做家具名称或材料…"
+                />
               </div>
             </div>
           )}
         </div>
 
-        {/* Two-Tone Section Heading */}
-        <div className="flex items-baseline gap-2.5 pt-1">
-          <h2 className="text-[18px] sm:text-[20px] font-semibold tracking-tight text-[var(--lg-ink)]">
-            {sectionHeading[0]}
-          </h2>
-          <span className="text-[14px] sm:text-[15px] font-medium text-[var(--lg-titanium)] tabular-nums">
-            {sectionHeading[1]}
-          </span>
-        </div>
+        <SectionHeading title={sectionHeading[0]} subtitle={sectionHeading[1]} />
 
-        {/* Sub-tab: Catalog & Craftable Lists */}
         {subTab !== 'gates' && (
           <>
             {subTab === 'craftable' && !progress.hasMaterialInventory ? (
               <div className="lg-card rounded-3xl p-8 text-center space-y-2">
-                <div className="text-sm font-semibold text-[var(--lg-ink)]">
-                  尚未同步材料库存
-                </div>
+                <div className="text-sm font-semibold text-[var(--lg-ink)]">尚未同步材料库存</div>
                 <p className="text-xs text-[var(--lg-titanium)] max-w-md mx-auto leading-relaxed">
                   请先在「同步与更新」页同步最新游戏数据，工具会自动比对您已拥有的蓝图与背包原材料，筛选出可直接制作的新家具与玩偶。
                 </p>
@@ -503,38 +489,12 @@ export function FixturesView() {
                     {item.materials.length > 0 && (
                       <div className="space-y-1 pt-0.5">
                         {item.materials.map((m) => (
-                          <div
+                          <MaterialRow
                             key={m.materialId}
-                            className={`rounded-[10px] px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px] ${
-                              progress.hasMaterialInventory && !m.sufficient
-                                ? 'bg-[var(--lg-amber-wash)] text-[var(--lg-ink)]'
-                                : 'lg-tile text-[var(--lg-ink)]'
-                            }`}
-                          >
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              {m.iconAssetbundleName && (
-                                <img
-                                  src={assetUrl(`icons/material/${m.iconAssetbundleName}.png`)}
-                                  alt={m.materialName}
-                                  className="w-4 h-4 rounded object-contain shrink-0"
-                                />
-                              )}
-                              <span className="truncate font-medium">{m.materialName}</span>
-                            </div>
-                            <span
-                              className={`tabular-nums font-semibold shrink-0 ${
-                                progress.hasMaterialInventory
-                                  ? m.sufficient
-                                    ? 'text-[var(--lg-jade)]'
-                                    : 'text-[var(--lg-amber)]'
-                                  : 'text-[var(--lg-titanium)]'
-                              }`}
-                            >
-                              {progress.hasMaterialInventory
-                                ? `${m.owned} / ${m.required}`
-                                : `需 ${m.required}`}
-                            </span>
-                          </div>
+                            m={m}
+                            hasInventory={progress.hasMaterialInventory}
+                            compact
+                          />
                         ))}
                       </div>
                     )}
@@ -564,23 +524,15 @@ export function FixturesView() {
               </div>
             )}
 
-            {activeList.length > visibleCount && (
-              <div className="flex items-center justify-center pt-2">
-                <GlassButton
-                  id="fixturesLoadMoreBtn"
-                  size="md"
-                  material="tinted"
-                  onClick={() => setLimit((n) => n + PAGE_SIZE)}
-                  className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)] tabular-nums"
-                >
-                  加载更多（已显示 {visibleCount} / {activeList.length} 条）
-                </GlassButton>
-              </div>
-            )}
+            <LoadMoreButton
+              id="fixturesLoadMoreBtn"
+              visibleCount={visibleCount}
+              totalCount={activeList.length}
+              onClick={() => setLimit((n) => n + PAGE_SIZE)}
+            />
           </>
         )}
 
-        {/* Sub-tab: Gate Upgrade Checker */}
         {subTab === 'gates' && (
           <div className="space-y-4">
             {!gateUpgrade.hasUserGateState || !gateUpgrade.hasMaterialInventory ? (
@@ -670,7 +622,6 @@ export function FixturesView() {
                     </div>
                   </div>
 
-                  {/* Readiness Progress */}
                   <div>
                     <div className="flex items-center justify-between text-[11px] text-[var(--lg-titanium)] mb-1 tabular-nums">
                       <span>下一级材料齐备度</span>
@@ -688,51 +639,14 @@ export function FixturesView() {
                     </div>
                   </div>
 
-                  {/* Material Checklist */}
                   {!gate.isMaxLevel && gate.materials.length > 0 && (
                     <div className="space-y-1.5">
                       {gate.materials.map((m) => (
-                        <div
+                        <MaterialRow
                           key={m.materialId}
-                          className={`rounded-[12px] px-3 py-2 flex items-center justify-between gap-2 text-xs ${
-                            gateUpgrade.hasMaterialInventory && !m.sufficient
-                              ? 'bg-[var(--lg-amber-wash)]/70'
-                              : 'lg-tile'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            {m.iconAssetbundleName && (
-                              <img
-                                src={assetUrl(`icons/material/${m.iconAssetbundleName}.png`)}
-                                alt={m.materialName}
-                                className="w-5 h-5 rounded object-contain shrink-0"
-                              />
-                            )}
-                            <span className="truncate font-medium text-[var(--lg-ink)]">
-                              {m.materialName}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                            <span
-                              className={`font-semibold ${
-                                gateUpgrade.hasMaterialInventory
-                                  ? m.sufficient
-                                    ? 'text-[var(--lg-jade)]'
-                                    : 'text-[var(--lg-ink)]'
-                                  : 'text-[var(--lg-titanium)]'
-                              }`}
-                            >
-                              {gateUpgrade.hasMaterialInventory
-                                ? `${m.owned} / ${m.required}`
-                                : `需 ${m.required}`}
-                            </span>
-                            {gateUpgrade.hasMaterialInventory && !m.sufficient && (
-                              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--lg-surface)] text-[var(--lg-amber)]">
-                                缺 {m.missing}
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                          m={m}
+                          hasInventory={gateUpgrade.hasMaterialInventory}
+                        />
                       ))}
                     </div>
                   )}

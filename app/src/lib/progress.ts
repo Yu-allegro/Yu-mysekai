@@ -2,13 +2,15 @@ import type {
   CatalogData,
   CatalogFixture,
   MasterData,
+  MasterGate,
+  MasterGateLevel,
+  MasterGateMaterialGroup,
   MasterMaterial,
   MySekaiResources,
   MySekaiState,
 } from '../types/mysekai';
 
 export type FixtureOwnershipStatus = 'placed' | 'crafted' | 'blueprint_only' | 'missing';
-
 export type TalkGroupStatus = 'read' | 'unlocked_unread' | 'locked';
 
 export const MIKU_CHARACTER_ID = 21;
@@ -35,10 +37,7 @@ export function formatCharacterUnitDisplayName(
   unit: string,
 ): { displayName: string; sekaiLabel?: string } {
   const sekaiLabel = characterId === MIKU_CHARACTER_ID ? SEKAI_SHORT_LABELS[unit] : undefined;
-  if (sekaiLabel) {
-    return { displayName: `${baseName}（${sekaiLabel}）`, sekaiLabel };
-  }
-  return { displayName: baseName };
+  return sekaiLabel ? { displayName: `${baseName}（${sekaiLabel}）`, sekaiLabel } : { displayName: baseName };
 }
 
 export interface CharacterBadgeInfo {
@@ -59,13 +58,12 @@ export function matchesCharacterFilter(
   if (!filterValue || filterValue === 'all') return true;
   if (filterValue.startsWith('unit:')) {
     const unitId = Number(filterValue.slice(5));
-    if (!Number.isFinite(unitId)) return false;
-    return characters.some((c) => c.characterUnitId === unitId);
+    return Number.isFinite(unitId) && characters.some((c) => c.characterUnitId === unitId);
   }
   return characters.some((c) => c.baseName === filterValue || c.name === filterValue);
 }
 
-export interface BlueprintMaterialRequirement {
+export interface MaterialRequirementCheck {
   materialId: number;
   materialName: string;
   iconAssetbundleName?: string;
@@ -74,6 +72,9 @@ export interface BlueprintMaterialRequirement {
   missing: number;
   sufficient: boolean;
 }
+
+export type BlueprintMaterialRequirement = MaterialRequirementCheck;
+export type GateMaterialCheck = MaterialRequirementCheck;
 
 export interface EnrichedTalkGroup {
   id: number;
@@ -162,16 +163,6 @@ export interface FixtureRecommendation {
   totalUnreadCount: number;
   characters: CharacterBadgeInfo[];
   talkGroups: EnrichedTalkGroup[];
-}
-
-export interface GateMaterialCheck {
-  materialId: number;
-  materialName: string;
-  iconAssetbundleName?: string;
-  required: number;
-  owned: number;
-  missing: number;
-  sufficient: boolean;
 }
 
 export interface GateUpgradeItem {
@@ -277,6 +268,21 @@ export const LAYOUT_TYPE_CN: Record<string, string> = {
   road: '道路铺设',
 };
 
+function pctOf(part: number, total: number): number {
+  return total > 0 ? Math.round((part / total) * 1000) / 10 : 0;
+}
+
+function bumpTalkStat(
+  stat: { total: number; read: number; unlockedUnread: number; locked: number } | undefined,
+  status: TalkGroupStatus,
+) {
+  if (!stat) return;
+  stat.total++;
+  if (status === 'read') stat.read++;
+  else if (status === 'unlocked_unread') stat.unlockedUnread++;
+  else stat.locked++;
+}
+
 function unwrapResources(state: MySekaiState | null): MySekaiResources {
   if (!state) return {};
   return (state.updatedResources || state) as MySekaiResources;
@@ -304,9 +310,7 @@ export function extractStateSets(state: MySekaiState | null) {
   for (const siteLayout of src.userMysekaiSiteHousingLayouts || []) {
     for (const layer of siteLayout?.mysekaiSiteHousingLayouts || []) {
       for (const item of layer?.mysekaiFixtures || []) {
-        if (item?.mysekaiFixtureId != null) {
-          placedFixtures.add(Number(item.mysekaiFixtureId));
-        }
+        if (item?.mysekaiFixtureId != null) placedFixtures.add(Number(item.mysekaiFixtureId));
       }
     }
   }
@@ -316,8 +320,7 @@ export function extractStateSets(state: MySekaiState | null) {
     if (Array.isArray(t)) {
       talkReadMap.set(Number(t[0]), Boolean(t[1]));
     } else if (t && (t.mysekaiCharacterTalkId != null || t.id != null)) {
-      const tid = Number(t.mysekaiCharacterTalkId ?? t.id);
-      talkReadMap.set(tid, Boolean(t.isRead ?? t.isDisplayed ?? true));
+      talkReadMap.set(Number(t.mysekaiCharacterTalkId ?? t.id), Boolean(t.isRead ?? t.isDisplayed ?? true));
     }
   }
 
@@ -354,101 +357,179 @@ export function resolveFixtureStatus(
   return 'missing';
 }
 
+interface MasterIndex {
+  materialMetaById: Map<number, MasterMaterial>;
+  costsByBlueprintId: Map<number, NonNullable<MasterData['mysekaiBlueprintMysekaiMaterialCosts']>>;
+  sortedGates: MasterGate[];
+  maxLevelByGateId: Map<number, number>;
+  levelRowByGateAndLevel: Map<number, Map<number, MasterGateLevel>>;
+  matGroupById: Map<number, MasterGateMaterialGroup[]>;
+  gateNameById: Map<number, string>;
+}
+
+const masterIndexCache = new WeakMap<MasterData, MasterIndex>();
+
+function buildMasterIndex(master: MasterData | null | undefined): MasterIndex {
+  const materialMetaById = new Map<number, MasterMaterial>();
+  for (const m of master?.mysekaiMaterials || []) materialMetaById.set(m.id, m);
+
+  const costsByBlueprintId = new Map<number, NonNullable<MasterData['mysekaiBlueprintMysekaiMaterialCosts']>>();
+  for (const c of master?.mysekaiBlueprintMysekaiMaterialCosts || []) {
+    let list = costsByBlueprintId.get(c.mysekaiBlueprintId);
+    if (!list) costsByBlueprintId.set(c.mysekaiBlueprintId, (list = []));
+    list.push(c);
+  }
+  for (const list of costsByBlueprintId.values()) {
+    list.sort((a, b) => (a.seq ?? a.id) - (b.seq ?? b.id));
+  }
+
+  const maxLevelByGateId = new Map<number, number>();
+  const levelRowByGateAndLevel = new Map<number, Map<number, MasterGateLevel>>();
+  for (const lv of master?.mysekaiGateLevels || []) {
+    const prevMax = maxLevelByGateId.get(lv.mysekaiGateId) || 0;
+    if (lv.level > prevMax) maxLevelByGateId.set(lv.mysekaiGateId, lv.level);
+    let byLevel = levelRowByGateAndLevel.get(lv.mysekaiGateId);
+    if (!byLevel) levelRowByGateAndLevel.set(lv.mysekaiGateId, (byLevel = new Map()));
+    if (!byLevel.has(lv.level)) byLevel.set(lv.level, lv);
+  }
+
+  const matGroupById = new Map<number, MasterGateMaterialGroup[]>();
+  for (const row of master?.mysekaiGateMaterialGroups || []) {
+    let list = matGroupById.get(row.groupId);
+    if (!list) matGroupById.set(row.groupId, (list = []));
+    list.push(row);
+  }
+
+  const sortedGates = [...(master?.mysekaiGates || [])].sort((a, b) => a.id - b.id);
+  const gateNameById = new Map<number, string>();
+  for (const [idStr, info] of Object.entries(DEFAULT_GATE_NAMES)) {
+    gateNameById.set(Number(idStr), info.name);
+  }
+  for (const g of sortedGates) gateNameById.set(g.id, g.name);
+
+  return {
+    materialMetaById,
+    costsByBlueprintId,
+    sortedGates,
+    maxLevelByGateId,
+    levelRowByGateAndLevel,
+    matGroupById,
+    gateNameById,
+  };
+}
+
+const EMPTY_MASTER_INDEX = buildMasterIndex(null);
+
+function getMasterIndex(master: MasterData | null | undefined): MasterIndex {
+  if (!master) return EMPTY_MASTER_INDEX;
+  let idx = masterIndexCache.get(master);
+  if (!idx) {
+    idx = buildMasterIndex(master);
+    masterIndexCache.set(master, idx);
+  }
+  return idx;
+}
+
+function buildMaterialChecks(
+  rows: ReadonlyArray<{ mysekaiMaterialId: number; quantity: number }>,
+  materialMetaById: Map<number, MasterMaterial>,
+  materialQtyById: Map<number, number>,
+): MaterialRequirementCheck[] {
+  const out: MaterialRequirementCheck[] = new Array(rows.length);
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const meta = materialMetaById.get(row.mysekaiMaterialId);
+    const owned = materialQtyById.get(row.mysekaiMaterialId) || 0;
+    const required = row.quantity;
+    out[i] = {
+      materialId: row.mysekaiMaterialId,
+      materialName: meta?.name || '未知材料',
+      iconAssetbundleName: meta?.iconAssetbundleName,
+      required,
+      owned,
+      missing: owned >= required ? 0 : required - owned,
+      sufficient: owned >= required,
+    };
+  }
+  return out;
+}
+
 export function computeGateUpgradeSummary(
   master: MasterData | null | undefined,
   state: MySekaiState | null,
   unitNamesMap: Record<string, string>,
+  preExtracted?: { hasMaterialInventory: boolean; materialQtyById: Map<number, number> },
 ): GateUpgradeSummary {
   const src = unwrapResources(state);
-  const { hasMaterialInventory, materialQtyById } = extractStateSets(state);
+  const { hasMaterialInventory, materialQtyById } = preExtracted ?? extractStateSets(state);
+  const mIdx = getMasterIndex(master);
   const userGates = Array.isArray(src.userMysekaiGates) ? src.userMysekaiGates : [];
   const hasUserGateState = userGates.length > 0;
-
   const userGateById = new Map(userGates.map((g) => [g.mysekaiGateId, g]));
-  const materialMetaById = new Map<number, MasterMaterial>();
-  for (const m of master?.mysekaiMaterials || []) {
-    materialMetaById.set(m.id, m);
-  }
 
-  const levelsByGateId = new Map<number, NonNullable<MasterData['mysekaiGateLevels']>>();
-  for (const lv of master?.mysekaiGateLevels || []) {
-    const list = levelsByGateId.get(lv.mysekaiGateId) || [];
-    list.push(lv);
-    levelsByGateId.set(lv.mysekaiGateId, list);
-  }
-  for (const list of levelsByGateId.values()) {
-    list.sort((a, b) => a.level - b.level);
-  }
-
-  const matGroupById = new Map<number, NonNullable<MasterData['mysekaiGateMaterialGroups']>>();
-  for (const row of master?.mysekaiGateMaterialGroups || []) {
-    const list = matGroupById.get(row.groupId) || [];
-    list.push(row);
-    matGroupById.set(row.groupId, list);
-  }
-
-  const masterGates = [...(master?.mysekaiGates || [])].sort((a, b) => a.id - b.id);
-  const gates: GateUpgradeItem[] = masterGates.map((gate) => {
+  let upgradableCount = 0;
+  const gates: GateUpgradeItem[] = mIdx.sortedGates.map((gate) => {
     const userGate = userGateById.get(gate.id);
     const currentLevel = userGate?.mysekaiGateLevel ?? 0;
-    const levelsForGate = levelsByGateId.get(gate.id) || [];
-    const maxLevel = levelsForGate.reduce((mx, row) => Math.max(mx, row.level), 0);
+    const maxLevel = mIdx.maxLevelByGateId.get(gate.id) || 0;
     const isMaxLevel = maxLevel > 0 && currentLevel >= maxLevel;
     const nextLevel = !isMaxLevel && maxLevel > 0 ? currentLevel + 1 : null;
-    const nextLevelRow =
-      nextLevel != null ? levelsForGate.find((row) => row.level === nextLevel) : undefined;
-    const rawMats = nextLevelRow ? matGroupById.get(nextLevelRow.mysekaiGateMaterialGroupId) || [] : [];
+    const levelMap = mIdx.levelRowByGateAndLevel.get(gate.id);
+    const nextLevelRow = nextLevel != null ? levelMap?.get(nextLevel) : undefined;
+    const rawMats = nextLevelRow ? mIdx.matGroupById.get(nextLevelRow.mysekaiGateMaterialGroupId) || [] : [];
 
-    const materials: GateMaterialCheck[] = rawMats.map((row) => {
-      const meta = materialMetaById.get(row.mysekaiMaterialId);
-      const owned = materialQtyById.get(row.mysekaiMaterialId) || 0;
-      const required = row.quantity;
-      const missing = Math.max(0, required - owned);
-      return {
-        materialId: row.mysekaiMaterialId,
-        materialName: meta?.name || '未知材料',
-        iconAssetbundleName: meta?.iconAssetbundleName,
-        required,
-        owned,
-        missing,
-        sufficient: owned >= required,
-      };
-    });
+    const materials = buildMaterialChecks(rawMats, mIdx.materialMetaById, materialQtyById);
+    let totalReq = 0;
+    let totalCovered = 0;
+    let missingKindCount = 0;
+    let missingTotalQty = 0;
+    for (let i = 0; i < materials.length; i++) {
+      const m = materials[i];
+      totalReq += m.required;
+      totalCovered += Math.min(m.owned, m.required);
+      if (!m.sufficient) {
+        missingKindCount++;
+        missingTotalQty += m.missing;
+      }
+    }
 
     const canUpgrade =
       !isMaxLevel &&
       hasUserGateState &&
       hasMaterialInventory &&
       materials.length > 0 &&
-      materials.every((m) => m.sufficient);
+      missingKindCount === 0;
 
     let consecutiveUpgradableLevels = 0;
-    if (canUpgrade && nextLevel != null) {
+    if (canUpgrade && nextLevel != null && levelMap) {
       const simQty = new Map(materialQtyById);
       for (let lv = nextLevel; lv <= maxLevel; lv++) {
-        const row = levelsForGate.find((r) => r.level === lv);
-        const reqs = row ? matGroupById.get(row.mysekaiGateMaterialGroupId) || [] : [];
+        const row = levelMap.get(lv);
+        const reqs = row ? mIdx.matGroupById.get(row.mysekaiGateMaterialGroupId) || [] : [];
         if (reqs.length === 0) break;
-        const ok = reqs.every((r) => (simQty.get(r.mysekaiMaterialId) || 0) >= r.quantity);
+        let ok = true;
+        for (let i = 0; i < reqs.length; i++) {
+          if ((simQty.get(reqs[i].mysekaiMaterialId) || 0) < reqs[i].quantity) {
+            ok = false;
+            break;
+          }
+        }
         if (!ok) break;
-        for (const r of reqs) {
+        for (let i = 0; i < reqs.length; i++) {
+          const r = reqs[i];
           simQty.set(r.mysekaiMaterialId, (simQty.get(r.mysekaiMaterialId) || 0) - r.quantity);
         }
         consecutiveUpgradableLevels++;
       }
     }
 
-    let readinessPct = 0;
-    if (isMaxLevel) {
-      readinessPct = 100;
-    } else if (materials.length > 0 && hasMaterialInventory) {
-      const totalReq = materials.reduce((acc, m) => acc + m.required, 0);
-      const totalCovered = materials.reduce((acc, m) => acc + Math.min(m.owned, m.required), 0);
-      readinessPct = totalReq > 0 ? Math.round((totalCovered / totalReq) * 1000) / 10 : 0;
-    }
+    const readinessPct = isMaxLevel
+      ? 100
+      : materials.length > 0 && hasMaterialInventory && totalReq > 0
+        ? Math.round((totalCovered / totalReq) * 1000) / 10
+        : 0;
 
-    const missingKindCount = materials.filter((m) => !m.sufficient).length;
-    const missingTotalQty = materials.reduce((acc, m) => acc + m.missing, 0);
+    if (canUpgrade) upgradableCount++;
 
     return {
       gateId: gate.id,
@@ -471,7 +552,6 @@ export function computeGateUpgradeSummary(
     };
   });
 
-  const upgradableCount = gates.filter((g) => g.canUpgrade).length;
   return {
     hasUserGateState,
     hasMaterialInventory,
@@ -480,11 +560,151 @@ export function computeGateUpgradeSummary(
   };
 }
 
+interface PreTalkGroup {
+  id: number;
+  hasHiddenTalks: boolean;
+  talkIds: number[];
+  fixtureIds: number[];
+  characters: CharacterBadgeInfo[];
+  uniqueCharIds: number[];
+  mikuUnitIds: number[];
+}
+
+interface CatalogIndex {
+  fixtureById: Map<number, CatalogFixture>;
+  blueprintByFixtureId: Map<number, number>;
+  charById: Map<number, NonNullable<CatalogData['characters']>[number]>;
+  charUnitById: Map<number, NonNullable<CatalogData['characterUnits']>[number]>;
+  mainGenreById: Map<number, string>;
+  subGenreById: Map<number, string>;
+  unitNamesMap: Record<string, string>;
+  mikuUnitsOrdered: Array<{ id: number; unit: string; colorCode: string }>;
+  preTalks: PreTalkGroup[];
+}
+
+const catalogIndexCache = new WeakMap<CatalogData, CatalogIndex>();
+
+function getCatalogIndex(catalog: CatalogData): CatalogIndex {
+  let idx = catalogIndexCache.get(catalog);
+  if (idx) return idx;
+
+  const fixtureById = new Map<number, CatalogFixture>();
+  for (const f of catalog.fixtures || []) fixtureById.set(f.id, f);
+
+  const blueprintByFixtureId = new Map<number, number>();
+  for (const b of catalog.blueprints || []) {
+    if (!blueprintByFixtureId.has(b.fixtureId)) blueprintByFixtureId.set(b.fixtureId, b.id);
+  }
+
+  const charById = new Map((catalog.characters || []).map((c) => [c.id, c]));
+  const charUnitById = new Map((catalog.characterUnits || []).map((cu) => [cu.id, cu]));
+  const mainGenreById = new Map((catalog.genres?.main || []).map((g) => [g.id, g.name]));
+  const subGenreById = new Map((catalog.genres?.sub || []).map((g) => [g.id, g.name]));
+  const unitNamesMap: Record<string, string> = {
+    ...(catalog.unitNames || {}),
+    piapro: catalog.unitNames?.piapro || '虚拟歌手',
+  };
+
+  const mikuUnitsMap = new Map<number, { id: number; unit: string; colorCode: string }>();
+  for (const cu of catalog.characterUnits || []) {
+    if (cu.gameCharacterId === MIKU_CHARACTER_ID && cu.unit !== 'piapro') {
+      mikuUnitsMap.set(cu.id, { id: cu.id, unit: cu.unit, colorCode: cu.colorCode });
+    }
+  }
+  for (const v of charById.get(MIKU_CHARACTER_ID)?.unitVariants || []) {
+    if (v.unit !== 'piapro' && !mikuUnitsMap.has(v.id)) {
+      mikuUnitsMap.set(v.id, { id: v.id, unit: v.unit, colorCode: v.colorCode });
+    }
+  }
+  const mikuUnitsOrdered = [...mikuUnitsMap.values()].sort(
+    (a, b) => UNIT_DISPLAY_ORDER.indexOf(a.unit) - UNIT_DISPLAY_ORDER.indexOf(b.unit),
+  );
+
+  const badgeByCharUnitId = new Map<number, CharacterBadgeInfo>();
+  for (const cu of charUnitById.values()) {
+    const ch = charById.get(cu.gameCharacterId);
+    if (!ch) continue;
+    const { displayName, sekaiLabel } = formatCharacterUnitDisplayName(ch.name, ch.id, cu.unit);
+    badgeByCharUnitId.set(cu.id, {
+      id: ch.id,
+      characterUnitId: cu.id,
+      name: displayName,
+      baseName: ch.name,
+      unit: ch.id >= MIKU_CHARACTER_ID ? 'piapro' : cu.unit,
+      sekaiUnit: cu.unit,
+      sekaiLabel,
+      colorCode: cu.colorCode || '#33ccbb',
+    });
+  }
+
+  const preTalks: PreTalkGroup[] = (catalog.talkGroups || []).map((g) => {
+    const seenCu = new Set<number>();
+    const seenChar = new Set<number>();
+    const characters: CharacterBadgeInfo[] = [];
+    const uniqueCharIds: number[] = [];
+    const mikuUnitIds: number[] = [];
+
+    for (const cuid of g.characterUnitIds || []) {
+      if (seenCu.has(cuid)) continue;
+      seenCu.add(cuid);
+      const badge = badgeByCharUnitId.get(cuid);
+      if (!badge) continue;
+      characters.push(badge);
+      if (!seenChar.has(badge.id)) {
+        seenChar.add(badge.id);
+        uniqueCharIds.push(badge.id);
+      }
+      if (mikuUnitsMap.has(cuid)) mikuUnitIds.push(cuid);
+    }
+
+    return {
+      id: g.id,
+      hasHiddenTalks: Boolean(g.hasHiddenTalks),
+      talkIds: g.talkIds || [],
+      fixtureIds: g.fixtureIds || [],
+      characters,
+      uniqueCharIds,
+      mikuUnitIds,
+    };
+  });
+
+  idx = {
+    fixtureById,
+    blueprintByFixtureId,
+    charById,
+    charUnitById,
+    mainGenreById,
+    subGenreById,
+    unitNamesMap,
+    mikuUnitsOrdered,
+    preTalks,
+  };
+  catalogIndexCache.set(catalog, idx);
+  return idx;
+}
+
+const searchTextCache = new WeakMap<object, string>();
+
+export function getSearchText(item: EnrichedTalkGroup | EnrichedBlueprintFixture | FixtureRecommendation): string {
+  let cached = searchTextCache.get(item);
+  if (cached !== undefined) return cached;
+  if ('talkCount' in item) {
+    cached = `${item.characters.map((c) => `${c.name} ${c.baseName} ${c.sekaiLabel || ''}`).join(' ')} ${item.fixtures.map((f) => f.name).join(' ')}`.toLowerCase();
+  } else if ('materials' in item) {
+    cached = `${item.fixtureName} ${item.materials.map((m) => m.materialName).join(' ')}`.toLowerCase();
+  } else {
+    cached = `${item.fixtureName} ${item.characters.map((c) => `${c.name} ${c.baseName} ${c.sekaiLabel || ''}`).join(' ')}`.toLowerCase();
+  }
+  searchTextCache.set(item, cached);
+  return cached;
+}
+
 export function computeProgressSnapshot(
   catalog: CatalogData,
   state: MySekaiState | null,
   master?: MasterData | null,
 ): ProgressSnapshot {
+  const sets = extractStateSets(state);
   const {
     ownedBlueprints,
     craftedQtyByFixture,
@@ -492,73 +712,29 @@ export function computeProgressSnapshot(
     talkReadMap,
     hasMaterialInventory,
     materialQtyById,
-  } = extractStateSets(state);
+  } = sets;
 
   const src = unwrapResources(state);
+  const cIdx = getCatalogIndex(catalog);
+  const mIdx = getMasterIndex(master);
 
-  const fixtureById = new Map<number, CatalogFixture>();
-  for (const f of catalog.fixtures || []) fixtureById.set(f.id, f);
-
-  const blueprintByFixtureId = new Map<number, number>();
-  for (const b of catalog.blueprints || []) {
-    if (!blueprintByFixtureId.has(b.fixtureId)) {
-      blueprintByFixtureId.set(b.fixtureId, b.id);
-    }
-  }
-
-  const charById = new Map((catalog.characters || []).map((c) => [c.id, c]));
-  const charUnitById = new Map((catalog.characterUnits || []).map((cu) => [cu.id, cu]));
-  const mainGenreById = new Map((catalog.genres?.main || []).map((g) => [g.id, g.name]));
-  const subGenreById = new Map((catalog.genres?.sub || []).map((g) => [g.id, g.name]));
-
-  const materialMetaById = new Map<number, MasterMaterial>();
-  for (const m of master?.mysekaiMaterials || []) {
-    materialMetaById.set(m.id, m);
-  }
-
-  const costsByBlueprintId = new Map<
-    number,
-    NonNullable<MasterData['mysekaiBlueprintMysekaiMaterialCosts']>
-  >();
-  for (const c of master?.mysekaiBlueprintMysekaiMaterialCosts || []) {
-    const list = costsByBlueprintId.get(c.mysekaiBlueprintId) || [];
-    list.push(c);
-    costsByBlueprintId.set(c.mysekaiBlueprintId, list);
-  }
-  for (const list of costsByBlueprintId.values()) {
-    list.sort((a, b) => (a.seq ?? a.id) - (b.seq ?? b.id));
-  }
-
+  const fixtureStatusCache = new Map<number, FixtureOwnershipStatus>();
   const getStatusForFixture = (fixtureId: number): FixtureOwnershipStatus => {
-    const bpId = blueprintByFixtureId.get(fixtureId) ?? null;
-    return resolveFixtureStatus(
-      fixtureId,
-      bpId,
-      ownedBlueprints,
-      craftedQtyByFixture,
-      placedFixtures,
-    );
+    let st = fixtureStatusCache.get(fixtureId);
+    if (st !== undefined) return st;
+    const bpId = cIdx.blueprintByFixtureId.get(fixtureId) ?? null;
+    st = resolveFixtureStatus(fixtureId, bpId, ownedBlueprints, craftedQtyByFixture, placedFixtures);
+    fixtureStatusCache.set(fixtureId, st);
+    return st;
   };
 
-  // Enrich talk groups
   let readTalkGroups = 0;
   let unlockedUnreadTalkGroups = 0;
   let lockedTalkGroups = 0;
 
   const unreadByFixture = new Map<number, EnrichedTalkGroup[]>();
-  const charStats = new Map<
-    number,
-    {
-      id: number;
-      name: string;
-      unit: string;
-      colorCode: string;
-      total: number;
-      read: number;
-      unlockedUnread: number;
-      locked: number;
-    }
-  >();
+  const unlockedUnreadCountByFixture = new Map<number, number>();
+  const charStats = new Map<number, CharacterProgressItem>();
 
   for (const c of catalog.characters || []) {
     const firstVariant = c.unitVariants?.[0];
@@ -572,38 +748,19 @@ export function computeProgressSnapshot(
       read: 0,
       unlockedUnread: 0,
       locked: 0,
+      pct: 0,
     });
   }
 
-  const unitNamesMap: Record<string, string> = {
-    ...(catalog.unitNames || {}),
-    piapro: catalog.unitNames?.piapro || '虚拟歌手',
-  };
-
-  // Track Miku's 5 Sekai unit variants separately
-  const mikuUnitsMap = new Map<number, { id: number; unit: string; colorCode: string }>();
-  for (const cu of catalog.characterUnits || []) {
-    if (cu.gameCharacterId === MIKU_CHARACTER_ID && cu.unit !== 'piapro') {
-      mikuUnitsMap.set(cu.id, { id: cu.id, unit: cu.unit, colorCode: cu.colorCode });
-    }
-  }
-  for (const v of charById.get(MIKU_CHARACTER_ID)?.unitVariants || []) {
-    if (v.unit !== 'piapro' && !mikuUnitsMap.has(v.id)) {
-      mikuUnitsMap.set(v.id, { id: v.id, unit: v.unit, colorCode: v.colorCode });
-    }
-  }
-  const mikuBaseName = charById.get(MIKU_CHARACTER_ID)?.name || '初音未来';
+  const mikuBaseName = cIdx.charById.get(MIKU_CHARACTER_ID)?.name || '初音未来';
   const mikuWorldStats = new Map<number, MikuWorldProgressItem>();
-  const orderedMikuUnits = [...mikuUnitsMap.values()].sort(
-    (a, b) => UNIT_DISPLAY_ORDER.indexOf(a.unit) - UNIT_DISPLAY_ORDER.indexOf(b.unit),
-  );
-  for (const mu of orderedMikuUnits) {
-    const sekaiLabel = SEKAI_SHORT_LABELS[mu.unit] || unitNamesMap[mu.unit] || mu.unit;
+  for (const mu of cIdx.mikuUnitsOrdered) {
+    const sekaiLabel = SEKAI_SHORT_LABELS[mu.unit] || cIdx.unitNamesMap[mu.unit] || mu.unit;
     mikuWorldStats.set(mu.id, {
       characterUnitId: mu.id,
       unit: mu.unit,
       sekaiLabel,
-      unitName: unitNamesMap[mu.unit] || mu.unit,
+      unitName: cIdx.unitNamesMap[mu.unit] || mu.unit,
       displayName: `${mikuBaseName}（${sekaiLabel}）`,
       colorCode: mu.colorCode || '#33ccbb',
       total: 0,
@@ -614,144 +771,112 @@ export function computeProgressSnapshot(
     });
   }
 
-  const talkGroups: EnrichedTalkGroup[] = (catalog.talkGroups || []).map((g) => {
-    const tids = g.talkIds || [];
-    const known = tids.some((id) => talkReadMap.has(id));
-    const isRead = tids.some((id) => talkReadMap.get(id) === true);
-    const status: TalkGroupStatus = isRead
-      ? 'read'
-      : known
-        ? 'unlocked_unread'
-        : 'locked';
+  const talkGroups: EnrichedTalkGroup[] = new Array(cIdx.preTalks.length);
+  for (let i = 0; i < cIdx.preTalks.length; i++) {
+    const g = cIdx.preTalks[i];
+    const tids = g.talkIds;
+    let known = false;
+    let isRead = false;
+    for (let j = 0; j < tids.length; j++) {
+      const val = talkReadMap.get(tids[j]);
+      if (val !== undefined) {
+        known = true;
+        if (val) {
+          isRead = true;
+          break;
+        }
+      }
+    }
+    const status: TalkGroupStatus = isRead ? 'read' : known ? 'unlocked_unread' : 'locked';
 
     if (status === 'read') readTalkGroups++;
     else if (status === 'unlocked_unread') unlockedUnreadTalkGroups++;
     else lockedTalkGroups++;
 
-    const seenCharUnitIds = new Set<number>();
-    const seenBaseCharIds = new Set<number>();
-    const characters: CharacterBadgeInfo[] = [];
-    for (const cuid of g.characterUnitIds || []) {
-      const cu = charUnitById.get(cuid);
-      if (!cu) continue;
-      if (seenCharUnitIds.has(cu.id)) continue;
-      seenCharUnitIds.add(cu.id);
-      const ch = charById.get(cu.gameCharacterId);
-      if (!ch) continue;
-      const { displayName, sekaiLabel } = formatCharacterUnitDisplayName(
-        ch.name,
-        ch.id,
-        cu.unit,
-      );
-      characters.push({
-        id: ch.id,
-        characterUnitId: cu.id,
-        name: displayName,
-        baseName: ch.name,
-        unit: ch.id >= MIKU_CHARACTER_ID ? 'piapro' : cu.unit,
-        sekaiUnit: cu.unit,
-        sekaiLabel,
-        colorCode: cu.colorCode || '#33ccbb',
-      });
-
-      if (!seenBaseCharIds.has(ch.id)) {
-        seenBaseCharIds.add(ch.id);
-        const stat = charStats.get(ch.id);
-        if (stat) {
-          stat.total++;
-          if (status === 'read') stat.read++;
-          else if (status === 'unlocked_unread') stat.unlockedUnread++;
-          else stat.locked++;
-        }
-      }
-
-      const mikuStat = mikuWorldStats.get(cu.id);
-      if (mikuStat) {
-        mikuStat.total++;
-        if (status === 'read') mikuStat.read++;
-        else if (status === 'unlocked_unread') mikuStat.unlockedUnread++;
-        else mikuStat.locked++;
-      }
+    const isUnlocked = status === 'unlocked_unread';
+    for (let j = 0; j < g.uniqueCharIds.length; j++) {
+      bumpTalkStat(charStats.get(g.uniqueCharIds[j]), status);
+    }
+    for (let j = 0; j < g.mikuUnitIds.length; j++) {
+      bumpTalkStat(mikuWorldStats.get(g.mikuUnitIds[j]), status);
     }
 
-    const fixtures = (g.fixtureIds || []).map((fid) => {
-      const f = fixtureById.get(fid);
-      return {
+    const fixtures = new Array<EnrichedTalkGroup['fixtures'][number]>(g.fixtureIds.length);
+    for (let j = 0; j < g.fixtureIds.length; j++) {
+      const fid = g.fixtureIds[j];
+      fixtures[j] = {
         id: fid,
-        name: f?.name || `家具 #${fid}`,
+        name: cIdx.fixtureById.get(fid)?.name || `家具 #${fid}`,
         status: getStatusForFixture(fid),
         craftedQty: craftedQtyByFixture.get(fid) || 0,
       };
-    });
+    }
 
     const enriched: EnrichedTalkGroup = {
       id: g.id,
-      hasHiddenTalks: Boolean(g.hasHiddenTalks),
+      hasHiddenTalks: g.hasHiddenTalks,
       status,
-      characters,
+      characters: g.characters,
       fixtures,
       talkCount: tids.length,
     };
+    talkGroups[i] = enriched;
 
     if (status !== 'read') {
-      for (const fid of g.fixtureIds || []) {
-        const list = unreadByFixture.get(fid) || [];
+      for (let j = 0; j < g.fixtureIds.length; j++) {
+        const fid = g.fixtureIds[j];
+        let list = unreadByFixture.get(fid);
+        if (!list) unreadByFixture.set(fid, (list = []));
         list.push(enriched);
-        unreadByFixture.set(fid, list);
+        if (isUnlocked) {
+          unlockedUnreadCountByFixture.set(fid, (unlockedUnreadCountByFixture.get(fid) || 0) + 1);
+        }
       }
     }
+  }
 
-    return enriched;
-  });
-
-  // Build blueprint/fixture catalog entries with material craftability
+  let ownedBlueprintCount = 0;
   let craftableOwnedBlueprintCount = 0;
   let craftableUncraftedBlueprintCount = 0;
   let craftableDollCount = 0;
   let craftableUncraftedDollCount = 0;
 
-  const blueprintFixtures: EnrichedBlueprintFixture[] = (catalog.blueprints || []).map((b) => {
-    const fix = fixtureById.get(b.fixtureId);
-    const status = resolveFixtureStatus(
-      b.fixtureId,
-      b.id,
-      ownedBlueprints,
-      craftedQtyByFixture,
-      placedFixtures,
-    );
-    const unreadList = unreadByFixture.get(b.fixtureId) || [];
-    const unlockedUnreadTalkCount = unreadList.filter((t) => t.status === 'unlocked_unread').length;
+  const blueprints = catalog.blueprints || [];
+  const blueprintFixtures: EnrichedBlueprintFixture[] = new Array(blueprints.length);
+  for (let i = 0; i < blueprints.length; i++) {
+    const b = blueprints[i];
+    const fix = cIdx.fixtureById.get(b.fixtureId);
+    const blueprintOwned = ownedBlueprints.has(b.id);
+    if (blueprintOwned) ownedBlueprintCount++;
+
+    const status = getStatusForFixture(b.fixtureId);
+    const unreadList = unreadByFixture.get(b.fixtureId);
+    const unreadTalkCount = unreadList ? unreadList.length : 0;
+    const unlockedUnreadTalkCount = unlockedUnreadCountByFixture.get(b.fixtureId) || 0;
     const mainId = fix?.mysekaiFixtureMainGenreId ?? 0;
     const subId = fix?.mysekaiFixtureSubGenreId ?? 0;
     const isDoll = mainId === 29 || subId === 10;
-    const blueprintOwned = ownedBlueprints.has(b.id);
 
-    const rawCosts = costsByBlueprintId.get(b.id) || [];
-    const materials: BlueprintMaterialRequirement[] = rawCosts.map((c) => {
-      const meta = materialMetaById.get(c.mysekaiMaterialId);
-      const owned = materialQtyById.get(c.mysekaiMaterialId) || 0;
-      const required = c.quantity;
-      return {
-        materialId: c.mysekaiMaterialId,
-        materialName: meta?.name || '未知材料',
-        iconAssetbundleName: meta?.iconAssetbundleName,
-        required,
-        owned,
-        missing: Math.max(0, required - owned),
-        sufficient: owned >= required,
-      };
-    });
+    const rawCosts = mIdx.costsByBlueprintId.get(b.id);
+    const materials = rawCosts
+      ? buildMaterialChecks(rawCosts, mIdx.materialMetaById, materialQtyById)
+      : [];
+    let missingMaterialCount = 0;
+    let minCraftable = Infinity;
+    for (let j = 0; j < materials.length; j++) {
+      const m = materials[j];
+      if (!m.sufficient) {
+        missingMaterialCount++;
+      } else {
+        const possible = Math.floor(m.owned / Math.max(1, m.required));
+        if (possible < minCraftable) minCraftable = possible;
+      }
+    }
 
     const hasMaterialCost = materials.length > 0;
     const canCraftWithMaterials =
-      blueprintOwned &&
-      hasMaterialInventory &&
-      hasMaterialCost &&
-      materials.every((m) => m.sufficient);
-    const maxCraftableCount = canCraftWithMaterials
-      ? Math.min(...materials.map((m) => Math.floor(m.owned / Math.max(1, m.required))))
-      : 0;
-    const missingMaterialCount = materials.filter((m) => !m.sufficient).length;
+      blueprintOwned && hasMaterialInventory && hasMaterialCost && missingMaterialCount === 0;
+    const maxCraftableCount = canCraftWithMaterials && minCraftable !== Infinity ? minCraftable : 0;
 
     if (canCraftWithMaterials) {
       craftableOwnedBlueprintCount++;
@@ -762,7 +887,7 @@ export function computeProgressSnapshot(
       }
     }
 
-    return {
+    blueprintFixtures[i] = {
       blueprintId: b.id,
       fixtureId: b.fixtureId,
       fixtureName: b.fixtureName || fix?.name || `家具 #${b.fixtureId}`,
@@ -773,9 +898,9 @@ export function computeProgressSnapshot(
       isEnableSketch: Boolean(b.isEnableSketch),
       isObtainedByConvert: Boolean(b.isObtainedByConvert),
       mainGenreId: mainId,
-      mainGenreName: mainGenreById.get(mainId) || '其他',
+      mainGenreName: cIdx.mainGenreById.get(mainId) || '其他',
       subGenreId: subId,
-      subGenreName: subGenreById.get(subId) || '-',
+      subGenreName: cIdx.subGenreById.get(subId) || '-',
       layoutType: fix?.mysekaiSettableLayoutType || '-',
       isDoll,
       materials,
@@ -783,100 +908,91 @@ export function computeProgressSnapshot(
       canCraftWithMaterials,
       maxCraftableCount,
       missingMaterialCount,
-      unreadTalkCount: unreadList.length,
+      unreadTalkCount,
       unlockedUnreadTalkCount,
-      totalTalkCount: unreadList.length,
+      totalTalkCount: unreadTalkCount,
     };
-  });
+  }
 
-  // Placement recommendations ranked by unlocked unread triggerable talks, then total unread
   const recommendations: FixtureRecommendation[] = [];
   for (const [fid, groups] of unreadByFixture.entries()) {
-    const fix = fixtureById.get(fid);
-    const bpId = blueprintByFixtureId.get(fid) ?? null;
-    const status = resolveFixtureStatus(
-      fid,
-      bpId,
-      ownedBlueprints,
-      craftedQtyByFixture,
-      placedFixtures,
-    );
-    const unlockedUnreadCount = groups.filter((g) => g.status === 'unlocked_unread').length;
+    const fix = cIdx.fixtureById.get(fid);
+    const bpId = cIdx.blueprintByFixtureId.get(fid) ?? null;
     const charMap = new Map<number, CharacterBadgeInfo>();
-    for (const grp of groups) {
-      for (const ch of grp.characters) {
+    for (let i = 0; i < groups.length; i++) {
+      const chars = groups[i].characters;
+      for (let j = 0; j < chars.length; j++) {
+        const ch = chars[j];
         if (!charMap.has(ch.characterUnitId)) charMap.set(ch.characterUnitId, ch);
       }
     }
     recommendations.push({
       fixtureId: fid,
       fixtureName: fix?.name || `家具 #${fid}`,
-      status,
+      status: getStatusForFixture(fid),
       craftedQty: craftedQtyByFixture.get(fid) || 0,
       blueprintOwned: bpId != null ? ownedBlueprints.has(bpId) : false,
       layoutType: fix?.mysekaiSettableLayoutType || '-',
-      unlockedUnreadCount,
+      unlockedUnreadCount: unlockedUnreadCountByFixture.get(fid) || 0,
       totalUnreadCount: groups.length,
       characters: [...charMap.values()],
       talkGroups: groups,
     });
   }
 
-  recommendations.sort((a, b) => {
-    if (b.unlockedUnreadCount !== a.unlockedUnreadCount) {
-      return b.unlockedUnreadCount - a.unlockedUnreadCount;
+  recommendations.sort((a, b) =>
+    b.unlockedUnreadCount - a.unlockedUnreadCount ||
+    b.totalUnreadCount - a.totalUnreadCount ||
+    a.fixtureId - b.fixtureId,
+  );
+
+  const characterProgress: CharacterProgressItem[] = [];
+  const charsByUnit = new Map<string, CharacterProgressItem[]>();
+  for (const c of charStats.values()) {
+    c.pct = pctOf(c.read, c.total);
+    characterProgress.push(c);
+    let list = charsByUnit.get(c.unit);
+    if (!list) charsByUnit.set(c.unit, (list = []));
+    list.push(c);
+  }
+
+  const mikuWorldProgress: MikuWorldProgressItem[] = [];
+  for (const m of mikuWorldStats.values()) {
+    m.pct = pctOf(m.read, m.total);
+    mikuWorldProgress.push(m);
+  }
+
+  const unitProgress: UnitProgressItem[] = [];
+  for (const unit of UNIT_DISPLAY_ORDER) {
+    const chars = charsByUnit.get(unit);
+    if (!chars || chars.length === 0) continue;
+    let total = 0;
+    let read = 0;
+    let unlockedUnread = 0;
+    for (let i = 0; i < chars.length; i++) {
+      total += chars[i].total;
+      read += chars[i].read;
+      unlockedUnread += chars[i].unlockedUnread;
     }
-    if (b.totalUnreadCount !== a.totalUnreadCount) {
-      return b.totalUnreadCount - a.totalUnreadCount;
-    }
-    return a.fixtureId - b.fixtureId;
-  });
-
-  const characterProgress: CharacterProgressItem[] = [...charStats.values()].map((c) => ({
-    ...c,
-    pct: c.total > 0 ? Math.round((c.read / c.total) * 1000) / 10 : 0,
-  }));
-
-  const mikuWorldProgress: MikuWorldProgressItem[] = [...mikuWorldStats.values()].map((m) => ({
-    ...m,
-    pct: m.total > 0 ? Math.round((m.read / m.total) * 1000) / 10 : 0,
-  }));
-
-  const unitProgress: UnitProgressItem[] = UNIT_DISPLAY_ORDER.map((unit) => {
-    const chars = characterProgress.filter((c) => c.unit === unit);
-    const total = chars.reduce((acc, c) => acc + c.total, 0);
-    const read = chars.reduce((acc, c) => acc + c.read, 0);
-    const unlockedUnread = chars.reduce((acc, c) => acc + c.unlockedUnread, 0);
-    return {
+    unitProgress.push({
       unit,
-      unitName: unitNamesMap[unit] || unit,
+      unitName: cIdx.unitNamesMap[unit] || unit,
       total,
       read,
       unlockedUnread,
-      pct: total > 0 ? Math.round((read / total) * 1000) / 10 : 0,
+      pct: pctOf(read, total),
       characters: chars,
-    };
-  }).filter((u) => u.characters.length > 0);
+    });
+  }
 
-  const ownedBlueprintCount = (catalog.blueprints || []).filter((b) =>
-    ownedBlueprints.has(b.id),
-  ).length;
+  const gateUpgrade = computeGateUpgradeSummary(master, state, cIdx.unitNamesMap, {
+    hasMaterialInventory,
+    materialQtyById,
+  });
 
-  const gateUpgrade = computeGateUpgradeSummary(master, state, unitNamesMap);
-
-  // Detect live visiting characters from userMysekaiGateCharacterVisit
   const visit = state?.userMysekaiGateCharacterVisit ?? src.userMysekaiGateCharacterVisit;
-  const gateNameById = new Map<number, string>();
-  for (const [idStr, info] of Object.entries(DEFAULT_GATE_NAMES)) {
-    gateNameById.set(Number(idStr), info.name);
-  }
-  for (const g of master?.mysekaiGates || []) {
-    gateNameById.set(g.id, g.name);
-  }
-
   const userGates = Array.isArray(src.userMysekaiGates) ? src.userMysekaiGates : [];
-  const activeHomeGate =
-    userGates.find((g) => g.isSettingAtHomeSite) ?? visit?.userMysekaiGate ?? null;
+  const activeHomeGate = userGates.find((g) => g.isSettingAtHomeSite) ?? visit?.userMysekaiGate ?? null;
   const activeHomeGateId = activeHomeGate?.mysekaiGateId ?? null;
 
   const seenVisitorUnitIds = new Set<number>();
@@ -884,17 +1000,12 @@ export function computeProgressSnapshot(
   for (const entry of visit?.userMysekaiGateCharacters || []) {
     const cuid = entry?.mysekaiGameCharacterUnitGroupId;
     if (cuid == null || seenVisitorUnitIds.has(cuid)) continue;
-    const cu = charUnitById.get(cuid);
-    // Multi-character combination groups have IDs > 56 and are absent from catalog.characterUnits
+    const cu = cIdx.charUnitById.get(cuid);
     if (!cu) continue;
     seenVisitorUnitIds.add(cuid);
-    const ch = charById.get(cu.gameCharacterId);
+    const ch = cIdx.charById.get(cu.gameCharacterId);
     const baseName = ch?.name || '未知角色';
-    const { displayName, sekaiLabel } = formatCharacterUnitDisplayName(
-      baseName,
-      cu.gameCharacterId,
-      cu.unit,
-    );
+    const { displayName, sekaiLabel } = formatCharacterUnitDisplayName(baseName, cu.gameCharacterId, cu.unit);
     visitors.push({
       characterUnitId: cu.id,
       characterId: cu.gameCharacterId,
@@ -914,7 +1025,7 @@ export function computeProgressSnapshot(
     for (const entry of src.userMysekaiGateCharacters || []) {
       if (entry?.mysekaiGateId !== activeHomeGateId) continue;
       const cuid = entry.mysekaiGameCharacterUnitGroupId;
-      if (cuid == null || seenPossible.has(cuid) || !charUnitById.has(cuid)) continue;
+      if (cuid == null || seenPossible.has(cuid) || !cIdx.charUnitById.has(cuid)) continue;
       seenPossible.add(cuid);
       activeHomeGatePossibleUnitIds.push(cuid);
     }
@@ -924,25 +1035,24 @@ export function computeProgressSnapshot(
   const detectedVisit: DetectedVisitInfo = {
     hasLiveVisitData: Boolean(visit && visitors.length > 0),
     gateId: visitGateId,
-    gateName: visitGateId != null ? gateNameById.get(visitGateId) || `大门 ${visitGateId}` : null,
+    gateName: visitGateId != null ? mIdx.gateNameById.get(visitGateId) || `大门 ${visitGateId}` : null,
     gateLevel: visit?.userMysekaiGate?.mysekaiGateLevel ?? activeHomeGate?.mysekaiGateLevel ?? null,
-    lastRefreshedAt:
-      visit?.userMysekaiGate?.lastRefreshedAt ?? activeHomeGate?.lastRefreshedAt ?? null,
+    lastRefreshedAt: visit?.userMysekaiGate?.lastRefreshedAt ?? activeHomeGate?.lastRefreshedAt ?? null,
     visitors,
     activeHomeGateId,
-    activeHomeGateName:
-      activeHomeGateId != null
-        ? gateNameById.get(activeHomeGateId) || `大门 ${activeHomeGateId}`
-        : null,
+    activeHomeGateName: activeHomeGateId != null ? mIdx.gateNameById.get(activeHomeGateId) || `大门 ${activeHomeGateId}` : null,
     activeHomeGateLevel: activeHomeGate?.mysekaiGateLevel ?? null,
     activeHomeGateLastRefreshedAt: activeHomeGate?.lastRefreshedAt ?? null,
     activeHomeGatePossibleUnitIds,
   };
 
+  let craftedFixtureKindCount = 0;
+  for (const q of craftedQtyByFixture.values()) if (q > 0) craftedFixtureKindCount++;
+
   return {
     ownedBlueprintCount,
-    totalBlueprintCount: (catalog.blueprints || []).length,
-    craftedFixtureKindCount: [...craftedQtyByFixture.values()].filter((q) => q > 0).length,
+    totalBlueprintCount: blueprints.length,
+    craftedFixtureKindCount,
     placedFixtureKindCount: placedFixtures.size,
     hasMaterialInventory,
     craftableOwnedBlueprintCount,
@@ -1008,11 +1118,109 @@ function isFixtureInScope(status: FixtureOwnershipStatus, scope: VisitorFixtureS
   return true;
 }
 
-/**
- * Compute a greedy set-cover furniture placement plan for a selected set of visiting characters.
- * Accepts either characterUnitId (e.g. 27..31 for Miku Sekai variants, 33/39/42/49/55 for VS)
- * or base gameCharacterId (1..26).
- */
+function popcount32(x: number): number {
+  x -= (x >>> 1) & 0x55555555;
+  x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+  return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+}
+
+interface PlanIndex {
+  talkCount: number;
+  talkGroups: EnrichedTalkGroup[];
+  tgLo: Uint32Array;
+  tgHi: Uint32Array;
+  tgFlags: Uint8Array; // bit0: unread, bit1: unlockedUnread, bit2: placed, bit3: bpOnly, bit4: multiChar
+  unitBitMap: Map<number, number>;
+  baseCharMasks: Map<number, [number, number]>;
+  recByFixture: Map<number, FixtureRecommendation>;
+  craftableByFixture: Set<number>;
+}
+
+const planIndexCache = new WeakMap<ProgressSnapshot, PlanIndex>();
+
+function getPlanIndex(progress: ProgressSnapshot): PlanIndex {
+  let idx = planIndexCache.get(progress);
+  if (idx) return idx;
+
+  const talkGroups = progress.talkGroups;
+  const talkCount = talkGroups.length;
+  const tgLo = new Uint32Array(talkCount);
+  const tgHi = new Uint32Array(talkCount);
+  const tgFlags = new Uint8Array(talkCount);
+  const unitBitMap = new Map<number, number>();
+  const baseCharMasks = new Map<number, [number, number]>();
+  let nextBit = 0;
+
+  const bitForUnit = (cuid: number, baseId: number): number => {
+    let bit = unitBitMap.get(cuid);
+    if (bit === undefined) {
+      bit = nextBit++;
+      unitBitMap.set(cuid, bit);
+    }
+    let bm = baseCharMasks.get(baseId);
+    if (!bm) {
+      bm = [0, 0];
+      baseCharMasks.set(baseId, bm);
+    }
+    if (bit < 30) bm[0] |= 1 << bit;
+    else if (bit < 60) bm[1] |= 1 << (bit - 30);
+    return bit;
+  };
+
+  for (let i = 0; i < talkCount; i++) {
+    const tg = talkGroups[i];
+    if (tg.status === 'read' || tg.characters.length === 0 || tg.fixtures.length === 0) continue;
+
+    let flags = 1; // unread & non-empty
+    if (tg.status === 'unlocked_unread') flags |= 2;
+    if (tg.characters.length >= 2) flags |= 16;
+
+    for (let j = 0; j < tg.fixtures.length; j++) {
+      const st = tg.fixtures[j].status;
+      if (st === 'placed') flags |= 4;
+      else if (st === 'blueprint_only') flags |= 8;
+    }
+
+    let lo = 0;
+    let hi = 0;
+    let overflow = false;
+    for (let j = 0; j < tg.characters.length; j++) {
+      const c = tg.characters[j];
+      const bit = bitForUnit(c.characterUnitId, c.id);
+      if (bit < 30) lo |= 1 << bit;
+      else if (bit < 60) hi |= 1 << (bit - 30);
+      else overflow = true;
+    }
+    if (overflow) flags |= 32; // fallback slow path if >60 distinct characterUnits
+
+    tgLo[i] = lo;
+    tgHi[i] = hi;
+    tgFlags[i] = flags;
+  }
+
+  const recByFixture = new Map<number, FixtureRecommendation>();
+  for (const r of progress.recommendations) recByFixture.set(r.fixtureId, r);
+
+  const craftableByFixture = new Set<number>();
+  for (const bp of progress.blueprintFixtures) {
+    if (bp.canCraftWithMaterials) craftableByFixture.add(bp.fixtureId);
+  }
+
+  idx = {
+    talkCount,
+    talkGroups,
+    tgLo,
+    tgHi,
+    tgFlags,
+    unitBitMap,
+    baseCharMasks,
+    recByFixture,
+    craftableByFixture,
+  };
+  planIndexCache.set(progress, idx);
+  return idx;
+}
+
 export function computeVisitorPlacementPlan(
   progress: ProgressSnapshot,
   selectedCharIds: number[],
@@ -1036,35 +1244,46 @@ export function computeVisitorPlacementPlan(
     };
   }
 
+  const pIdx = getPlanIndex(progress);
   const selectedSet = new Set(uniqueIds);
-  const eligible = progress.talkGroups.filter((tg) => {
-    if (tg.status === 'read') return false;
-    if (!includeLocked && progress.hasTalkState && tg.status !== 'unlocked_unread') return false;
-    if (tg.characters.length === 0 || tg.fixtures.length === 0) return false;
-    return tg.characters.every(
-      (c) => selectedSet.has(c.characterUnitId) || selectedSet.has(c.id),
-    );
-  });
-
-  const alreadyCoveredTalks: EnrichedTalkGroup[] = [];
-  const uncoveredTalks: EnrichedTalkGroup[] = [];
-  for (const tg of eligible) {
-    if (tg.fixtures.some((f) => f.status === 'placed')) {
-      alreadyCoveredTalks.push(tg);
-    } else {
-      uncoveredTalks.push(tg);
+  let selLo = 0;
+  let selHi = 0;
+  for (let i = 0; i < uniqueIds.length; i++) {
+    const id = uniqueIds[i];
+    const uBit = pIdx.unitBitMap.get(id);
+    if (uBit !== undefined) {
+      if (uBit < 30) selLo |= 1 << uBit;
+      else if (uBit < 60) selHi |= 1 << (uBit - 30);
+    }
+    const bm = pIdx.baseCharMasks.get(id);
+    if (bm) {
+      selLo |= bm[0];
+      selHi |= bm[1];
     }
   }
 
-  const recByFixture = new Map<number, FixtureRecommendation>();
-  for (const r of progress.recommendations) {
-    recByFixture.set(r.fixtureId, r);
-  }
+  const requireUnlocked = !includeLocked && progress.hasTalkState;
+  const alreadyCoveredTalks: EnrichedTalkGroup[] = [];
+  const uncoveredIndices: number[] = [];
 
-  const craftableByFixture = new Map<number, boolean>();
-  for (const bp of progress.blueprintFixtures) {
-    if (bp.canCraftWithMaterials) {
-      craftableByFixture.set(bp.fixtureId, true);
+  for (let i = 0; i < pIdx.talkCount; i++) {
+    const flags = pIdx.tgFlags[i];
+    if ((flags & 1) === 0) continue;
+    if (requireUnlocked && (flags & 2) === 0) continue;
+
+    if ((flags & 32) === 0) {
+      const lo = pIdx.tgLo[i];
+      const hi = pIdx.tgHi[i];
+      if ((lo & selLo) !== lo || (hi & selHi) !== hi) continue;
+    } else {
+      const chars = pIdx.talkGroups[i].characters;
+      if (!chars.every((c) => selectedSet.has(c.characterUnitId) || selectedSet.has(c.id))) continue;
+    }
+
+    if ((flags & 4) !== 0) {
+      alreadyCoveredTalks.push(pIdx.talkGroups[i]);
+    } else {
+      uncoveredIndices.push(i);
     }
   }
 
@@ -1072,77 +1291,120 @@ export function computeVisitorPlacementPlan(
     fixtureId: number;
     fixtureName: string;
     status: FixtureOwnershipStatus;
+    priority: number;
     craftedQty: number;
     canCraftWithMaterials: boolean;
     layoutType: string;
-    talksById: Map<number, EnrichedTalkGroup>;
+    talkIndices: number[];
+    len: number;
   }
 
-  const candidates = new Map<number, CandidateFixture>();
-  for (const tg of uncoveredTalks) {
-    for (const f of tg.fixtures) {
+  const candMap = new Map<number, CandidateFixture>();
+  const candidates: CandidateFixture[] = [];
+
+  for (let u = 0; u < uncoveredIndices.length; u++) {
+    const tIdx = uncoveredIndices[u];
+    const tg = pIdx.talkGroups[tIdx];
+    for (let j = 0; j < tg.fixtures.length; j++) {
+      const f = tg.fixtures[j];
       if (!isFixtureInScope(f.status, scope)) continue;
-      let cand = candidates.get(f.id);
+      let cand = candMap.get(f.id);
       if (!cand) {
-        const rec = recByFixture.get(f.id);
+        const rec = pIdx.recByFixture.get(f.id);
         cand = {
           fixtureId: f.id,
           fixtureName: rec?.fixtureName || f.name,
           status: f.status,
+          priority: OWNERSHIP_PRIORITY[f.status],
           craftedQty: rec?.craftedQty ?? f.craftedQty,
-          canCraftWithMaterials: Boolean(craftableByFixture.get(f.id)),
+          canCraftWithMaterials: pIdx.craftableByFixture.has(f.id),
           layoutType: rec?.layoutType || '-',
-          talksById: new Map(),
+          talkIndices: [],
+          len: 0,
         };
-        candidates.set(f.id, cand);
+        candMap.set(f.id, cand);
+        candidates.push(cand);
       }
-      cand.talksById.set(tg.id, tg);
+      // Guard against duplicate fixture references inside a single talk group
+      if (cand.len === 0 || cand.talkIndices[cand.len - 1] !== tIdx) {
+        cand.talkIndices[cand.len++] = tIdx;
+      }
     }
   }
 
-  const remaining = new Set(uncoveredTalks.map((t) => t.id));
+  const remaining = new Uint8Array(pIdx.talkCount);
+  for (let u = 0; u < uncoveredIndices.length; u++) remaining[uncoveredIndices[u]] = 1;
+  let remainingCount = uncoveredIndices.length;
+
   const steps: VisitorPlanStep[] = [];
   let newlyCoveredCount = 0;
+  let activeLen = candidates.length;
 
-  while (remaining.size > 0) {
+  while (remainingCount > 0 && activeLen > 0) {
+    let bestPos = -1;
     let bestCand: CandidateFixture | null = null;
-    let bestNewTalks: EnrichedTalkGroup[] = [];
+    let bestCount = 0;
     let bestUnlocked = -1;
     let bestPriority = -1;
     let bestMulti = -1;
     let bestCharCount = -1;
 
-    for (const cand of candidates.values()) {
-      if (cand.talksById.size < bestNewTalks.length) continue;
-      // Discard covered groups in place. Surviving entries retain catalog order.
-      for (const id of cand.talksById.keys()) {
-        if (!remaining.has(id)) cand.talksById.delete(id);
-      }
-      const count = cand.talksById.size;
-      if (!count) {
-        candidates.delete(cand.fixtureId);
+    let writeCand = 0;
+    for (let c = 0; c < activeLen; c++) {
+      const cand = candidates[c];
+      if (cand.len < bestCount) {
+        candidates[writeCand++] = cand;
         continue;
       }
-      if (count < bestNewTalks.length) continue;
 
-      const priority = OWNERSHIP_PRIORITY[cand.status];
+      // Prune already-covered talk indices in-place while preserving catalog order
+      const arr = cand.talkIndices;
+      let writeTalk = 0;
+      for (let k = 0; k < cand.len; k++) {
+        const tIdx = arr[k];
+        if (remaining[tIdx] === 1) arr[writeTalk++] = tIdx;
+      }
+      cand.len = writeTalk;
+      if (writeTalk === 0) continue;
+
+      const curPos = writeCand;
+      candidates[writeCand++] = cand;
+      if (writeTalk < bestCount) continue;
+
       let unlocked = 0;
       let multi = 0;
-      const charIds = new Set<number>();
-      for (const t of cand.talksById.values()) {
-        if (t.status === 'unlocked_unread') unlocked++;
-        if (t.characters.length >= 2) multi++;
-        for (const c of t.characters) charIds.add(c.characterUnitId);
+      let maskLo = 0;
+      let maskHi = 0;
+      let hasOverflow = false;
+      for (let k = 0; k < writeTalk; k++) {
+        const tIdx = arr[k];
+        const fl = pIdx.tgFlags[tIdx];
+        if ((fl & 2) !== 0) unlocked++;
+        if ((fl & 16) !== 0) multi++;
+        if ((fl & 32) !== 0) hasOverflow = true;
+        maskLo |= pIdx.tgLo[tIdx];
+        maskHi |= pIdx.tgHi[tIdx];
       }
-      const charCount = charIds.size;
+
+      let charCount: number;
+      if (!hasOverflow) {
+        charCount = popcount32(maskLo) + popcount32(maskHi);
+      } else {
+        const charIds = new Set<number>();
+        for (let k = 0; k < writeTalk; k++) {
+          const chars = pIdx.talkGroups[arr[k]].characters;
+          for (let m = 0; m < chars.length; m++) charIds.add(chars[m].characterUnitId);
+        }
+        charCount = charIds.size;
+      }
 
       let better = false;
-      if (!bestCand || count !== bestNewTalks.length) {
-        better = count > bestNewTalks.length;
+      if (!bestCand || writeTalk !== bestCount) {
+        better = writeTalk > bestCount;
       } else if (unlocked !== bestUnlocked) {
         better = unlocked > bestUnlocked;
-      } else if (priority !== bestPriority) {
-        better = priority > bestPriority;
+      } else if (cand.priority !== bestPriority) {
+        better = cand.priority > bestPriority;
       } else if (multi !== bestMulti) {
         better = multi > bestMulti;
       } else if (charCount !== bestCharCount) {
@@ -1152,27 +1414,39 @@ export function computeVisitorPlacementPlan(
       }
 
       if (better) {
+        bestPos = curPos;
         bestCand = cand;
-        bestNewTalks = [...cand.talksById.values()];
+        bestCount = writeTalk;
         bestUnlocked = unlocked;
-        bestPriority = priority;
+        bestPriority = cand.priority;
         bestMulti = multi;
         bestCharCount = charCount;
       }
     }
+    activeLen = writeCand;
 
-    if (!bestCand || bestNewTalks.length === 0) break;
+    if (!bestCand || bestCount === 0) break;
 
-    candidates.delete(bestCand.fixtureId);
-    for (const t of bestNewTalks) remaining.delete(t.id);
-    newlyCoveredCount += bestNewTalks.length;
+    // Remove chosen candidate from active pool
+    if (bestPos >= 0 && bestPos < activeLen - 1) {
+      candidates[bestPos] = candidates[activeLen - 1];
+    }
+    activeLen--;
 
+    const bestNewTalks: EnrichedTalkGroup[] = new Array(bestCount);
     const stepCharMap = new Map<number, CharacterBadgeInfo>();
-    for (const t of bestNewTalks) {
-      for (const c of t.characters) {
-        if (!stepCharMap.has(c.characterUnitId)) stepCharMap.set(c.characterUnitId, c);
+    for (let k = 0; k < bestCount; k++) {
+      const tIdx = bestCand.talkIndices[k];
+      remaining[tIdx] = 0;
+      const tg = pIdx.talkGroups[tIdx];
+      bestNewTalks[k] = tg;
+      for (let m = 0; m < tg.characters.length; m++) {
+        const ch = tg.characters[m];
+        if (!stepCharMap.has(ch.characterUnitId)) stepCharMap.set(ch.characterUnitId, ch);
       }
     }
+    remainingCount -= bestCount;
+    newlyCoveredCount += bestCount;
 
     steps.push({
       rank: steps.length + 1,
@@ -1183,23 +1457,28 @@ export function computeVisitorPlacementPlan(
       canCraftWithMaterials: bestCand.canCraftWithMaterials,
       layoutType: bestCand.layoutType,
       newTalkGroups: bestNewTalks,
-      newCount: bestNewTalks.length,
+      newCount: bestCount,
       multiCharTalkCount: bestMulti,
       cumulativeCoveredCount: alreadyCoveredTalks.length + newlyCoveredCount,
       characters: [...stepCharMap.values()],
     });
   }
 
-  const unmatchedTalks = uncoveredTalks.filter((t) => remaining.has(t.id));
-  const craftableExtraCount = unmatchedTalks.filter((tg) =>
-    tg.fixtures.some((f) => f.status === 'blueprint_only'),
-  ).length;
+  const unmatchedTalks: EnrichedTalkGroup[] = [];
+  let craftableExtraCount = 0;
+  for (let u = 0; u < uncoveredIndices.length; u++) {
+    const tIdx = uncoveredIndices[u];
+    if (remaining[tIdx] === 1) {
+      unmatchedTalks.push(pIdx.talkGroups[tIdx]);
+      if ((pIdx.tgFlags[tIdx] & 8) !== 0) craftableExtraCount++;
+    }
+  }
 
   return {
     selectedCharIds: uniqueIds,
     scope,
     includeLocked,
-    totalEligibleCount: eligible.length,
+    totalEligibleCount: alreadyCoveredTalks.length + uncoveredIndices.length,
     alreadyCoveredTalks,
     steps,
     newlyCoveredCount,

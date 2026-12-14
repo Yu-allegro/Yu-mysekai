@@ -4,8 +4,6 @@ import {
   CloudDownload,
   Copy,
   Download,
-  Eye,
-  EyeOff,
   FileJson,
   FolderOpen,
   KeyRound,
@@ -17,8 +15,14 @@ import {
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
 import { GlassActionButton } from '@/components/liquid-glass/glass-action-button';
 import { GlassButton } from '@/components/liquid-glass/glass-button';
+import { SecretInput, ServerAuthInputs, TokenImportBox } from '../components/ui';
 import { useApp } from '../context/AppContext';
-import { decodeConfigToken, encodeConfigToken, parseServerJsonObject } from '../lib/configImport';
+import {
+  decodeConfigToken,
+  encodeConfigToken,
+  mergeImportedConfig,
+  parseServerJsonObject,
+} from '../lib/configImport';
 import { platformAPI, resolveManifestUrl } from '../lib/platform';
 import { formatStateTimeFull } from '../lib/timeFormat';
 import { findThemeSeed } from '../theme/seeds';
@@ -41,7 +45,6 @@ export function SyncView() {
   const activeSeed = findThemeSeed(seedId);
 
   const [form, setForm] = useState<AppConfig>(config);
-  const [showPwd, setShowPwd] = useState(false);
   const [showHarukiCode, setShowHarukiCode] = useState(false);
   const [savedNotice, setSavedNotice] = useState('');
   const [showTokenPaste, setShowTokenPaste] = useState(false);
@@ -55,7 +58,6 @@ export function SyncView() {
   const [updateCheck, setUpdateCheck] = useState<UpdateCheckResult | null>(null);
   const [applyingUpdate, setApplyingUpdate] = useState(false);
   const [updateNotice, setUpdateNotice] = useState('');
-  const configFileInputRef = useRef<HTMLInputElement>(null);
   const dataFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -111,21 +113,7 @@ export function SyncView() {
 
   const handleApplyToken = async () => {
     try {
-      const imported = decodeConfigToken(tokenInput);
-      const next: AppConfig = {
-        ...form,
-        ...(imported.serverUrl ? { serverUrl: imported.serverUrl } : {}),
-        ...(imported.username !== undefined ? { username: imported.username } : {}),
-        ...(imported.password !== undefined ? { password: imported.password } : {}),
-        ...(imported.updateManifestUrl ? { updateManifestUrl: imported.updateManifestUrl } : {}),
-        ...(imported.harukiUid !== undefined ? { harukiUid: imported.harukiUid } : {}),
-        ...(imported.harukiAutoUpload !== undefined
-          ? { harukiAutoUpload: imported.harukiAutoUpload }
-          : {}),
-        ...(imported.harukiUploadCode !== undefined
-          ? { harukiUploadCode: imported.harukiUploadCode }
-          : {}),
-      };
+      const next = mergeImportedConfig(form, decodeConfigToken(tokenInput));
       setForm(next);
       await saveConfig(next);
       setTokenInput('');
@@ -136,25 +124,15 @@ export function SyncView() {
     }
   };
 
-  const handlePickConfigJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handlePickConfigJson = async (file: File) => {
     try {
-      const imported = parseServerJsonObject(JSON.parse(await file.text()));
-      const next: AppConfig = {
-        ...form,
-        ...(imported.serverUrl ? { serverUrl: imported.serverUrl } : {}),
-        ...(imported.username !== undefined ? { username: imported.username } : {}),
-        ...(imported.password !== undefined ? { password: imported.password } : {}),
-      };
+      const next = mergeImportedConfig(form, parseServerJsonObject(JSON.parse(await file.text())));
       setForm(next);
       await saveConfig(next);
       setShowTokenPaste(false);
       setSavedNotice(`已从 ${file.name} 填入配置并保存`);
     } catch (err) {
       setSavedNotice(err instanceof Error ? err.message : String(err));
-    } finally {
-      e.target.value = '';
     }
   };
 
@@ -321,85 +299,23 @@ export function SyncView() {
           </div>
 
           {showTokenPaste && (
-            <div className="lg-tile rounded-[16px] p-3 flex flex-wrap items-center gap-2 text-xs">
-              <input
-                type="text"
-                value={tokenInput}
-                onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="粘贴从其他设备复制的连接口令，或点击右侧选择配置文件"
-                className="flex-1 min-w-[220px] h-10 px-3.5 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] outline-none focus:border-[var(--lg-ink)]/35"
-              />
-              <GlassButton
-                size="md"
-                material="tinted"
-                onClick={() => void handleApplyToken()}
-                className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
-              >
-                填入配置
-              </GlassButton>
-              <input
-                ref={configFileInputRef}
-                type="file"
-                accept=".json"
-                onChange={handlePickConfigJson}
-                className="hidden"
-              />
-              <GlassButton
-                size="md"
-                material="tinted"
-                onClick={() => configFileInputRef.current?.click()}
-                className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
-              >
-                选择配置文件 (.json)
-              </GlassButton>
-            </div>
+            <TokenImportBox
+              tokenInput={tokenInput}
+              onTokenInputChange={setTokenInput}
+              onApplyToken={() => void handleApplyToken()}
+              onPickConfigJson={(f) => void handlePickConfigJson(f)}
+              placeholder="粘贴从其他设备复制的连接口令，或点击右侧选择配置文件"
+              fileLabel="选择配置文件 (.json)"
+            />
           )}
 
           <form onSubmit={handleSave} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="block sm:col-span-2">
-              <span className="text-xs font-medium text-[var(--lg-titanium)]">服务器地址</span>
-              <input
-                type="url"
-                value={form.serverUrl}
-                onChange={(e) => setForm({ ...form, serverUrl: e.target.value })}
-                placeholder="例如 http://192.168.1.10:8000"
-                className="mt-1.5 w-full h-10 px-3.5 rounded-[14px] text-sm lg-tile border border-transparent text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:bg-[var(--lg-surface)] focus:border-[var(--lg-hair)] transition"
-              />
-            </label>
-
-            <label className="block">
-              <span className="text-xs font-medium text-[var(--lg-titanium)]">同步账号</span>
-              <input
-                type="text"
-                value={form.username}
-                onChange={(e) => setForm({ ...form, username: e.target.value })}
-                placeholder="填写服务器访问账号"
-                autoComplete="username"
-                className="mt-1.5 w-full h-10 px-3.5 rounded-[14px] text-sm lg-tile border border-transparent text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:bg-[var(--lg-surface)] focus:border-[var(--lg-hair)] transition"
-              />
-            </label>
-
-            <label className="block">
-              <span className="text-xs font-medium text-[var(--lg-titanium)]">同步密码</span>
-              <div className="relative mt-1.5">
-                <input
-                  type={showPwd ? 'text' : 'password'}
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  placeholder="填写访问密码（仅保存在本机）"
-                  autoComplete="current-password"
-                  className="w-full h-10 pl-3.5 pr-10 rounded-[14px] text-sm lg-tile border border-transparent text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:bg-[var(--lg-surface)] focus:border-[var(--lg-hair)] transition"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPwd((v) => !v)}
-                  aria-label="显示或隐藏密码"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[var(--lg-titanium)] hover:text-[var(--lg-ink)] cursor-pointer"
-                >
-                  {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </label>
+            <ServerAuthInputs
+              serverUrl={form.serverUrl}
+              username={form.username}
+              password={form.password}
+              onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+            />
 
             <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[var(--lg-hair)]">
               <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-6 gap-y-2.5">
@@ -552,23 +468,18 @@ export function SyncView() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="relative flex-1 min-w-[220px] max-w-md">
-                <input
-                  type={showHarukiCode ? 'text' : 'password'}
+              <div className="flex-1 min-w-[220px] max-w-md">
+                <SecretInput
                   value={form.harukiUploadCode}
-                  onChange={(e) => setForm({ ...form, harukiUploadCode: e.target.value })}
+                  onChange={(harukiUploadCode) => setForm({ ...form, harukiUploadCode })}
+                  shown={showHarukiCode}
+                  onToggleShown={() => setShowHarukiCode((v) => !v)}
                   placeholder="粘贴 Haruki 上传码（仅加密保存在本机）"
                   autoComplete="off"
-                  className="w-full h-10 pl-3.5 pr-10 rounded-full text-xs lg-tile border border-transparent text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:bg-[var(--lg-surface)] focus:border-[var(--lg-hair)] transition"
+                  toggleAriaLabel="显示或隐藏 Haruki 上传码"
+                  inputClassName="w-full h-10 pl-3.5 pr-10 rounded-full text-xs lg-tile border border-transparent text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:bg-[var(--lg-surface)] focus:border-[var(--lg-hair)] transition"
+                  iconClassName="w-3.5 h-3.5"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowHarukiCode((v) => !v)}
-                  aria-label="显示或隐藏 Haruki 上传码"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--lg-titanium)] hover:text-[var(--lg-ink)] cursor-pointer"
-                >
-                  {showHarukiCode ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                </button>
               </div>
 
               <GlassButton
@@ -618,27 +529,33 @@ export function SyncView() {
 
           {/* Concentric 3-Tile Version Spec Row */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div className="lg-tile rounded-[14px] px-3.5 py-2.5">
-              <div className="text-[11px] font-medium text-[var(--lg-titanium)]">游戏资料版本</div>
-              <div className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--lg-ink)]">
-                {masterVersions?.data_version ? `v${masterVersions.data_version}` : '内置基准'}
+            {[
+              {
+                label: '游戏资料版本',
+                value: masterVersions?.data_version ? `v${masterVersions.data_version}` : '内置基准',
+              },
+              {
+                label: '客户端外壳',
+                value: `v${runtimeInfo?.shellVersion || '1.0.0'}`,
+              },
+              {
+                label: '界面与数据',
+                value: `v${runtimeInfo?.webVersion || '1.0.0'}`,
+                note: runtimeInfo?.otaActive ? '· 在线更新版' : '· 初始内置',
+              },
+            ].map((tile) => (
+              <div key={tile.label} className="lg-tile rounded-[14px] px-3.5 py-2.5">
+                <div className="text-[11px] font-medium text-[var(--lg-titanium)]">{tile.label}</div>
+                <div className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--lg-ink)]">
+                  {tile.value}
+                  {tile.note && (
+                    <span className="ml-1.5 text-[11px] font-medium text-[var(--lg-titanium)]">
+                      {tile.note}
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
-            <div className="lg-tile rounded-[14px] px-3.5 py-2.5">
-              <div className="text-[11px] font-medium text-[var(--lg-titanium)]">客户端外壳</div>
-              <div className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--lg-ink)]">
-                v{runtimeInfo?.shellVersion || '1.0.0'}
-              </div>
-            </div>
-            <div className="lg-tile rounded-[14px] px-3.5 py-2.5">
-              <div className="text-[11px] font-medium text-[var(--lg-titanium)]">界面与数据</div>
-              <div className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--lg-ink)]">
-                v{runtimeInfo?.webVersion || '1.0.0'}
-                <span className="ml-1.5 text-[11px] font-medium text-[var(--lg-titanium)]">
-                  {runtimeInfo?.otaActive ? '· 在线更新版' : '· 初始内置'}
-                </span>
-              </div>
-            </div>
+            ))}
           </div>
 
           <div className="flex flex-wrap items-end gap-2.5">

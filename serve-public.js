@@ -4,7 +4,6 @@ const path = require('path');
 
 const root = __dirname; // tool root: has app/dist/, public/, and data/
 const appDist = path.join(root, 'app', 'dist');
-const useV2 = fs.existsSync(path.join(appDist, 'index.html'));
 
 const mime = {
   '.html': 'text/html; charset=utf-8',
@@ -39,11 +38,9 @@ const server = http.createServer((req, res) => {
 
   let fp = null;
   if (p === '/') {
-    fp = useV2 ? safeResolve(appDist, 'index.html') : safeResolve(root, 'public/index.html');
-  } else if (p === '/legacy') {
-    fp = safeResolve(root, 'public/index.html');
+    fp = safeResolve(appDist, 'index.html');
   } else {
-    if (useV2 && !p.startsWith('/data/') && !p.startsWith('/public/')) {
+    if (!p.startsWith('/data/') && !p.startsWith('/public/')) {
       fp = safeResolve(appDist, p);
     }
     if (!fp) {
@@ -68,6 +65,6 @@ const server = http.createServer((req, res) => {
 module.exports = server;
 if (require.main === module) {
   server.listen(9090, '127.0.0.1', () => {
-    console.log(`map viewer (${useV2 ? 'v2 app/dist' : 'legacy public'}) at http://127.0.0.1:9090`);
+    console.log('map viewer (v2 app/dist) at http://127.0.0.1:9090');
   });
 }
