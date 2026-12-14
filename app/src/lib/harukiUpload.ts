@@ -1,6 +1,7 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import type { HarukiUploadResult } from '../types/mysekai';
+import { toBeijingIsoString } from './timeFormat';
 
 export const DEFAULT_HARUKI_ENDPOINT = 'https://toolbox-api-cdn.haruki.seiunx.com';
 export const HARUKI_SCRIPT_VERSION = '1.1.2';
@@ -365,7 +366,7 @@ export async function uploadSuiteBytes(opts: {
     }
 
     if (isFinal) {
-      const uploadedAt = new Date().toISOString();
+      const uploadedAt = toBeijingIsoString();
       return {
         result: {
           status: interpreted.status,

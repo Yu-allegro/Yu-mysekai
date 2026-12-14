@@ -132,6 +132,12 @@ if (fs.existsSync(versionsPath)) {
   }
 }
 
+function toBeijingIso(d = new Date()) {
+  const bjt = new Date(d.getTime() + 8 * 3600 * 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${bjt.getUTCFullYear()}-${pad(bjt.getUTCMonth() + 1)}-${pad(bjt.getUTCDate())}T${pad(bjt.getUTCHours())}:${pad(bjt.getUTCMinutes())}:${pad(bjt.getUTCSeconds())}+08:00`;
+}
+
 const manifest = {
   webVersion: version,
   ...(masterVersion ? { masterVersion } : {}),
@@ -139,7 +145,7 @@ const manifest = {
   webSha256,
   webSize: zipBuffer.length,
   includesBg: includeBg,
-  releasedAt: new Date().toISOString(),
+  releasedAt: toBeijingIso(),
   changelog: customChangelog ?? [
     '修复手机端顶栏与系统状态栏/灵动岛胶囊重叠、底部导航栏与缩放按钮重叠的排版适配问题',
     '新增 Android WebView 安全区动态兜底（safe-area-inset），全面适配全面屏与手势条',

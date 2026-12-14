@@ -24,7 +24,7 @@ import {
   parseServerJsonObject,
 } from '../lib/configImport';
 import { platformAPI, resolveManifestUrl } from '../lib/platform';
-import { formatStateTimeFull } from '../lib/timeFormat';
+import { formatBeijingTime, formatStateTimeFull } from '../lib/timeFormat';
 import { findThemeSeed } from '../theme/seeds';
 import type { AppConfig, HarukiUploadResult, UpdateCheckResult } from '../types/mysekai';
 
@@ -612,7 +612,7 @@ export function SyncView() {
                       {shellTarget ? ` · 最新客户端：v${shellTarget.version}` : ''}
                     </span>
                     <span className="text-[var(--lg-titanium-2)] tabular-nums">
-                      {updateCheck.manifest?.releasedAt || ''}
+                      {formatBeijingTime(updateCheck.manifest?.releasedAt)}
                     </span>
                   </div>
 

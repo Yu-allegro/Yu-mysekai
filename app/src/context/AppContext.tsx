@@ -7,6 +7,7 @@ import {
   platformAPI,
 } from '../lib/platform';
 import { computeProgressSnapshot, type ProgressSnapshot } from '../lib/progress';
+import { toBeijingIsoString } from '../lib/timeFormat';
 import type {
   AppConfig,
   AppRuntimeInfo,
@@ -214,7 +215,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       let nextState: MySekaiState;
       if (hasFullHarvest) {
         nextState = {
-          updatedAt: (parsed.updatedAt as string) || new Date().toISOString(),
+          updatedAt: (parsed.updatedAt as string) || toBeijingIsoString(),
           source: 'manual-import',
           updatedResources: incomingRes,
           ...(parsed.userMysekaiGateCharacterVisit &&

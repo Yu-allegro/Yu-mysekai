@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatStateTimeFull, formatStateTimeShort, resolveStateDate } from './timeFormat';
+import {
+  formatBeijingTime,
+  formatStateTimeFull,
+  formatStateTimeShort,
+  resolveStateDate,
+  toBeijingIsoString,
+} from './timeFormat';
 
 describe('timeFormat', () => {
   it('prefers updatedResources.now over legacy fake-Z updatedAt', () => {
@@ -38,5 +44,18 @@ describe('timeFormat', () => {
     expect(formatStateTimeShort(null)).toBe('未同步');
     expect(formatStateTimeFull(null)).toBe('');
     expect(formatStateTimeShort({})).toBe('未同步');
+  });
+
+  it('formats UTC and +08:00 timestamps strictly in Beijing Time', () => {
+    expect(formatBeijingTime('2026-12-14T05:49:42.750Z')).toBe('2026-12-14 13:49:42');
+    expect(formatBeijingTime('2026-12-14T14:15:00+08:00')).toBe('2026-12-14 14:15:00');
+    expect(formatBeijingTime('')).toBe('');
+    expect(toBeijingIsoString(new Date('2026-12-14T05:49:42.750Z'))).toBe(
+      '2026-12-14T13:49:42+08:00',
+    );
+    const state = { updatedAt: '2026-12-14T05:49:42.750Z' };
+    const nowMs = Date.parse('2026-12-14T06:00:00Z');
+    expect(formatStateTimeFull(state, nowMs)).toBe('2026-12-14 13:49:42');
+    expect(formatStateTimeShort(state, nowMs)).toBe('12-14 13:49');
   });
 });

@@ -4,6 +4,35 @@ const EIGHT_HOURS_MS = 8 * 3600 * 1000;
 const ONE_HOUR_MS = 3600 * 1000;
 const NINE_HOURS_MS = 9 * 3600 * 1000;
 
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+function getBeijingParts(d: Date) {
+  const bjt = new Date(d.getTime() + EIGHT_HOURS_MS);
+  return {
+    yyyy: bjt.getUTCFullYear(),
+    mm: pad2(bjt.getUTCMonth() + 1),
+    dd: pad2(bjt.getUTCDate()),
+    hh: pad2(bjt.getUTCHours()),
+    mi: pad2(bjt.getUTCMinutes()),
+    ss: pad2(bjt.getUTCSeconds()),
+  };
+}
+
+export function toBeijingIsoString(d: Date = new Date()): string {
+  const p = getBeijingParts(d);
+  return `${p.yyyy}-${p.mm}-${p.dd}T${p.hh}:${p.mi}:${p.ss}+08:00`;
+}
+
+export function formatBeijingTime(raw: string | number | Date | null | undefined): string {
+  if (raw === null || raw === undefined || raw === '') return '';
+  const d = raw instanceof Date ? raw : new Date(raw);
+  if (Number.isNaN(d.getTime())) return String(raw);
+  const p = getBeijingParts(d);
+  return `${p.yyyy}-${p.mm}-${p.dd} ${p.hh}:${p.mi}:${p.ss}`;
+}
+
 export function resolveStateDate(
   state: MySekaiState | null | undefined,
   nowMs = Date.now(),
@@ -34,11 +63,8 @@ export function formatStateTimeShort(
   if (!d) {
     return state?.updatedAt ? state.updatedAt.slice(0, 16) : '未同步';
   }
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mi = String(d.getMinutes()).padStart(2, '0');
-  return `${mm}-${dd} ${hh}:${mi}`;
+  const p = getBeijingParts(d);
+  return `${p.mm}-${p.dd} ${p.hh}:${p.mi}`;
 }
 
 export function formatStateTimeFull(
@@ -49,11 +75,6 @@ export function formatStateTimeFull(
   if (!d) {
     return state?.updatedAt || '';
   }
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mi = String(d.getMinutes()).padStart(2, '0');
-  const ss = String(d.getSeconds()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}`;
+  const p = getBeijingParts(d);
+  return `${p.yyyy}-${p.mm}-${p.dd} ${p.hh}:${p.mi}:${p.ss}`;
 }
