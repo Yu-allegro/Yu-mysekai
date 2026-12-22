@@ -31,13 +31,13 @@ function MainContent() {
 
   switch (navTab) {
     case 'map':
-      return <MapView />;
+      return <div key="map" className="h-full w-full lg-view-enter"><MapView /></div>;
     case 'talks':
-      return <TalksView />;
+      return <div key="talks" className="h-full w-full lg-view-enter"><TalksView /></div>;
     case 'fixtures':
-      return <FixturesView />;
+      return <div key="fixtures" className="h-full w-full lg-view-enter"><FixturesView /></div>;
     case 'sync':
-      return <SyncView />;
+      return <div key="sync" className="h-full w-full lg-view-enter"><SyncView /></div>;
   }
 }
 

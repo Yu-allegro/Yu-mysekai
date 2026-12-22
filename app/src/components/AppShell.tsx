@@ -62,7 +62,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop Navigation Rail */}
       <aside
         aria-label="主导航"
-        className={`hidden md:flex flex-col shrink-0 border-r border-[var(--lg-hair)] bg-[var(--lg-surface)]/75 backdrop-blur-md transition-all duration-200 ${
+        className={`hidden md:flex flex-col shrink-0 border-r border-[var(--lg-hair)] bg-[var(--lg-surface)]/80 backdrop-blur-md transition-[width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
           railExpanded ? 'w-56' : 'w-20'
         }`}
       >

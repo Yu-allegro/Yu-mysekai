@@ -605,7 +605,7 @@ export function MapView() {
       {drawerOpen && (
         <aside
           aria-label="材料筛选与站点统计"
-          className="lg-card-elevated absolute z-20 left-3 right-3 map-filter-drawer md:left-auto md:right-5 md:top-[8.25rem] md:bottom-5 md:w-80 rounded-3xl p-4 flex flex-col overflow-hidden text-[var(--lg-ink)]"
+          className="lg-card-elevated lg-drawer-enter absolute z-20 left-3 right-3 map-filter-drawer md:left-auto md:right-5 md:top-[8.25rem] md:bottom-5 md:w-80 rounded-3xl p-4 flex flex-col overflow-hidden text-[var(--lg-ink)]"
         >
           <div className="flex items-center justify-between mb-3">
             <div>
@@ -770,7 +770,7 @@ export function MapView() {
         <section
           role="dialog"
           aria-label="采集点详情"
-          className="tip lg-card-elevated fixed z-40 map-inspector-tip left-3 right-3 sm:left-auto sm:right-5 sm:w-80 max-h-[60dvh] overflow-y-auto rounded-3xl p-4 text-[var(--lg-ink)]"
+          className="tip lg-card-elevated lg-sheet-enter fixed z-40 map-inspector-tip left-3 right-3 sm:left-auto sm:right-5 sm:w-80 max-h-[60dvh] overflow-y-auto rounded-3xl p-4 text-[var(--lg-ink)]"
         >
           <div className="flex items-start justify-between gap-2 mb-2.5">
             <div className="flex items-center gap-2.5">

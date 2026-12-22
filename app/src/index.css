@@ -17,6 +17,10 @@
   --mobile-nav-clearance: calc(5.25rem + var(--safe-bottom));
 
   /* Liquid Glass Design System Defaults (Light) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
   --lg-air: #f3f4f6;
   --lg-air-ice: #e4ecf4;
   --lg-air-silver: #f1eeea;
@@ -199,6 +203,12 @@ button,
 input,
 select {
   font: inherit;
+  caret-color: var(--lg-accent);
+}
+
+::selection {
+  background: var(--lg-accent-soft);
+  color: var(--lg-ink);
 }
 
 button {
@@ -208,6 +218,83 @@ button {
 :focus-visible {
   outline: 2px solid var(--lg-accent);
   outline-offset: 2px;
+}
+
+/* Tactile restrained entrance motions (compositor-only, zero dependencies) */
+@keyframes lgViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes lgOverlayFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes lgModalEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes lgDrawerEnter {
+  from {
+    opacity: 0;
+    transform: translateX(12px) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes lgSheetEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.lg-view-enter {
+  animation: lgViewEnter 200ms var(--ease-out) both;
+}
+
+.lg-overlay-enter {
+  animation: lgOverlayFade 180ms var(--ease-out) both;
+}
+
+.lg-modal-enter {
+  transform-origin: center;
+  animation: lgModalEnter 220ms var(--ease-out) both;
+}
+
+.lg-drawer-enter {
+  transform-origin: right center;
+  animation: lgDrawerEnter 240ms var(--ease-drawer) both;
+}
+
+.lg-sheet-enter {
+  transform-origin: bottom center;
+  animation: lgSheetEnter 220ms var(--ease-drawer) both;
 }
 
 /* Layer 0: Luminous Air Mesh Background */
@@ -224,16 +311,18 @@ button {
   background: var(--lg-surface);
   border: 0.5px solid var(--lg-hair);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 8px 24px -4px rgba(17, 17, 20, 0.045);
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 1px 2px rgba(17, 17, 20, 0.03),
+    0 10px 26px -6px rgba(17, 17, 20, 0.055);
 }
 
 .lg-card-elevated {
   background: var(--lg-surface-elevated);
   border: 0.5px solid var(--lg-hair);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.96),
-    0 18px 42px -8px rgba(17, 17, 20, 0.12);
+    inset 0 1px 0 rgba(255, 255, 255, 0.97),
+    0 2px 6px rgba(17, 17, 20, 0.04),
+    0 20px 44px -10px rgba(17, 17, 20, 0.14);
 }
 
 .lg-tile {
@@ -241,15 +330,17 @@ button {
 }
 
 html[data-theme="dark"] .lg-card {
+  border-color: rgba(255, 255, 255, 0.08);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 12px 32px rgba(0, 0, 0, 0.36);
+    inset 0 1px 0 rgba(255, 255, 255, 0.075),
+    0 14px 34px -4px rgba(0, 0, 0, 0.42);
 }
 
 html[data-theme="dark"] .lg-card-elevated {
+  border-color: rgba(255, 255, 255, 0.11);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
-    0 20px 48px rgba(0, 0, 0, 0.52);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 22px 52px -6px rgba(0, 0, 0, 0.58);
 }
 
 /* Layer 2: Floating Liquid Glass Controls */
@@ -343,9 +434,11 @@ html[data-theme="dark"] .lg-glass-ink {
 
 .lg-interactive {
   transition:
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 180ms ease,
-    filter 180ms ease;
+    transform 160ms var(--ease-out),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    filter 160ms ease;
 }
 
 .lg-interactive:active:not(:disabled) {
@@ -446,22 +539,24 @@ html[data-theme="dark"] .lg-glass-ink {
   position: absolute;
   bottom: 118%;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, 3px);
   background: #173d36ed;
   color: #fff;
   font-size: calc(var(--pin-size) * .36);
-  padding: .14em .55em;
+  padding: .16em .6em;
   border-radius: 9999px;
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 150ms ease;
+  box-shadow: 0 4px 12px rgba(10, 30, 24, 0.25);
+  transition: opacity 150ms ease, transform 160ms var(--ease-out);
 }
 
 .map-node:hover .lbl,
 .map-node:focus-visible .lbl,
 .map-node[aria-pressed='true'] .lbl {
   opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 @media (prefers-reduced-motion: reduce) {

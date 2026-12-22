@@ -165,13 +165,13 @@ export function OnboardingModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center safe-modal-overlay bg-black/30 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center safe-modal-overlay bg-black/30 backdrop-blur-xs lg-overlay-enter"
       onClick={() => closeOnboarding(true)}
     >
       <div
         role="dialog"
         aria-label="新手引导"
-        className="lg-card-elevated w-full max-w-2xl rounded-[28px] p-5 sm:p-6 max-h-full flex flex-col overflow-hidden text-[var(--lg-ink)]"
+        className="lg-card-elevated lg-modal-enter w-full max-w-2xl rounded-[28px] p-5 sm:p-6 max-h-full flex flex-col overflow-hidden text-[var(--lg-ink)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
