@@ -91,7 +91,7 @@ jobs:
         run: node scripts/build-ota.mjs --skip-build --version "${{ steps.meta.outputs.version }}"
 
       - name: Upload APK & OTA artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cn-mysekai-android-and-ota
           path: releases/*
