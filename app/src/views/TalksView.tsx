@@ -1186,10 +1186,10 @@ export function TalksView() {
 
         {subTab === 'recommend' && (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            {filteredRecs.slice(0, visibleCount).map((rec) => {
+            {filteredRecs.slice(0, visibleCount).map((rec, idx) => {
               const expanded = expandedRecId === rec.fixtureId;
               return (
-                <div key={rec.fixtureId} className="lg-card rounded-3xl p-4 flex flex-col gap-3">
+                <div key={rec.fixtureId} className={`lg-card rounded-3xl p-4 flex flex-col gap-3${idx >= 9 ? ' lg-cv-card' : ''}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-semibold text-[15px] leading-snug truncate text-[var(--lg-ink)]">
@@ -1272,7 +1272,7 @@ export function TalksView() {
 
         {(subTab === 'unread' || subTab === 'all') && (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            {filteredTalks.slice(0, visibleCount).map((tg) => {
+            {filteredTalks.slice(0, visibleCount).map((tg, idx) => {
               const badgeCls =
                 tg.status === 'read'
                   ? 'bg-[var(--lg-jade-wash)] text-[var(--lg-jade)]'
@@ -1283,7 +1283,7 @@ export function TalksView() {
                 tg.status === 'read' ? '已读' : tg.status === 'unlocked_unread' ? '已解锁未读' : '尚未解锁';
 
               return (
-                <div key={tg.id} className="lg-card rounded-3xl p-4 space-y-3">
+                <div key={tg.id} className={`lg-card rounded-3xl p-4 space-y-3${idx >= 9 ? ' lg-cv-card-sm' : ''}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex flex-wrap gap-1.5">
                       {tg.characters.length ? (

@@ -218,13 +218,24 @@ export function MapView() {
     return () => window.removeEventListener('resize', resetCamera);
   }, [resetCamera]);
 
+  const inspectorRef = useRef<HTMLDialogElement>(null);
+  const inspectedNode = useRef<HTMLDivElement>(null);
+  const closeInspector = useCallback(() => {
+    if (inspectorRef.current?.contains(document.activeElement) && inspectedNode.current?.isConnected) {
+      inspectedNode.current.focus();
+    }
+    setInspectedPoint(null);
+  }, []);
+
   useEffect(() => {
+    if (inspectedPoint === null) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setInspectedPoint(null);
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog:modal')) return;
+      closeInspector();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [inspectedPoint, closeInspector]);
 
   const zoomAt = useCallback((factor: number, ax?: number, ay?: number) => {
     const view = viewRef.current;
@@ -397,9 +408,10 @@ export function MapView() {
         aria-label={ariaLabel}
         onClick={(e) => {
           e.stopPropagation();
+          inspectedNode.current = e.currentTarget;
           open();
         }}
-        onKeyDown={onActivateKey(open)}
+        onKeyDown={(e) => onActivateKey(() => e.currentTarget.click())(e)}
       >
         {icon}
         <span className="lbl">{label}</span>
@@ -616,9 +628,11 @@ export function MapView() {
               type="button"
               onClick={() => setDrawerOpen(false)}
               aria-label="收起筛选面板"
-              className="w-7 h-7 rounded-full flex items-center justify-center bg-[var(--lg-tile)] hover:bg-[var(--lg-tile-hover)] text-[var(--lg-titanium)] hover:text-[var(--lg-ink)] lg-interactive cursor-pointer"
+              className="w-11 h-11 -mr-2 -mt-2 flex items-center justify-center rounded-full cursor-pointer shrink-0 group"
             >
-              <X className="w-3.5 h-3.5" />
+              <span className="w-7 h-7 rounded-full flex items-center justify-center bg-[var(--lg-tile)] group-hover:bg-[var(--lg-tile-hover)] text-[var(--lg-titanium)] group-hover:text-[var(--lg-ink)] lg-interactive">
+                <X className="w-3.5 h-3.5" />
+              </span>
             </button>
           </div>
 
@@ -767,10 +781,12 @@ export function MapView() {
       )}
 
       {inspectedPoint && (
-        <section
-          role="dialog"
-          aria-label="采集点详情"
-          className="tip lg-card-elevated lg-sheet-enter fixed z-40 map-inspector-tip left-3 right-3 sm:left-auto sm:right-5 sm:w-80 max-h-[60dvh] overflow-y-auto rounded-3xl p-4 text-[var(--lg-ink)]"
+        <dialog
+          ref={inspectorRef}
+          open
+          aria-labelledby="mapInspectorTitle"
+          aria-modal="false"
+          className="tip m-0 w-auto border-0 lg-card-elevated lg-sheet-enter fixed z-40 map-inspector-tip left-3 right-3 sm:left-auto sm:right-5 sm:w-80 max-h-[60dvh] overflow-y-auto rounded-3xl p-4 text-[var(--lg-ink)]"
         >
           <div className="flex items-start justify-between gap-2 mb-2.5">
             <div className="flex items-center gap-2.5">
@@ -783,11 +799,11 @@ export function MapView() {
                 />
               </span>
               <div>
-                <h4 className="text-sm font-semibold leading-tight">
+                <h3 id="mapInspectorTitle" className="text-sm font-semibold leading-tight">
                   {inspectedPoint.fixture
                     ? `${TYPE_CN[getFixtureType(master, inspectedPoint.fixture)] || '采集点'}采集点`
                     : '掉落点详情'}
-                </h4>
+                </h3>
                 <div className="text-[11px] text-[var(--lg-titanium)] tabular-nums mt-0.5">
                   坐标 ({inspectedPoint.x}, {inspectedPoint.z})
                 </div>
@@ -795,11 +811,13 @@ export function MapView() {
             </div>
             <button
               type="button"
-              onClick={() => setInspectedPoint(null)}
+              onClick={closeInspector}
               aria-label="关闭详情"
-              className="tip-close w-7 h-7 rounded-full flex items-center justify-center bg-[var(--lg-tile)] hover:bg-[var(--lg-tile-hover)] text-[var(--lg-titanium)] hover:text-[var(--lg-ink)] lg-interactive cursor-pointer"
+              className="tip-close w-11 h-11 -mr-2 -mt-2 flex items-center justify-center rounded-full cursor-pointer shrink-0 group"
             >
-              <X className="w-3.5 h-3.5" />
+              <span className="w-7 h-7 rounded-full flex items-center justify-center bg-[var(--lg-tile)] group-hover:bg-[var(--lg-tile-hover)] text-[var(--lg-titanium)] group-hover:text-[var(--lg-ink)] lg-interactive">
+                <X className="w-3.5 h-3.5" />
+              </span>
             </button>
           </div>
 
@@ -837,7 +855,7 @@ export function MapView() {
               ))
             )}
           </div>
-        </section>
+        </dialog>
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, Eye, EyeOff, Search } from 'lucide-react';
 import { Switch } from '@/components/liquid-glass/controls/Switch';
 import { GlassButton } from '@/components/liquid-glass/glass-button';
@@ -55,7 +55,7 @@ export function ProgressHeroCard({
       </div>
       <div className="mt-3.5 h-1.5 rounded-full bg-[var(--lg-tile)] relative overflow-visible">
         <div
-          className="h-full rounded-full bg-[var(--lg-accent)] relative transition-all duration-300"
+          className="h-full rounded-full bg-[var(--lg-accent)] relative transition-[width] duration-300"
           style={{ width: widthPct }}
         >
           {pct > 0 && (
@@ -206,6 +206,52 @@ export function SecretInput({
   );
 }
 
+export function useModalDialog(open: boolean, onClose: () => void) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current!;
+    if (!open) {
+      if (dialog.open) dialog.close();
+      return;
+    }
+
+    const active = document.activeElement;
+    opener.current = active instanceof HTMLElement ? active : null;
+    if (!dialog.open) dialog.showModal();
+    if ('closedBy' in HTMLDialogElement.prototype) return;
+
+    let pressedOutside = false;
+    const outside = ({ clientX, clientY }: PointerEvent) => {
+      const { left, right, top, bottom } = dialog.getBoundingClientRect();
+      return clientX < left || clientX > right || clientY < top || clientY > bottom;
+    };
+    const onDown = (event: PointerEvent) => {
+      pressedOutside = outside(event);
+    };
+    const onUp = (event: PointerEvent) => {
+      if (pressedOutside && outside(event)) dialog.close();
+      pressedOutside = false;
+    };
+    dialog.addEventListener('pointerdown', onDown);
+    dialog.addEventListener('pointerup', onUp);
+    return () => {
+      dialog.removeEventListener('pointerdown', onDown);
+      dialog.removeEventListener('pointerup', onUp);
+    };
+  }, [open]);
+
+  return {
+    ref: dialogRef,
+    ...({ closedby: 'any' } as Record<string, string>),
+    onClose() {
+      if (open) onClose();
+      if (document.activeElement === document.body) opener.current?.focus();
+    },
+  };
+}
+
 export function onActivateKey(action: () => void) {
   return (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -341,6 +387,7 @@ export function TokenImportBox({
     >
       <input
         type="text"
+        aria-label="连接口令"
         value={tokenInput}
         onChange={(e) => onTokenInputChange(e.target.value)}
         placeholder={placeholder}

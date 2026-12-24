@@ -49,7 +49,7 @@ export function Checkbox({
         }}
         disabled={disabled}
         name={name}
-        className="relative inline-flex shrink-0 cursor-pointer items-center justify-center transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 bg-black/8 dark:bg-white/14 border border-black/10 dark:border-white/15 shadow-[inset_0_1px_2px_rgba(0,0,0,0.08)]"
+        className="relative inline-flex shrink-0 cursor-pointer items-center justify-center transition-[background-color,border-color,box-shadow] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 bg-black/8 dark:bg-white/14 border border-black/10 dark:border-white/15 shadow-[inset_0_1px_2px_rgba(0,0,0,0.08)]"
         style={{
           width: box,
           height: box,

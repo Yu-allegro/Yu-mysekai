@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
-import { CharacterChip, ServerAuthInputs, TokenImportBox } from './ui';
+import { CharacterChip, ServerAuthInputs, TokenImportBox, useModalDialog } from './ui';
 import { useApp } from '../context/AppContext';
 import {
   decodeConfigToken,
@@ -83,7 +83,7 @@ export function OnboardingModal() {
     }
   }, [onboardingOpen, config.serverUrl, config.username, config.password]);
 
-  if (!onboardingOpen) return null;
+  const dialog = useModalDialog(onboardingOpen, () => closeOnboarding(true));
 
   const handleSyncNow = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,16 +164,12 @@ export function OnboardingModal() {
   const pacUrl = cleanBase ? `${cleanBase}/proxy.pac` : '填写上方服务器地址后自动生成';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center safe-modal-overlay bg-black/30 backdrop-blur-xs lg-overlay-enter"
-      onClick={() => closeOnboarding(true)}
+    <dialog
+      {...dialog}
+      role={onboardingOpen ? 'dialog' : undefined}
+      aria-label="新手引导"
+      className="lg-dialog lg-dialog-modal lg-card-elevated max-w-2xl rounded-[28px] p-5 sm:p-6 overflow-hidden text-[var(--lg-ink)]"
     >
-      <div
-        role="dialog"
-        aria-label="新手引导"
-        className="lg-card-elevated lg-modal-enter w-full max-w-2xl rounded-[28px] p-5 sm:p-6 max-h-full flex flex-col overflow-hidden text-[var(--lg-ink)]"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-4 border-b border-[var(--lg-hair)]">
           <div className="flex items-center gap-3 min-w-0">
@@ -192,15 +188,16 @@ export function OnboardingModal() {
               </p>
             </div>
           </div>
-          <GlassButton
-            size="sm"
-            material="tinted"
+          <button
+            type="button"
             onClick={() => closeOnboarding(true)}
             aria-label="关闭新手引导"
-            className="w-8 !px-0 bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white shrink-0"
+            className="w-11 h-11 -mr-1.5 -mt-1.5 flex items-center justify-center rounded-full cursor-pointer shrink-0"
           >
-            <X />
-          </GlassButton>
+            <span className="w-8 h-8 rounded-full bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white flex items-center justify-center lg-interactive">
+              <X className="w-4 h-4" />
+            </span>
+          </button>
         </div>
 
         {/* Step Indicator Segmented Capsule */}
@@ -441,6 +438,7 @@ export function OnboardingModal() {
                       <button
                         key={seed.id}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => setThemeSeed(seed.id)}
                         className={`rounded-full text-xs lg-interactive cursor-pointer border ${
                           active
@@ -512,7 +510,6 @@ export function OnboardingModal() {
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </dialog>
   );
 }

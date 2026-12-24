@@ -43,9 +43,9 @@
   --lg-ember: #d9480f;
   --lg-ember-wash: rgba(217, 72, 15, 0.11);
   --lg-lens: rgba(17, 17, 20, 0.075);
-  --lg-accent: #1a9e6f;
+  --lg-accent: hsl(159 76% 29.5%);
   --lg-on-accent: #ffffff;
-  --lg-accent-text: #147f59;
+  --lg-accent-text: hsl(159 78% 26.2%);
   --lg-accent-soft: rgba(26, 158, 111, 0.14);
   --lg-accent-ring: rgba(26, 158, 111, 0.32);
 
@@ -125,14 +125,14 @@
   right: max(1rem, var(--safe-right));
 }
 
-.safe-modal-overlay {
-  padding: calc(var(--safe-top) + 0.75rem) max(0.75rem, var(--safe-right)) calc(var(--safe-bottom) + 0.75rem) max(0.75rem, var(--safe-left));
+.lg-cv-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 220px;
 }
 
-@media (min-width: 640px) {
-  .safe-modal-overlay {
-    padding: max(1.25rem, calc(var(--safe-top) + 0.75rem)) max(1.25rem, var(--safe-right)) max(1.25rem, calc(var(--safe-bottom) + 0.75rem)) max(1.25rem, var(--safe-left));
-  }
+.lg-cv-card-sm {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 150px;
 }
 
 .safe-scroll-view {
@@ -169,6 +169,7 @@
 .map-filter-drawer {
   bottom: calc(var(--mobile-nav-clearance) + 0.375rem);
   max-height: min(54vh, calc(100% - var(--mobile-nav-clearance) - var(--safe-top) - 7.5rem));
+  max-height: min(54dvh, calc(100% - var(--mobile-nav-clearance) - var(--safe-top) - 7.5rem));
 }
 
 @media (min-width: 768px) {
@@ -232,26 +233,6 @@ button {
   }
 }
 
-@keyframes lgOverlayFade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes lgModalEnter {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
 @keyframes lgDrawerEnter {
   from {
     opacity: 0;
@@ -278,13 +259,95 @@ button {
   animation: lgViewEnter 200ms var(--ease-out) both;
 }
 
-.lg-overlay-enter {
-  animation: lgOverlayFade 180ms var(--ease-out) both;
+dialog.lg-dialog {
+  --gap: 0.75rem;
+  --top: max(var(--gap), calc(var(--safe-top) + 0.75rem));
+  --bottom: max(var(--gap), calc(var(--safe-bottom) + 0.75rem));
+  --right: max(var(--gap), var(--safe-right));
+  --left: max(var(--gap), var(--safe-left));
+  position: fixed;
+  inset: var(--top) var(--right) var(--bottom) var(--left);
+  width: calc(100% - var(--left) - var(--right));
+  max-height: calc(100% - var(--top) - var(--bottom));
+  margin: auto;
 }
 
-.lg-modal-enter {
-  transform-origin: center;
-  animation: lgModalEnter 220ms var(--ease-out) both;
+@media (min-width: 640px) {
+  dialog.lg-dialog { --gap: 1.25rem; }
+}
+
+dialog.lg-dialog:not([open]),
+dialog.lg-dialog:not([open])::backdrop {
+  pointer-events: none;
+}
+
+dialog.lg-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.lg-dialog-drawer {
+  margin: 0 0 auto auto;
+  transform-origin: right center;
+}
+
+dialog.lg-dialog-modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.lg-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(0 0 0 / 30%);
+  backdrop-filter: blur(4px);
+}
+
+dialog.lg-dialog-drawer::backdrop {
+  background: rgb(0 0 0 / 25%);
+}
+
+dialog.lg-dialog,
+dialog.lg-dialog::backdrop {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 220ms;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+dialog.lg-dialog-drawer,
+dialog.lg-dialog-drawer::backdrop {
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-drawer);
+}
+
+dialog.lg-dialog[open],
+dialog.lg-dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.lg-dialog-modal { --enter-transform: scale(0.96); }
+  dialog.lg-dialog-drawer { --enter-transform: translateX(12px) scale(0.988); }
+  dialog.lg-dialog:not([open]) { transform: var(--enter-transform); }
+}
+
+@starting-style {
+  dialog.lg-dialog[open],
+  dialog.lg-dialog[open]::backdrop {
+    opacity: 0;
+  }
+
+  dialog.lg-dialog[open] {
+    transform: var(--enter-transform, none);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.lg-dialog,
+  dialog.lg-dialog::backdrop {
+    transition-duration: 0.01ms;
+  }
 }
 
 .lg-drawer-enter {

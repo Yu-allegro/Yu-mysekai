@@ -1,7 +1,8 @@
 import { Check, Palette, X } from 'lucide-react';
-import { GlassButton } from '@/components/liquid-glass/glass-button';
+import { pickContrastInk } from '../theme/md3';
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { THEME_SEEDS, UNIT_META } from '../theme/seeds';
+import { useModalDialog } from './ui';
 import { useApp } from '../context/AppContext';
 
 export function ThemePicker({
@@ -13,19 +14,15 @@ export function ThemePicker({
 }) {
   const { seedId, setThemeSeed, themeMode, setThemeMode } = useApp();
 
-  if (!open) return null;
+  const dialog = useModalDialog(open, onClose);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-end safe-modal-overlay bg-black/25 backdrop-blur-xs lg-overlay-enter"
-      onClick={onClose}
+    <dialog
+      {...dialog}
+      role={open ? 'dialog' : undefined}
+      aria-label="主题色与外观设置"
+      className="lg-dialog lg-dialog-drawer lg-card-elevated max-w-md rounded-[28px] p-5 overflow-y-auto text-[var(--lg-ink)]"
     >
-      <div
-        role="dialog"
-        aria-label="主题色与外观设置"
-        className="lg-card-elevated lg-drawer-enter w-full max-w-md rounded-[28px] p-5 max-h-full overflow-y-auto text-[var(--lg-ink)]"
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
             <span className="w-9 h-9 rounded-[11px] lg-tile flex items-center justify-center text-[var(--lg-ink)]">
@@ -40,15 +37,16 @@ export function ThemePicker({
               </p>
             </div>
           </div>
-          <GlassButton
-            size="sm"
-            material="tinted"
+          <button
+            type="button"
             onClick={onClose}
             aria-label="关闭主题设置"
-            className="w-8 !px-0 bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white shrink-0"
+            className="w-11 h-11 -mr-1.5 -mt-1.5 flex items-center justify-center rounded-full cursor-pointer shrink-0"
           >
-            <X />
-          </GlassButton>
+            <span className="w-8 h-8 rounded-full bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white flex items-center justify-center lg-interactive">
+              <X className="w-4 h-4" />
+            </span>
+          </button>
         </div>
 
         <div className="mb-4">
@@ -89,6 +87,7 @@ export function ThemePicker({
                       <button
                         key={s.id}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => setThemeSeed(s.id)}
                         className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs lg-interactive cursor-pointer border ${
                           active
@@ -100,7 +99,7 @@ export function ThemePicker({
                           className="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0 ring-1 ring-black/10"
                           style={{ backgroundColor: s.color }}
                         >
-                          {active && <Check className="w-2.5 h-2.5 text-white drop-shadow" />}
+                          {active && <Check className="w-2.5 h-2.5" color={pickContrastInk(s.color)} />}
                         </span>
                         <span>{s.name}</span>
                       </button>
@@ -111,7 +110,6 @@ export function ThemePicker({
             );
           })}
         </div>
-      </div>
-    </div>
+    </dialog>
   );
 }

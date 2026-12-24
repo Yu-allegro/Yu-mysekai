@@ -6,7 +6,9 @@ interface Hsl {
   l: number;
 }
 
-function hexToRgb(hex: string): [number, number, number] {
+type Rgb = [number, number, number];
+
+function hexToRgb(hex: string): Rgb {
   const clean = hex.replace('#', '').trim();
   const full =
     clean.length === 3
@@ -39,9 +41,76 @@ function rgbToHsl(r: number, g: number, b: number): Hsl {
 function relativeLuminance(r: number, g: number, b: number): number {
   const linear = [r, g, b].map((v) => {
     const x = v / 255;
-    return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+    return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
   });
   return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+
+function hslToRgb(h: number, s: number, l: number): Rgb {
+  const lightness = l / 100;
+  const amplitude = (s / 100) * Math.min(lightness, 1 - lightness);
+  const channel = (offset: number) => {
+    const k = (offset + h / 30) % 12;
+    return 255 * (lightness - amplitude * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+  };
+  return [channel(0), channel(8), channel(4)];
+}
+
+function rounded([r, g, b]: Rgb): Rgb {
+  return [Math.round(r), Math.round(g), Math.round(b)];
+}
+
+function composite(fg: Rgb, alpha: number, bg: Rgb): Rgb {
+  const channel = (i: number) => fg[i] * alpha + bg[i] * (1 - alpha);
+  return [channel(0), channel(1), channel(2)];
+}
+
+function contrast(a: Rgb, b: Rgb): number {
+  const x = relativeLuminance(...a);
+  const y = relativeLuminance(...b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+const ink = hexToRgb('#111114');
+const white = hexToRgb('#ffffff');
+
+export function pickContrastInk(hex: string): '#111114' | '#ffffff' {
+  const color = hexToRgb(hex);
+  return contrast(color, ink) > contrast(color, white) ? '#111114' : '#ffffff';
+}
+
+// Match the tile and surface stacks in the Liquid Glass tokens.
+const darkAir = hexToRgb('#0b0c10');
+const darkBases = [
+  composite(white, 0.055, composite([31, 32, 38], 0.95, darkAir)),
+  composite([25, 26, 31], 0.88, darkAir),
+];
+const lightBases = [
+  hexToRgb('#f4f4f6'),
+  composite(white, 0.9, hexToRgb('#f3f4f6')),
+];
+
+function softBackgrounds(bases: Rgb[], soft: Rgb, alpha: number): Rgb[] {
+  return bases.flatMap((base) => [
+    composite(soft, alpha, base),
+    composite(rounded(soft), alpha, base),
+  ]);
+}
+
+function tuneLightnessForContrast(
+  h: number, s: number, l: number, direction: 1 | -1, backgrounds: Rgb[],
+): string {
+  // Check both full precision and eight-bit display channels.
+  for (let step = l * 10; step >= 0 && step <= 1000; step += direction) {
+    const color = hslToRgb(h, s, step / 10);
+    const pixels = rounded(color);
+    if (backgrounds.every((bg) =>
+      contrast(color, bg) >= 4.65 && contrast(pixels, bg) >= 4.65 && contrast(pixels, rounded(bg)) >= 4.65
+    )) {
+      return hsl(h, s, step / 10);
+    }
+  }
+  throw new Error('No accessible lightness for accent');
 }
 
 function hsl(h: number, s: number, l: number): string {
@@ -78,8 +147,11 @@ export function buildMd3Tokens(
 
   if (mode === 'dark') {
     const primaryL = pLum > 0.65 ? 74 : 70;
-    const accentBg = hsl(h, Math.min(82, sat), pLum > 0.65 ? 74 : 68);
-    const accentText = hsl(h, Math.min(82, sat), pLum > 0.65 ? 76 : 70);
+    const accentBg = tuneLightnessForContrast(h, sat, pLum > 0.65 ? 74 : 68, 1, [ink]);
+    const soft = hslToRgb(h, sat, 64);
+    const accentText = tuneLightnessForContrast(
+      h, sat, pLum > 0.65 ? 76 : 70, 1, softBackgrounds(darkBases, soft, 0.2),
+    );
     const airSilver = isDefaultSeed ? '#171513' : hsla(h, Math.min(52, sat), 22, 0.32);
     const airMint = isDefaultSeed ? '#0d1916' : hsla(h, Math.min(52, sat), 22, 0.38);
     return {
@@ -152,12 +224,17 @@ export function buildMd3Tokens(
   const primaryL = isWarmLight ? 36 : 42;
   const isBrightSeed = pLum > 0.42;
   const accentBg = isBrightSeed
-    ? hsl(h, Math.min(88, Math.max(58, s)), Math.min(74, Math.max(58, l)))
-    : hsl(h, Math.min(82, sat + 4), isWarmLight ? 38 : 44);
+    ? tuneLightnessForContrast(h, Math.min(88, Math.max(58, s)), Math.min(74, Math.max(58, l)), 1, [ink])
+    : tuneLightnessForContrast(h, Math.min(82, sat + 4), isWarmLight ? 38 : 44, -1, [white]);
   const onAccent = isBrightSeed ? '#111114' : '#ffffff';
-  const accentText = hsl(h, Math.min(82, sat + 6), isWarmLight ? 34 : 40);
-  const accentSoft = hsla(h, Math.min(78, Math.max(45, sat)), 50, 0.14);
-  const accentRing = hsla(h, Math.min(78, Math.max(45, sat)), 45, 0.32);
+  const softSat = Math.min(78, Math.max(45, sat));
+  const soft = hslToRgb(h, softSat, 50);
+  const accentText = tuneLightnessForContrast(
+    h, Math.min(82, sat + 6), isWarmLight ? 34 : 40, -1,
+    softBackgrounds(lightBases, soft, 0.14),
+  );
+  const accentSoft = hsla(h, softSat, 50, 0.14);
+  const accentRing = hsla(h, softSat, 45, 0.32);
   const airSilver = isDefaultSeed
     ? '#f1eeea'
     : hsla(h, Math.min(68, Math.max(36, s)), 84, 0.42);

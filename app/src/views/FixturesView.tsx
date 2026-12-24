@@ -462,10 +462,10 @@ export function FixturesView() {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                {activeList.slice(0, visibleCount).map((item) => (
+                {activeList.slice(0, visibleCount).map((item, idx) => (
                   <div
                     key={`${item.blueprintId}-${item.fixtureId}`}
-                    className="lg-card rounded-3xl p-4 flex flex-col gap-2.5"
+                    className={`lg-card rounded-3xl p-4 flex flex-col gap-2.5${idx >= 12 ? ' lg-cv-card' : ''}`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="font-semibold text-[15px] leading-snug text-[var(--lg-ink)]">
@@ -629,7 +629,7 @@ export function FixturesView() {
                     </div>
                     <div className="h-1.5 rounded-full bg-[var(--lg-tile)] overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ${
+                        className={`h-full rounded-full transition-[width] duration-300 ${
                           gate.canUpgrade || gate.isMaxLevel
                             ? 'bg-[var(--lg-jade)]'
                             : 'bg-[var(--lg-accent)]'
