@@ -49,4 +49,18 @@ describe('configImport', () => {
     expect(decoded.harukiAutoUpload).toBe(true);
     expect(decoded.harukiUploadCode).toBe('upload-code-xyz');
   });
+
+  it('tolerates line breaks and spaces wrapped inside copied config tokens', () => {
+    const token = encodeConfigToken({
+      serverUrl: 'http://192.0.2.10:8000',
+      username: 'pjsk',
+      password: 'wrapped-password',
+      updateManifestUrl: '',
+    });
+    const wrapped = token.slice(0, 24) + '\r\n  ' + token.slice(24, 48) + '\n\t' + token.slice(48);
+    const decoded = decodeConfigToken(wrapped);
+    expect(decoded.serverUrl).toBe('http://192.0.2.10:8000');
+    expect(decoded.username).toBe('pjsk');
+    expect(decoded.password).toBe('wrapped-password');
+  });
 });

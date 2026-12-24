@@ -134,7 +134,7 @@ export function decodeConfigToken(raw: string): ImportedServerConfig {
   if (!trimmed) throw new ConfigImportError('请先粘贴连接口令或配置内容');
 
   if (trimmed.startsWith(TOKEN_PREFIX)) {
-    const b64 = trimmed.slice(TOKEN_PREFIX.length).trim();
+    const b64 = trimmed.slice(TOKEN_PREFIX.length).replace(/\s+/g, '');
     try {
       const jsonStr = new TextDecoder().decode(base64ToBytes(b64));
       return parseServerJsonObject(JSON.parse(jsonStr));
