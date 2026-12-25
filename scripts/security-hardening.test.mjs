@@ -66,8 +66,13 @@ test('serve-public.js blocks repo-root secrets/files and survives malformed URI 
     }
 
     // 3. Server must remain alive and still serve allowed paths
+    const hasDistIndex = fs.existsSync(path.join(rootDir, 'app', 'dist', 'index.html'));
     const rootRes = await httpGetRaw(port, '/');
-    assert.equal(rootRes.status, 200, 'Root / should still serve app/dist/index.html');
+    assert.equal(
+      rootRes.status,
+      hasDistIndex ? 200 : 404,
+      'Root / should serve app/dist/index.html when built (or 404 before build)',
+    );
     const favRes = await httpGetRaw(port, '/favicon.ico');
     assert.equal(favRes.status, 204, '/favicon.ico should return 204');
     const pubRes = await httpGetRaw(port, '/public/master/versions.json');

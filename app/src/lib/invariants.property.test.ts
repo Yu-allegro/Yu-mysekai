@@ -716,7 +716,7 @@ describe('INV-3: progress, visitor planner & Virtual Singer soundness properties
   it('TalksView resolves Virtual Singer picker IDs matching live visits (33/39/42/49/55, not piapro 22..26)', () => {
     const realCatalog = JSON.parse(
       fs.readFileSync(
-        path.resolve(import.meta.dirname, '../../public/static/master/catalog-cn.min.json'),
+        path.resolve(import.meta.dirname, '../../../public/master/catalog-cn.min.json'),
         'utf8',
       ),
     ) as CatalogData;
