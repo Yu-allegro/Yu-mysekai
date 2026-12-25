@@ -59,6 +59,23 @@ export function SyncView() {
   const [applyingUpdate, setApplyingUpdate] = useState(false);
   const [updateNotice, setUpdateNotice] = useState('');
   const dataFileInputRef = useRef<HTMLInputElement>(null);
+  const timersRef = useRef<Set<number>>(new Set());
+
+  const scheduleTimer = (fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current.delete(id);
+      fn();
+    }, ms);
+    timersRef.current.add(id);
+  };
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const id of timers) window.clearTimeout(id);
+      timers.clear();
+    };
+  }, []);
 
   useEffect(() => {
     setForm(config);
@@ -68,7 +85,7 @@ export function SyncView() {
     e?.preventDefault();
     await saveConfig(form);
     setSavedNotice('配置已保存在本地设备');
-    setTimeout(() => setSavedNotice(''), 2500);
+    scheduleTimer(() => setSavedNotice(''), 2500);
   };
 
   const handleSync = async () => {
@@ -95,7 +112,7 @@ export function SyncView() {
     setForm(next);
     await saveConfig(next);
     setSavedNotice('已从本机配置文件导入服务器连接信息并保存');
-    setTimeout(() => setSavedNotice(''), 3500);
+    scheduleTimer(() => setSavedNotice(''), 3500);
   };
 
   const handleCopyToken = async () => {
@@ -108,7 +125,7 @@ export function SyncView() {
       setShowTokenPaste(true);
       setSavedNotice('当前环境不支持自动剪贴板，请在下方输入框手动复制口令');
     }
-    setTimeout(() => setSavedNotice(''), 4000);
+    scheduleTimer(() => setSavedNotice(''), 4000);
   };
 
   const handleApplyToken = async () => {
@@ -173,7 +190,7 @@ export function SyncView() {
       if (res.ok) {
         setUpdateNotice(`已更新至 v${res.version}，正在重新加载…`);
         await refreshRuntimeInfo();
-        setTimeout(() => window.location.reload(), 600);
+        scheduleTimer(() => window.location.reload(), 600);
       } else {
         setUpdateNotice(`在线更新失败：${res.error || '请稍后重试'}`);
       }
@@ -204,7 +221,7 @@ export function SyncView() {
     await platformAPI.resetOta();
     await refreshRuntimeInfo();
     setUpdateNotice('已恢复到安装时的初始版本，正在重新加载…');
-    setTimeout(() => window.location.reload(), 500);
+    scheduleTimer(() => window.location.reload(), 500);
   };
 
   const handleUploadHarukiNow = async () => {

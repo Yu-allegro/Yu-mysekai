@@ -1,8 +1,8 @@
 'use client'
 
-import { Checkbox as CheckboxControl } from '@ui-sdk/react/checkbox'
 import { Check } from 'lucide-react'
 import { useId, useState } from 'react'
+import { pickContrastInk } from '../../../theme/md3'
 
 export type CheckboxProps = {
   checked?: boolean
@@ -15,7 +15,6 @@ export type CheckboxProps = {
   size?: 'sm' | 'md' | 'lg'
   disabled?: boolean
   name?: string
-  swell?: number
 }
 
 const boxSizes = { sm: 18, md: 22, lg: 28 }
@@ -36,19 +35,24 @@ export function Checkbox({
   const [inner, setInner] = useState(checked)
   const on = onChange ? checked : inner
   const box = boxSizes[size]
+  const checkInk = color && /^#[0-9a-fA-F]{6}$/.test(color.trim()) ? pickContrastInk(color.trim()) : '#ffffff'
+
+  const toggle = () => {
+    if (disabled) return
+    const next = !on
+    if (!onChange) setInner(next)
+    onChange?.(next)
+  }
 
   return (
     <div data-theme={theme} className="inline-flex items-start gap-2.5">
-      <CheckboxControl
+      <button
         id={id}
-        checked={on}
-        onCheckedChange={(next) => {
-          const val = next === true
-          if (!onChange) setInner(val)
-          onChange?.(val)
-        }}
+        type="button"
+        role="checkbox"
+        aria-checked={on}
         disabled={disabled}
-        name={name}
+        onClick={toggle}
         className="relative inline-flex shrink-0 cursor-pointer items-center justify-center transition-[background-color,border-color,box-shadow] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 bg-black/8 dark:bg-white/14 border border-black/10 dark:border-white/15 shadow-[inset_0_1px_2px_rgba(0,0,0,0.08)]"
         style={{
           width: box,
@@ -58,8 +62,15 @@ export function Checkbox({
           borderColor: on ? 'transparent' : undefined,
         }}
       >
-        {on && <Check className="text-white stroke-[3]" style={{ width: box * 0.62, height: box * 0.62 }} />}
-      </CheckboxControl>
+        {name && <input type="hidden" name={name} value={on ? 'on' : ''} />}
+        {on && (
+          <Check
+            className="stroke-[3]"
+            color={checkInk}
+            style={{ width: box * 0.62, height: box * 0.62, color: checkInk }}
+          />
+        )}
+      </button>
       {label && (
         <label htmlFor={id} className="relative flex cursor-pointer flex-col justify-center select-none" style={{ minHeight: box }}>
           <span className="text-[13px] leading-5 font-medium text-neutral-900 dark:text-white">{label}</span>

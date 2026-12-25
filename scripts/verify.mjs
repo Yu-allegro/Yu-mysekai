@@ -38,10 +38,11 @@ const started = performance.now();
 runStep('[1/5] UI copy guard & guard self-tests (1/2)', 'node', ['app/scripts/check-ui-copy.mjs']);
 runStep('[1/5] UI copy guard & guard self-tests (2/2)', 'node', ['--test', 'app/scripts/check-ui-copy.test.mjs']);
 runStep('[2/5] Frontend unit tests (Vitest)', 'npm', ['--prefix', 'app', 'run', 'test']);
-runStep('[3/5] Electron & master-data unit tests (node:test)', 'node', [
+runStep('[3/5] Electron, security & master-data unit tests (node:test)', 'node', [
   '--test',
   'app/electron/harukiUpload.test.mjs',
   'scripts/test-prepare-master.cjs',
+  'scripts/security-hardening.test.mjs',
 ]);
 if (args.has('--tests-only')) {
   console.log('==> [4-5/5] Build & browser E2E skipped via --tests-only');

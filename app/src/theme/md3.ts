@@ -9,14 +9,15 @@ interface Hsl {
 type Rgb = [number, number, number];
 
 function hexToRgb(hex: string): Rgb {
-  const clean = hex.replace('#', '').trim();
+  const clean = String(hex || '').replace('#', '').trim();
+  const validHex = /^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test(clean) ? clean : '33ccbb';
   const full =
-    clean.length === 3
-      ? clean
+    validHex.length === 3
+      ? validHex
           .split('')
           .map((c) => c + c)
           .join('')
-      : clean.padEnd(6, '0').slice(0, 6);
+      : validHex;
   const n = parseInt(full, 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }

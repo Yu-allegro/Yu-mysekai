@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import {
   Armchair,
   CloudDownload,
@@ -16,7 +16,10 @@ import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { useApp, type NavTab } from '../context/AppContext';
 import { formatStateTimeFull, formatStateTimeShort } from '../lib/timeFormat';
 import { findThemeSeed } from '../theme/seeds';
-import { ThemePicker } from './ThemePicker';
+
+const ThemePicker = lazy(() =>
+  import('./ThemePicker').then((m) => ({ default: m.ThemePicker })),
+);
 
 const NAV_ITEMS: Array<{
   id: NavTab;
@@ -317,7 +320,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
       </div>
 
-      <ThemePicker open={themeOpen} onClose={() => setThemeOpen(false)} />
+      {themeOpen && (
+        <Suspense fallback={null}>
+          <ThemePicker open={themeOpen} onClose={() => setThemeOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

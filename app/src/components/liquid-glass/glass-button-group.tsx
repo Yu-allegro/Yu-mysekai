@@ -1,4 +1,3 @@
-import { Toolbar, ToolbarButton, ToolbarGroup, ToolbarSeparator } from '@ui-sdk/react/toolbar'
 import {
   Children,
   cloneElement,
@@ -35,26 +34,27 @@ export type GlassButtonGroupItemProps = {
   className?: string
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className'>
 
-type Group = { size: GlassButtonGroupSize; vertical: boolean }
+type Group = { size: GlassButtonGroupSize; vertical: boolean; disabled?: boolean }
 
 const GroupContext = createContext<Group>({ size: 'md', vertical: false })
 const Bar = createContext(false)
 
-type FrameProps = Pick<GlassButtonGroupProps, 'children' | 'orientation' | 'disabled' | 'loop' | 'className'> & Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'className'>
+type FrameProps = Pick<GlassButtonGroupProps, 'children' | 'orientation' | 'disabled' | 'className'> &
+  Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'className'>
 
-function Frame({ children, orientation, disabled, loop, ...rest }: FrameProps) {
+function Frame({ children, orientation, disabled, ...rest }: FrameProps) {
   const nested = useContext(Bar)
   if (nested) {
     return (
-      <ToolbarGroup disabled={disabled} {...rest}>
+      <div role="group" aria-disabled={disabled || undefined} {...rest}>
         {children}
-      </ToolbarGroup>
+      </div>
     )
   }
   return (
-    <Toolbar orientation={orientation} disabled={disabled} loop={loop} {...rest}>
+    <div role="toolbar" aria-orientation={orientation} aria-disabled={disabled || undefined} {...rest}>
       <Bar.Provider value>{children}</Bar.Provider>
-    </Toolbar>
+    </div>
   )
 }
 
@@ -82,7 +82,7 @@ export function GlassButtonGroup({
   material = 'tinted',
   tint,
   disabled,
-  loop,
+  loop: _loop,
   tempo,
   className = '',
   ...rest
@@ -90,7 +90,13 @@ export function GlassButtonGroup({
   const vertical = orientation === 'vertical'
   if (Children.toArray(children).some((child) => isValidElement(child) && child.type === GlassButtonGroup)) {
     return (
-      <Frame orientation={orientation} disabled={disabled} loop={loop} data-glass-tempo={tempo} className={`inline-flex shrink-0 gap-2 ${vertical ? 'flex-col items-stretch' : 'items-center'} ${className}`} {...rest}>
+      <Frame
+        orientation={orientation}
+        disabled={disabled}
+        data-glass-tempo={tempo}
+        className={`inline-flex shrink-0 gap-2 ${vertical ? 'flex-col items-stretch' : 'items-center'} ${className}`}
+        {...rest}
+      >
         {children}
       </Frame>
     )
@@ -101,36 +107,39 @@ export function GlassButtonGroup({
     <Frame
       orientation={orientation}
       disabled={disabled}
-      loop={loop}
       data-glass-host=""
       data-glass-tempo={tempo}
       className={`inline-flex shrink-0 ${vertical ? 'flex-col items-stretch' : 'items-center'} ${corners} ${bodies[size].pad} font-semibold whitespace-nowrap select-none ${white} ${className}`}
       {...rest}
     >
       <GlassLayer material={material} tint={tint} optics={vertical ? STACKED : undefined} />
-      <GroupContext.Provider value={{ size, vertical }}>{children}</GroupContext.Provider>
+      <GroupContext.Provider value={{ size, vertical, disabled }}>{children}</GroupContext.Provider>
     </Frame>
   )
 }
 
-export function GlassButtonGroupItem({ children, asChild = false, className = '', type = 'button', ...rest }: GlassButtonGroupItemProps) {
-  const { size } = useContext(GroupContext)
-  const bar = useContext(Bar)
+export function GlassButtonGroupItem({
+  children,
+  asChild = false,
+  className = '',
+  type = 'button',
+  disabled,
+  ...rest
+}: GlassButtonGroupItemProps) {
+  const { size, disabled: groupDisabled } = useContext(GroupContext)
+  const isDisabled = Boolean(disabled || groupDisabled)
   const classes = `inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full ${items[size]} outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40 [&_svg]:shrink-0`
   const face = <GlassSwap>{children}</GlassSwap>
-  if (bar) {
-    return (
-      <ToolbarButton render={asChild ? (Children.only(children) as ReactElement) : undefined} type={type} className={`${classes} ${className}`} {...rest}>
-        {asChild ? undefined : face}
-      </ToolbarButton>
-    )
-  }
   if (asChild) {
     const child = Children.only(children) as ReactElement<{ className?: string }>
-    return cloneElement(child, { ...rest, className: `${classes} ${child.props.className ?? ''} ${className}` } as Record<string, unknown>)
+    return cloneElement(child, {
+      ...rest,
+      disabled: isDisabled,
+      className: `${classes} ${child.props.className ?? ''} ${className}`,
+    } as Record<string, unknown>)
   }
   return (
-    <button type={type} className={`${classes} ${className}`} {...rest}>
+    <button type={type} disabled={isDisabled} className={`${classes} ${className}`} {...rest}>
       {face}
     </button>
   )
@@ -138,23 +147,12 @@ export function GlassButtonGroupItem({ children, asChild = false, className = ''
 
 export function GlassButtonGroupSeparator({ className = '' }: { className?: string }) {
   const { size, vertical } = useContext(GroupContext)
-  const bar = useContext(Bar)
-  const line = (
+  return (
     <span
       role="separator"
       aria-orientation={vertical ? 'horizontal' : 'vertical'}
       className={`shrink-0 bg-current opacity-20 ${vertical ? 'mx-2.5 my-0.5 h-px' : `mx-0.5 ${rules[size]} w-px`} ${className}`}
     />
-  )
-  return bar ? <ToolbarSeparator render={line} /> : line
-}
-
-export function GlassButtonGroupText({ children, className = '', ...rest }: { children?: ReactNode; className?: string } & Omit<HTMLAttributes<HTMLSpanElement>, 'children' | 'className'>) {
-  const { size } = useContext(GroupContext)
-  return (
-    <span className={`inline-flex shrink-0 items-center justify-center ${items[size]} font-medium opacity-70 ${className}`} {...rest}>
-      {children}
-    </span>
   )
 }
 

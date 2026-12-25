@@ -13,9 +13,16 @@ function devDataProxyPlugin() {
     name: 'cn-mysekai-dev-data-proxy',
     configureServer(server) {
       server.middlewares.use('/data', (req, res, next) => {
-        const rel = decodeURIComponent((req.url || '/').split('?')[0]).replace(/^\/+/, '');
+        let rel = '';
+        try {
+          rel = decodeURIComponent((req.url || '/').split('?')[0]).replace(/^\/+/, '');
+        } catch {
+          res.statusCode = 400;
+          res.end('bad request');
+          return;
+        }
         const fp = path.resolve(rootDataDir, rel);
-        if (!fp.startsWith(rootDataDir) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) {
+        if (!fp.startsWith(rootDataDir + path.sep) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) {
           next();
           return;
         }

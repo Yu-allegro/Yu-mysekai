@@ -87,14 +87,33 @@ function fileHashMeta(filePath) {
   };
 }
 
+let prevManifest = null;
+const existingManifestPath = path.join(releasesDir, 'manifest.json');
+if (fs.existsSync(existingManifestPath)) {
+  try {
+    prevManifest = JSON.parse(fs.readFileSync(existingManifestPath, 'utf-8'));
+  } catch {
+    prevManifest = null;
+  }
+}
+
+const androidVerIdx = args.indexOf('--android-shell-version');
+const androidShellVersion =
+  (androidVerIdx !== -1 && args[androidVerIdx + 1]) ||
+  prevManifest?.shells?.android?.version ||
+  '1.0.0';
+
 const shells = {};
 const winReleaseDir = path.join(appDir, 'release');
 if (fs.existsSync(winReleaseDir)) {
   const exeFiles = fs
     .readdirSync(winReleaseDir)
     .filter((f) => f.endsWith('.exe'))
-    .sort();
+    .sort()
+    .reverse();
+  const exactSetup = `cn-mysekai-tool-${pkg.version}-setup.exe`;
   const preferred =
+    exeFiles.find((f) => f === exactSetup) ||
     exeFiles.find((f) => f.includes('setup')) ||
     exeFiles.find((f) => f.includes('portable')) ||
     exeFiles[0];
@@ -114,7 +133,7 @@ const apkCandidate = path.join(releasesDir, 'cn-mysekai-tool.apk');
 if (fs.existsSync(apkCandidate)) {
   const meta = fileHashMeta(apkCandidate);
   shells.android = {
-    version: pkg.version || version,
+    version: androidShellVersion,
     url: './cn-mysekai-tool.apk',
     sha256: meta.sha256,
     size: meta.size,

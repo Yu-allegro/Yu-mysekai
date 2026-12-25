@@ -86,17 +86,28 @@ async function downloadMissingIcons(master, options = {}) {
   const failedItems = [];
   let cursor = 0;
 
+  const resolvedOutDir = path.resolve(outDir);
+  const SAFE_ICON_NAME_RE = /^[A-Za-z0-9_-]+$/;
+
   async function worker() {
     while (cursor < names.length) {
       const name = names[cursor++];
-      const fp = path.join(outDir, `${name}.png`);
+      if (typeof name !== 'string' || !SAFE_ICON_NAME_RE.test(name)) {
+        failedItems.push({ name: String(name), error: 'invalid icon asset name' });
+        continue;
+      }
+      const fp = path.resolve(resolvedOutDir, `${name}.png`);
+      if (!fp.startsWith(resolvedOutDir + path.sep)) {
+        failedItems.push({ name, error: 'path escape blocked' });
+        continue;
+      }
       if (!force && hasValidExistingIcon(fp)) {
         skipped++;
         continue;
       }
       try {
         const { buf } = await fetchIconWithFallback(name);
-        const tmp = `${fp}.tmp`;
+        const tmp = `${fp}.${process.pid}.tmp`;
         fs.writeFileSync(tmp, buf);
         fs.renameSync(tmp, fp);
         downloaded++;

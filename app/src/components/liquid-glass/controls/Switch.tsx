@@ -1,4 +1,3 @@
-import { Switch as SwitchControl } from '@ui-sdk/react/switch'
 import { useId, useState } from 'react'
 
 export type SwitchProps = {
@@ -12,9 +11,6 @@ export type SwitchProps = {
   labelSide?: 'left' | 'right'
   disabled?: boolean
   name?: string
-  lensScale?: number
-  refraction?: number
-  knobBounce?: number
 }
 
 const dims = {
@@ -41,16 +37,21 @@ export function Switch({
   const d = dims[size]
   const travel = d.w - d.knobW - d.pad * 2
 
+  const toggle = () => {
+    if (disabled) return
+    const next = !on
+    if (!onChange) setInner(next)
+    onChange?.(next)
+  }
+
   const control = (
-    <SwitchControl
+    <button
       id={id}
-      checked={on}
-      onCheckedChange={(next) => {
-        if (!onChange) setInner(next)
-        onChange?.(next)
-      }}
+      type="button"
+      role="switch"
+      aria-checked={on}
       disabled={disabled}
-      name={name}
+      onClick={toggle}
       className="relative inline-flex shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 bg-black/12 dark:bg-white/18"
       style={{
         width: d.w,
@@ -58,6 +59,7 @@ export function Switch({
         backgroundColor: on ? color ?? 'var(--lg-accent, #007aff)' : undefined,
       }}
     >
+      {name && <input type="hidden" name={name} value={on ? 'on' : ''} />}
       <span
         aria-hidden="true"
         className="pointer-events-none block rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.9)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -67,7 +69,7 @@ export function Switch({
           transform: `translateX(${d.pad + (on ? travel : 0)}px)`,
         }}
       />
-    </SwitchControl>
+    </button>
   )
 
   if (!label) return <span data-theme={theme} className="inline-flex">{control}</span>

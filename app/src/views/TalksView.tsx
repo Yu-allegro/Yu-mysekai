@@ -74,12 +74,12 @@ function loadSavedVisitorIds(): number[] {
   return [];
 }
 
+import { formatBeijingTime } from '../lib/timeFormat';
+
 function formatEpochShort(ms: number | null | undefined): string {
   if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return '';
-  const d = new Date(ms);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const fmt = formatBeijingTime(ms);
+  return fmt ? fmt.slice(5, 16) : '';
 }
 
 function sameNumberSet(a: number[], b: number[]): boolean {
@@ -226,6 +226,30 @@ const TALK_STATUS_OPTIONS = [
   { value: 'locked', label: '尚未解锁' },
 ];
 
+export function resolveVisitorPickerUnitMap(
+  characterUnits: ReadonlyArray<{ id: number; gameCharacterId: number; unit: string }>,
+): Map<number, number> {
+  const unitByCharId = new Map<number, number>();
+  const unitIds = new Set((characterUnits || []).map((cu) => cu.id));
+  for (const [charIdStr, canonicalUnitId] of Object.entries(LEGACY_VS_CHAR_TO_UNIT)) {
+    const charId = Number(charIdStr);
+    if (unitIds.has(canonicalUnitId)) {
+      unitByCharId.set(charId, canonicalUnitId);
+    }
+  }
+  for (const cu of characterUnits || []) {
+    if (cu.gameCharacterId === MIKU_CHARACTER_ID || cu.unit === 'piapro') continue;
+    if (!unitByCharId.has(cu.gameCharacterId)) {
+      unitByCharId.set(cu.gameCharacterId, cu.id);
+    }
+  }
+  for (const cu of characterUnits || []) {
+    if (cu.gameCharacterId === MIKU_CHARACTER_ID || unitByCharId.has(cu.gameCharacterId)) continue;
+    unitByCharId.set(cu.gameCharacterId, LEGACY_VS_CHAR_TO_UNIT[cu.gameCharacterId] ?? cu.id);
+  }
+  return unitByCharId;
+}
+
 export function TalksView() {
   const { progress, catalog, talksFilterChar, setTalksFilterChar, seedId } = useApp();
   const isNarrow = useIsNarrow();
@@ -345,12 +369,7 @@ export function TalksView() {
 
   const visitorPickerUnits = useMemo(() => {
     if (!progress || !catalog) return [];
-    const unitByCharId = new Map<number, number>();
-    for (const cu of catalog.characterUnits || []) {
-      if (cu.gameCharacterId !== MIKU_CHARACTER_ID && !unitByCharId.has(cu.gameCharacterId)) {
-        unitByCharId.set(cu.gameCharacterId, cu.id);
-      }
-    }
+    const unitByCharId = resolveVisitorPickerUnitMap(catalog.characterUnits || []);
 
     return progress.unitProgress.map((u) => {
       if (u.unit !== 'piapro') {

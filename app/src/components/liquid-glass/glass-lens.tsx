@@ -142,6 +142,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     let leaving = false
     let holdTimer = 0
     let graceTimer = 0
+    let stopTimer = 0
     let fade: Animation | null = null
     let color: Rgb = [0, 0, 0]
     let surface: Rgb = [1, 1, 1]
@@ -229,7 +230,9 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       delete root.dataset.glassMoving
       delete root.dataset.glassTraveling
       view.dirty = true
-      setTimeout(() => {
+      clearTimeout(stopTimer)
+      stopTimer = window.setTimeout(() => {
+        stopTimer = 0
         const el = root.querySelector('[data-glass-highlight]')?.parentElement
         if (!active && el) selectedColor = getComputedStyle(el).color
       }, 400)
@@ -542,6 +545,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       removeEventListener('pointercancel', onUp)
       clearTimeout(holdTimer)
       clearTimeout(graceTimer)
+      clearTimeout(stopTimer)
       fade?.cancel()
       root.style.touchAction = touchAction
       syncRef.current = null

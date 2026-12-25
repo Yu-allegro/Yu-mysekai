@@ -1,22 +1,6 @@
 'use client'
 
-// GlassTabs — a segmented control whose selection slides as a liquid glass lens.
-//
-//   const [view, setView] = useState('week')
-//   <GlassTabs
-//     aria-label="Range"
-//     value={view}
-//     onValueChange={setView}
-//     options={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }]}
-//   />
-//
-// Behaviour comes from UI SDK's segmented control: a radiogroup with one tab stop, arrow
-// keys that move the selection, and a hidden radio per option so `name` submits with a
-// form. Needs @ui-sdk/core and @ui-sdk/react. Colours come from the classes below:
-// change `highlightClassName` to recolour the lens. COPY VERBATIM. MIT.
-
-import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/react/segmented-control'
-import type { ReactNode } from 'react'
+import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 
 import { GlassLens } from './glass-lens'
 
@@ -43,7 +27,6 @@ const sizes = {
   lg: 'h-10 px-4 text-sm gap-2 [&_svg]:size-4',
 }
 
-// Outer corners concentric with the pill items (`item half-height + p-1`).
 const stacked = {
   sm: 'rounded-[18px]',
   md: 'rounded-[20px]',
@@ -63,26 +46,56 @@ export function GlassTabs<T extends string>({
 }: GlassTabsProps<T>) {
   const vertical = orientation === 'vertical'
   const corners = /(^|\s)!?rounded-/.test(className) ? '' : vertical ? stacked[size] : 'rounded-full'
+  const btnRefs = useRef<Array<HTMLButtonElement | null>>([])
+
+  const selectedIndex = options.findIndex((o) => o.value === value)
+  const activeTabIndex = selectedIndex >= 0 ? selectedIndex : 0
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (options.length === 0) return
+    const nextKey = vertical ? 'ArrowDown' : 'ArrowRight'
+    const prevKey = vertical ? 'ArrowUp' : 'ArrowLeft'
+    let nextIdx = -1
+    if (e.key === nextKey) nextIdx = (idx + 1) % options.length
+    else if (e.key === prevKey) nextIdx = (idx - 1 + options.length) % options.length
+    else if (e.key === 'Home') nextIdx = 0
+    else if (e.key === 'End') nextIdx = options.length - 1
+    else return
+
+    e.preventDefault()
+    const target = options[nextIdx]
+    if (target) {
+      onValueChange(target.value)
+      btnRefs.current[nextIdx]?.focus()
+    }
+  }
+
   return (
-    <SegmentedControl<T>
+    <div
+      role="radiogroup"
       aria-label={aria['aria-label']}
-      value={value}
-      onValueChange={(next) => {
-        if (next !== null) onValueChange(next)
-      }}
-      orientation={orientation}
-      name={name}
+      aria-orientation={orientation}
+      data-orientation={orientation}
       data-glass-host=""
       className={`relative isolate inline-flex ${vertical ? 'flex-col items-stretch' : 'items-center'} gap-1 ${corners} bg-black/[0.05] p-1 dark:bg-white/[0.08] ${className}`}
     >
+      {name && value !== null && <input type="hidden" name={name} value={value} />}
       <GlassLens value={value} orientation={orientation} />
-      {options.map((o) => {
+      {options.map((o, idx) => {
         const selected = o.value === value
         return (
-          <SegmentedControlItem
+          <button
             key={o.value}
-            value={o.value}
+            ref={(el) => {
+              btnRefs.current[idx] = el
+            }}
+            type="button"
+            role="radio"
+            aria-checked={selected}
             aria-label={o['aria-label']}
+            tabIndex={idx === activeTabIndex ? 0 : -1}
+            onClick={() => onValueChange(o.value)}
+            onKeyDown={(e) => handleKeyDown(e, idx)}
             className={`relative inline-flex cursor-pointer items-center justify-center rounded-full font-semibold whitespace-nowrap transition-colors duration-200 outline-none [[data-glass-moving]_&]:transition-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] [&_svg]:shrink-0 ${sizes[size]} ${
               selected
                 ? 'text-neutral-900 dark:text-white [[data-glass-traveling]_&]:text-neutral-500 dark:[[data-glass-traveling]_&]:text-neutral-400'
@@ -98,10 +111,10 @@ export function GlassTabs<T extends string>({
             )}
             {o.icon && <span className="relative z-20 flex">{o.icon}</span>}
             {o.label !== undefined && o.label !== null && o.label !== '' && <span className="relative z-20">{o.label}</span>}
-          </SegmentedControlItem>
+          </button>
         )
       })}
-    </SegmentedControl>
+    </div>
   )
 }
 

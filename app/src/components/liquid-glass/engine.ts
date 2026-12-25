@@ -130,7 +130,6 @@ export const PULL = {
   driftOut: 10,
 }
 
-export const HANDED_ON = new WeakSet<Event>()
 export type GlassTempo = 'default' | 'quick'
 export const TEMPO_CSS = `[data-glass-tempo=quick]{--glass-swap-time:.25s;--glass-swap-ease:cubic-bezier(0.23,1,0.32,1);--glass-letter-time:.25s;--glass-letter-ease:cubic-bezier(0.23,1,0.32,1)}
 [data-glass-tempo=default]{--glass-swap-time:.38s;--glass-swap-ease:cubic-bezier(.2,.8,.2,1);--glass-letter-time:.4s;--glass-letter-ease:ease-out}`
@@ -872,15 +871,25 @@ function createEngine(): GlassEngine | null {
 
   const wake = () => { if (!raf && !dead) raf = requestAnimationFrame(frame) }
   const invalidateAll = () => { for (const v of views) v.dirty = true; wake() }
+  const ac = new AbortController()
+  const sig = ac.signal
+  const releaseScratchBuffers = () => {
+    for (const o of layersOf.values()) {
+      o.back.canvas.width = o.back.canvas.height = 0
+      if (o.front) o.front.canvas.width = o.front.canvas.height = 0
+    }
+    layersOf.clear()
+    glCanvas.width = glCanvas.height = 1
+  }
 
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return
     pointer.x = e.clientX; pointer.y = e.clientY; pointer.active = true; pointer.moved = true; wake()
-  }, { passive: true })
-  document.documentElement.addEventListener('pointerleave', () => { pointer.active = false; pointer.moved = true; wake() })
+  }, { passive: true, signal: sig })
+  document.documentElement.addEventListener('pointerleave', () => { pointer.active = false; pointer.moved = true; wake() }, { signal: sig })
 
   window.addEventListener('pointerdown', (e) => {
-    if (!PULL.on || e.button !== 0 || reduced.matches || !(e.target instanceof Node) || HANDED_ON.has(e)) return
+    if (!PULL.on || e.button !== 0 || reduced.matches || !(e.target instanceof Node)) return
     let held: GlassView | null = null, heldHost: HTMLElement | null = null
     for (const v of views) {
       const host = hostOf(v)
@@ -899,39 +908,39 @@ function createEngine(): GlassEngine | null {
     p.driftX = p.driftY = 0
     held.held = true
     wake()
-  }, { passive: true, capture: true })
+  }, { passive: true, capture: true, signal: sig })
   window.addEventListener('pointermove', (e) => {
     for (const p of pulls.values()) {
       if (p.by?.id !== e.pointerId) continue
       p.by.nowX = e.clientX; p.by.nowY = e.clientY; wake()
     }
-  }, { passive: true, capture: true })
+  }, { passive: true, capture: true, signal: sig })
   const unhold = (e: PointerEvent) => {
     for (const [v, p] of pulls) if (p.by?.id === e.pointerId) { p.by = null; v.held = false; wake() }
   }
-  window.addEventListener('pointerup', unhold, { passive: true, capture: true })
-  window.addEventListener('pointercancel', unhold, { passive: true, capture: true })
+  window.addEventListener('pointerup', unhold, { passive: true, capture: true, signal: sig })
+  window.addEventListener('pointercancel', unhold, { passive: true, capture: true, signal: sig })
 
   const lightMoved = () => { pointer.moved = true; wake() }
   window.addEventListener('pointermove', (e) => {
     if (!LIGHT.on || e.pointerId !== beam.id) return
     beam.x = e.clientX; beam.y = e.clientY; beam.over = e.target; lightMoved()
-  }, { passive: true, capture: true })
+  }, { passive: true, capture: true, signal: sig })
   window.addEventListener('pointerdown', (e) => {
-    if (!LIGHT.on || e.button !== 0 || HANDED_ON.has(e)) return
+    if (!LIGHT.on || e.button !== 0) return
     beam.x = e.clientX; beam.y = e.clientY; beam.over = e.target; beam.id = e.pointerId; lightMoved()
-  }, { passive: true, capture: true })
+  }, { passive: true, capture: true, signal: sig })
   const lift = (e: PointerEvent) => {
     if (e.pointerId !== beam.id) return
     beam.id = -1
     for (const s of lights.values()) s.press = false
     lightMoved()
   }
-  window.addEventListener('pointerup', lift, { passive: true, capture: true })
-  window.addEventListener('pointercancel', lift, { passive: true, capture: true })
+  window.addEventListener('pointerup', lift, { passive: true, capture: true, signal: sig })
+  window.addEventListener('pointercancel', lift, { passive: true, capture: true, signal: sig })
 
   window.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || HANDED_ON.has(e) || !(e.target instanceof Node)) return
+    if (e.button !== 0 || !(e.target instanceof Node)) return
     let hit: GlassView | null = null, hitHost: HTMLElement | null = null
     for (const v of views) {
       if (v.button !== true) continue
@@ -941,12 +950,12 @@ function createEngine(): GlassEngine | null {
     }
     const f = hit && flash(hit, e.clientX, e.clientY)
     if (f) f.by = e.pointerId
-  }, { passive: true, capture: true })
+  }, { passive: true, capture: true, signal: sig })
   const unflash = (e: PointerEvent) => {
     for (const f of flashes.values()) if (f.by === e.pointerId) { f.by = -1; wake() }
   }
-  window.addEventListener('pointerup', unflash, { passive: true, capture: true })
-  window.addEventListener('pointercancel', unflash, { passive: true, capture: true })
+  window.addEventListener('pointerup', unflash, { passive: true, capture: true, signal: sig })
+  window.addEventListener('pointercancel', unflash, { passive: true, capture: true, signal: sig })
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== ' ' && e.key !== 'Enter') return
@@ -975,20 +984,30 @@ function createEngine(): GlassEngine | null {
     }
     wake()
   }
-  window.addEventListener('keydown', onKey, true)
-  window.addEventListener('keyup', onKey, true)
+  window.addEventListener('keydown', onKey, { capture: true, signal: sig })
+  window.addEventListener('keyup', onKey, { capture: true, signal: sig })
   window.addEventListener('focusout', () => {
     for (const f of flashes.values()) f.key = false
     for (const s of lights.values()) s.key = false
     wake()
-  }, true)
+  }, { capture: true, signal: sig })
 
-  new MutationObserver(invalidateAll).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] })
-  new MutationObserver(invalidateAll).observe(document.body, { attributes: true, attributeFilter: ['data-theme'], subtree: true })
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', invalidateAll)
-  window.addEventListener('resize', invalidateAll, { passive: true })
+  const moRoot = new MutationObserver(invalidateAll)
+  moRoot.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] })
+  const moBody = new MutationObserver(invalidateAll)
+  moBody.observe(document.body, { attributes: true, attributeFilter: ['data-theme'], subtree: true })
+  const colorSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)')
+  colorSchemeQuery.addEventListener('change', invalidateAll, { signal: sig })
+  window.addEventListener('resize', invalidateAll, { passive: true, signal: sig })
   glCanvas.addEventListener('webglcontextlost', () => {
     dead = true
+    if (raf) {
+      cancelAnimationFrame(raf)
+      raf = 0
+    }
+    ac.abort()
+    moRoot.disconnect()
+    moBody.disconnect()
     for (const v of views) { v.lost(); v.ctx.clearRect(0, 0, v.canvas.width, v.canvas.height) }
     for (const [v, p] of pulls) {
       const host = hostOf(v)
@@ -996,9 +1015,14 @@ function createEngine(): GlassEngine | null {
       if (host && p.moved) host.style.translate = ''
       if (host && p.scaled) host.style.scale = ''
     }
+    views.clear()
+    lights.clear()
+    flashes.clear()
     pulls.clear()
+    painted.clear()
+    releaseScratchBuffers()
     engine = undefined
-  })
+  }, { once: true })
 
   return {
     add: (v) => { views.add(v); wake() },
@@ -1012,10 +1036,14 @@ function createEngine(): GlassEngine | null {
         if (host && pulled.scaled) host.style.scale = ''
       }
       const p = painted.get(v)
-      if (!p) return
-      painted.delete(v)
-      gl.deleteTexture(p.back.tex)
-      gl.deleteTexture(p.front.tex)
+      if (p) {
+        painted.delete(v)
+        gl.deleteTexture(p.back.tex)
+        gl.deleteTexture(p.front.tex)
+      }
+      if (views.size === 0) {
+        releaseScratchBuffers()
+      }
     },
     wake,
     light: (v, how) => { flash(v, undefined, undefined, how?.brief) },

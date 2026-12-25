@@ -4,6 +4,8 @@ const path = require('path');
 
 const root = __dirname; // tool root: has app/dist/, public/, and data/
 const appDist = path.join(root, 'app', 'dist');
+const publicDir = path.join(root, 'public');
+const stateJsonPath = path.join(root, 'data', 'mysekai-state.json');
 
 const mime = {
   '.html': 'text/html; charset=utf-8',
@@ -22,14 +24,25 @@ const mime = {
 
 function safeResolve(baseDir, relPath) {
   const clean = relPath.replace(/^\/+/, '');
-  const fp = path.resolve(baseDir, clean);
-  if (fp !== baseDir && !fp.startsWith(baseDir + path.sep)) return null;
+  const resolvedBase = path.resolve(baseDir);
+  const fp = path.resolve(resolvedBase, clean);
+  if (fp !== resolvedBase && !fp.startsWith(resolvedBase + path.sep)) return null;
   if (!fs.existsSync(fp) || fs.statSync(fp).isDirectory()) return null;
-  return fp;
+  const realBase = fs.realpathSync(resolvedBase);
+  const realFp = fs.realpathSync(fp);
+  if (realFp !== realBase && !realFp.startsWith(realBase + path.sep)) return null;
+  return realFp;
 }
 
 const server = http.createServer((req, res) => {
-  let p = decodeURIComponent((req.url || '/').split('?')[0]);
+  let p;
+  try {
+    p = decodeURIComponent((req.url || '/').split('?')[0]);
+  } catch {
+    res.writeHead(400);
+    res.end('bad request');
+    return;
+  }
   if (p === '/favicon.ico') {
     res.writeHead(204);
     res.end();
@@ -39,13 +52,14 @@ const server = http.createServer((req, res) => {
   let fp = null;
   if (p === '/') {
     fp = safeResolve(appDist, 'index.html');
-  } else {
-    if (!p.startsWith('/data/') && !p.startsWith('/public/')) {
-      fp = safeResolve(appDist, p);
+  } else if (p === '/data/mysekai-state.json') {
+    if (fs.existsSync(stateJsonPath) && fs.statSync(stateJsonPath).isFile()) {
+      fp = stateJsonPath;
     }
-    if (!fp) {
-      fp = safeResolve(root, p);
-    }
+  } else if (p.startsWith('/public/')) {
+    fp = safeResolve(publicDir, p.slice('/public/'.length));
+  } else if (!p.startsWith('/data/')) {
+    fp = safeResolve(appDist, p);
   }
 
   if (!fp) {

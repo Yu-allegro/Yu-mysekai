@@ -292,46 +292,58 @@ export function extractStateSets(state: MySekaiState | null) {
   const src = unwrapResources(state);
 
   const ownedBlueprints = new Set<number>();
-  for (const b of src.userMysekaiBlueprints || []) {
-    const id = b?.mysekaiBlueprintId ?? b?.id;
-    if (id != null) ownedBlueprints.add(Number(id));
+  if (Array.isArray(src.userMysekaiBlueprints)) {
+    for (const b of src.userMysekaiBlueprints) {
+      const id = b?.mysekaiBlueprintId ?? b?.id;
+      if (id != null) ownedBlueprints.add(Number(id));
+    }
   }
 
   const craftedQtyByFixture = new Map<number, number>();
-  for (const f of src.userMysekaiFixtures || []) {
-    const id = f?.mysekaiFixtureId ?? f?.id;
-    if (id == null) continue;
-    const qty = typeof f.quantity === 'number' && Number.isFinite(f.quantity) ? f.quantity : 1;
-    const fid = Number(id);
-    craftedQtyByFixture.set(fid, (craftedQtyByFixture.get(fid) || 0) + Math.max(0, qty));
+  if (Array.isArray(src.userMysekaiFixtures)) {
+    for (const f of src.userMysekaiFixtures) {
+      const id = f?.mysekaiFixtureId ?? f?.id;
+      if (id == null) continue;
+      const qty = typeof f.quantity === 'number' && Number.isFinite(f.quantity) ? f.quantity : 1;
+      const fid = Number(id);
+      craftedQtyByFixture.set(fid, (craftedQtyByFixture.get(fid) || 0) + Math.max(0, qty));
+    }
   }
 
   const placedFixtures = new Set<number>();
-  for (const siteLayout of src.userMysekaiSiteHousingLayouts || []) {
-    for (const layer of siteLayout?.mysekaiSiteHousingLayouts || []) {
-      for (const item of layer?.mysekaiFixtures || []) {
-        if (item?.mysekaiFixtureId != null) placedFixtures.add(Number(item.mysekaiFixtureId));
+  if (Array.isArray(src.userMysekaiSiteHousingLayouts)) {
+    for (const siteLayout of src.userMysekaiSiteHousingLayouts) {
+      if (!Array.isArray(siteLayout?.mysekaiSiteHousingLayouts)) continue;
+      for (const layer of siteLayout.mysekaiSiteHousingLayouts) {
+        if (!Array.isArray(layer?.mysekaiFixtures)) continue;
+        for (const item of layer.mysekaiFixtures) {
+          if (item?.mysekaiFixtureId != null) placedFixtures.add(Number(item.mysekaiFixtureId));
+        }
       }
     }
   }
 
   const talkReadMap = new Map<number, boolean>();
-  for (const t of src.userMysekaiCharacterTalks || []) {
-    if (Array.isArray(t)) {
-      talkReadMap.set(Number(t[0]), Boolean(t[1]));
-    } else if (t && (t.mysekaiCharacterTalkId != null || t.id != null)) {
-      talkReadMap.set(Number(t.mysekaiCharacterTalkId ?? t.id), Boolean(t.isRead ?? t.isDisplayed ?? true));
+  if (Array.isArray(src.userMysekaiCharacterTalks)) {
+    for (const t of src.userMysekaiCharacterTalks) {
+      if (Array.isArray(t)) {
+        talkReadMap.set(Number(t[0]), Boolean(t[1]));
+      } else if (t && (t.mysekaiCharacterTalkId != null || t.id != null)) {
+        talkReadMap.set(Number(t.mysekaiCharacterTalkId ?? t.id), Boolean(t.isRead ?? t.isDisplayed ?? true));
+      }
     }
   }
 
   const hasMaterialInventory = Array.isArray(src.userMysekaiMaterials);
   const materialQtyById = new Map<number, number>();
-  for (const m of src.userMysekaiMaterials || []) {
-    const id = m?.mysekaiMaterialId ?? m?.id;
-    if (id == null) continue;
-    const qty = typeof m.quantity === 'number' && Number.isFinite(m.quantity) ? m.quantity : 0;
-    const mid = Number(id);
-    materialQtyById.set(mid, (materialQtyById.get(mid) || 0) + Math.max(0, qty));
+  if (hasMaterialInventory) {
+    for (const m of src.userMysekaiMaterials!) {
+      const id = m?.mysekaiMaterialId ?? m?.id;
+      if (id == null) continue;
+      const qty = typeof m.quantity === 'number' && Number.isFinite(m.quantity) ? m.quantity : 0;
+      const mid = Number(id);
+      materialQtyById.set(mid, (materialQtyById.get(mid) || 0) + Math.max(0, qty));
+    }
   }
 
   return {
@@ -435,21 +447,25 @@ function buildMaterialChecks(
   materialMetaById: Map<number, MasterMaterial>,
   materialQtyById: Map<number, number>,
 ): MaterialRequirementCheck[] {
-  const out: MaterialRequirementCheck[] = new Array(rows.length);
+  const agg = new Map<number, number>();
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
-    const meta = materialMetaById.get(row.mysekaiMaterialId);
-    const owned = materialQtyById.get(row.mysekaiMaterialId) || 0;
-    const required = row.quantity;
-    out[i] = {
-      materialId: row.mysekaiMaterialId,
+    const qty = typeof row.quantity === 'number' && Number.isFinite(row.quantity) ? Math.max(0, row.quantity) : 0;
+    agg.set(row.mysekaiMaterialId, (agg.get(row.mysekaiMaterialId) || 0) + qty);
+  }
+  const out: MaterialRequirementCheck[] = [];
+  for (const [materialId, required] of agg.entries()) {
+    const meta = materialMetaById.get(materialId);
+    const owned = materialQtyById.get(materialId) || 0;
+    out.push({
+      materialId,
       materialName: meta?.name || '未知材料',
       iconAssetbundleName: meta?.iconAssetbundleName,
       required,
       owned,
       missing: owned >= required ? 0 : required - owned,
       sufficient: owned >= required,
-    };
+    });
   }
   return out;
 }
@@ -507,17 +523,20 @@ export function computeGateUpgradeSummary(
         const row = levelMap.get(lv);
         const reqs = row ? mIdx.matGroupById.get(row.mysekaiGateMaterialGroupId) || [] : [];
         if (reqs.length === 0) break;
-        let ok = true;
+        const aggReqs = new Map<number, number>();
         for (let i = 0; i < reqs.length; i++) {
-          if ((simQty.get(reqs[i].mysekaiMaterialId) || 0) < reqs[i].quantity) {
+          aggReqs.set(reqs[i].mysekaiMaterialId, (aggReqs.get(reqs[i].mysekaiMaterialId) || 0) + reqs[i].quantity);
+        }
+        let ok = true;
+        for (const [mid, reqQty] of aggReqs.entries()) {
+          if ((simQty.get(mid) || 0) < reqQty) {
             ok = false;
             break;
           }
         }
         if (!ok) break;
-        for (let i = 0; i < reqs.length; i++) {
-          const r = reqs[i];
-          simQty.set(r.mysekaiMaterialId, (simQty.get(r.mysekaiMaterialId) || 0) - r.quantity);
+        for (const [mid, reqQty] of aggReqs.entries()) {
+          simQty.set(mid, (simQty.get(mid) || 0) - reqQty);
         }
         consecutiveUpgradableLevels++;
       }
@@ -772,6 +791,7 @@ export function computeProgressSnapshot(
   }
 
   const talkGroups: EnrichedTalkGroup[] = new Array(cIdx.preTalks.length);
+  const totalTalkCountByFixture = new Map<number, number>();
   for (let i = 0; i < cIdx.preTalks.length; i++) {
     const g = cIdx.preTalks[i];
     const tids = g.talkIds;
@@ -804,6 +824,7 @@ export function computeProgressSnapshot(
     const fixtures = new Array<EnrichedTalkGroup['fixtures'][number]>(g.fixtureIds.length);
     for (let j = 0; j < g.fixtureIds.length; j++) {
       const fid = g.fixtureIds[j];
+      totalTalkCountByFixture.set(fid, (totalTalkCountByFixture.get(fid) || 0) + 1);
       fixtures[j] = {
         id: fid,
         name: cIdx.fixtureById.get(fid)?.name || `家具 #${fid}`,
@@ -910,7 +931,7 @@ export function computeProgressSnapshot(
       missingMaterialCount,
       unreadTalkCount,
       unlockedUnreadTalkCount,
-      totalTalkCount: unreadTalkCount,
+      totalTalkCount: totalTalkCountByFixture.get(b.fixtureId) || 0,
     };
   }
 
@@ -1148,6 +1169,7 @@ function getPlanIndex(progress: ProgressSnapshot): PlanIndex {
   const tgHi = new Uint32Array(talkCount);
   const tgFlags = new Uint8Array(talkCount);
   const unitBitMap = new Map<number, number>();
+  const unitsByBaseChar = new Map<number, Set<number>>();
   const baseCharMasks = new Map<number, [number, number]>();
   let nextBit = 0;
 
@@ -1157,13 +1179,9 @@ function getPlanIndex(progress: ProgressSnapshot): PlanIndex {
       bit = nextBit++;
       unitBitMap.set(cuid, bit);
     }
-    let bm = baseCharMasks.get(baseId);
-    if (!bm) {
-      bm = [0, 0];
-      baseCharMasks.set(baseId, bm);
-    }
-    if (bit < 30) bm[0] |= 1 << bit;
-    else if (bit < 60) bm[1] |= 1 << (bit - 30);
+    let uSet = unitsByBaseChar.get(baseId);
+    if (!uSet) unitsByBaseChar.set(baseId, (uSet = new Set()));
+    uSet.add(cuid);
     return bit;
   };
 
@@ -1196,6 +1214,19 @@ function getPlanIndex(progress: ProgressSnapshot): PlanIndex {
     tgLo[i] = lo;
     tgHi[i] = hi;
     tgFlags[i] = flags;
+  }
+
+  // Only alias a base character ID -> unit bit when that character has a single unambiguous unit in talkGroups.
+  for (const [baseId, uSet] of unitsByBaseChar.entries()) {
+    if (uSet.size !== 1) continue;
+    const onlyUnitId = uSet.values().next().value!;
+    const bit = unitBitMap.get(onlyUnitId);
+    if (bit !== undefined) {
+      const bm: [number, number] = [0, 0];
+      if (bit < 30) bm[0] |= 1 << bit;
+      else if (bit < 60) bm[1] |= 1 << (bit - 30);
+      baseCharMasks.set(baseId, bm);
+    }
   }
 
   const recByFixture = new Map<number, FixtureRecommendation>();
@@ -1277,7 +1308,15 @@ export function computeVisitorPlacementPlan(
       if ((lo & selLo) !== lo || (hi & selHi) !== hi) continue;
     } else {
       const chars = pIdx.talkGroups[i].characters;
-      if (!chars.every((c) => selectedSet.has(c.characterUnitId) || selectedSet.has(c.id))) continue;
+      if (
+        !chars.every(
+          (c) =>
+            selectedSet.has(c.characterUnitId) ||
+            (pIdx.baseCharMasks.has(c.id) && selectedSet.has(c.id)),
+        )
+      ) {
+        continue;
+      }
     }
 
     if ((flags & 4) !== 0) {

@@ -274,6 +274,9 @@ export async function uploadSuiteBytes(opts: {
   if (!code) {
     return { result: { status: 'error', message: '请先填写 Haruki 上传码' } };
   }
+  if (/[\r\n\x00-\x1f]/.test(code)) {
+    return { result: { status: 'error', message: 'Haruki 上传码包含非法换行或控制字符，请重新复制' } };
+  }
   const uid = (opts.uid || '').trim();
   if (!/^\d+$/.test(uid)) {
     return {

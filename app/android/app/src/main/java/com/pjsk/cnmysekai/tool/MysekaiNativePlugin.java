@@ -24,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.json.JSONObject;
@@ -31,6 +32,12 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "MysekaiNative")
 public class MysekaiNativePlugin extends Plugin {
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final long MAX_OTA_BYTES = 50L * 1024 * 1024;
+    private static final long MAX_APK_BYTES = 200L * 1024 * 1024;
+    private static final int MAX_ZIP_ENTRIES = 1500;
+    private static final long MAX_UNCOMPRESSED_BYTES = 100L * 1024 * 1024;
+    private static final Pattern SHA256_PATTERN = Pattern.compile("^[0-9a-fA-F]{64}$");
+    private static final Pattern SEMVER_PATTERN = Pattern.compile("^\\d+\\.\\d+\\.\\d+$");
 
     @PluginMethod
     public void getOtaInfo(PluginCall call) {
@@ -71,23 +78,34 @@ public class MysekaiNativePlugin extends Plugin {
         String version = call.getString("version", "");
         boolean includesBg = Boolean.TRUE.equals(call.getBoolean("includesBg", false));
 
-        if (urlStr == null || urlStr.isEmpty() || version == null || version.isEmpty()) {
+        if (urlStr == null || urlStr.isEmpty() || version == null || !SEMVER_PATTERN.matcher(version).matches()) {
             JSObject err = new JSObject();
             err.put("ok", false);
-            err.put("error", "缺少更新包地址或版本号");
+            err.put("error", "缺少有效的更新包地址或版本号");
             call.resolve(err);
             return;
         }
+        if (expectedSha == null || !SHA256_PATTERN.matcher(expectedSha.trim()).matches()) {
+            JSObject err = new JSObject();
+            err.put("ok", false);
+            err.put("error", "更新包缺少有效的完整性校验信息，为保证安全已取消更新");
+            call.resolve(err);
+            return;
+        }
+        final String requiredSha = expectedSha.trim();
 
         EXECUTOR.execute(() -> {
             Context ctx = getContext();
             File otaRoot = new File(ctx.getFilesDir(), "ota");
             File tmpZip = new File(ctx.getCacheDir(), "ota-bundle-" + System.currentTimeMillis() + ".zip");
             File staging = new File(otaRoot, "staging-" + System.currentTimeMillis());
+            File active = new File(otaRoot, "active");
+            File prev = new File(otaRoot, "prev");
+            boolean movedActiveToPrev = false;
             try {
                 if (!otaRoot.exists()) otaRoot.mkdirs();
-                String actualSha = downloadToFile(urlStr, authHeader, tmpZip);
-                if (expectedSha != null && !expectedSha.isEmpty() && !actualSha.equalsIgnoreCase(expectedSha)) {
+                String actualSha = downloadToFile(urlStr, authHeader, tmpZip, MAX_OTA_BYTES);
+                if (!actualSha.equalsIgnoreCase(requiredSha)) {
                     throw new IOException("更新文件完整性校验未通过，为保证安全已取消更新");
                 }
 
@@ -101,11 +119,12 @@ public class MysekaiNativePlugin extends Plugin {
                     copyBundledBg(ctx.getAssets(), "public/static/bg", new File(staging, "static/bg"));
                 }
 
-                File active = new File(otaRoot, "active");
-                File prev = new File(otaRoot, "prev");
                 if (prev.exists()) deleteRecursive(prev);
                 if (active.exists()) {
-                    if (!active.renameTo(prev)) deleteRecursive(active);
+                    if (!active.renameTo(prev)) {
+                        throw new IOException("无法备份当前版本目录，已取消更新");
+                    }
+                    movedActiveToPrev = true;
                 }
                 if (!staging.renameTo(active)) {
                     throw new IOException("应用更新时发生错误，请稍后重试");
@@ -126,6 +145,9 @@ public class MysekaiNativePlugin extends Plugin {
                 });
             } catch (Exception e) {
                 deleteRecursive(staging);
+                if (movedActiveToPrev && !active.exists() && prev.exists()) {
+                    prev.renameTo(active);
+                }
                 JSObject err = new JSObject();
                 err.put("ok", false);
                 err.put("error", e.getMessage() != null ? e.getMessage() : e.toString());
@@ -150,16 +172,29 @@ public class MysekaiNativePlugin extends Plugin {
             call.resolve(err);
             return;
         }
+        if (expectedSha == null || !SHA256_PATTERN.matcher(expectedSha.trim()).matches()) {
+            JSObject err = new JSObject();
+            err.put("ok", false);
+            err.put("error", "安装包缺少有效的完整性校验信息，为保证安全已取消安装");
+            call.resolve(err);
+            return;
+        }
+        final String requiredSha = expectedSha.trim();
 
         EXECUTOR.execute(() -> {
             Context ctx = getContext();
             File updatesDir = new File(ctx.getCacheDir(), "updates");
             if (!updatesDir.exists()) updatesDir.mkdirs();
-            String safeName = new File(fileName).getName();
+            String normalized = fileName != null ? fileName.replace('\\', '/') : "";
+            String baseName = new File(normalized).getName();
+            String safeName = baseName.replaceAll("[^A-Za-z0-9._-]", "_");
+            if (safeName.isEmpty() || ".".equals(safeName) || "..".equals(safeName)) {
+                safeName = "update.apk";
+            }
             File apkFile = new File(updatesDir, safeName);
             try {
-                String actualSha = downloadToFile(urlStr, authHeader, apkFile);
-                if (expectedSha != null && !expectedSha.isEmpty() && !actualSha.equalsIgnoreCase(expectedSha)) {
+                String actualSha = downloadToFile(urlStr, authHeader, apkFile, MAX_APK_BYTES);
+                if (!actualSha.equalsIgnoreCase(requiredSha)) {
                     apkFile.delete();
                     throw new IOException("安装包完整性校验未通过，为保证安全已取消安装");
                 }
@@ -177,6 +212,7 @@ public class MysekaiNativePlugin extends Plugin {
                 ok.put("ok", true);
                 call.resolve(ok);
             } catch (Exception e) {
+                if (apkFile.isFile()) apkFile.delete();
                 JSObject err = new JSObject();
                 err.put("ok", false);
                 err.put("error", e.getMessage() != null ? e.getMessage() : e.toString());
@@ -198,8 +234,13 @@ public class MysekaiNativePlugin extends Plugin {
         });
     }
 
-    private static String downloadToFile(String urlStr, String authHeader, File dest) throws Exception {
-        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+    private static String downloadToFile(String urlStr, String authHeader, File dest, long maxBytes) throws Exception {
+        URL parsedUrl = new URL(urlStr);
+        String proto = parsedUrl.getProtocol();
+        if (!"http".equalsIgnoreCase(proto) && !"https".equalsIgnoreCase(proto)) {
+            throw new IOException("不支持的下载地址协议");
+        }
+        HttpURLConnection conn = (HttpURLConnection) parsedUrl.openConnection();
         conn.setConnectTimeout(15000);
         conn.setReadTimeout(60000);
         if (authHeader != null && !authHeader.isEmpty()) {
@@ -210,12 +251,17 @@ public class MysekaiNativePlugin extends Plugin {
             throw new IOException("HTTP " + code);
         }
         MessageDigest md = MessageDigest.getInstance("SHA-256");
+        long totalRead = 0;
         try (InputStream in = new BufferedInputStream(conn.getInputStream());
              FileOutputStream fos = new FileOutputStream(dest);
              BufferedOutputStream out = new BufferedOutputStream(fos)) {
             byte[] buf = new byte[16384];
             int n;
             while ((n = in.read(buf)) != -1) {
+                totalRead += n;
+                if (totalRead > maxBytes) {
+                    throw new IOException("下载文件大小超过安全上限，已取消更新");
+                }
                 md.update(buf, 0, n);
                 out.write(buf, 0, n);
             }
@@ -231,11 +277,17 @@ public class MysekaiNativePlugin extends Plugin {
     private static void unzipSafe(File zipFile, File destDir) throws IOException {
         if (!destDir.exists()) destDir.mkdirs();
         String canonicalDest = destDir.getCanonicalPath() + File.separator;
+        int entryCount = 0;
+        long totalBytes = 0;
         try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zipFile)))) {
             ZipEntry entry;
             byte[] buf = new byte[16384];
             while ((entry = zis.getNextEntry()) != null) {
                 if (entry.isDirectory()) continue;
+                entryCount += 1;
+                if (entryCount > MAX_ZIP_ENTRIES) {
+                    throw new IOException("更新包内文件数量超过安全上限，已取消更新");
+                }
                 File target = new File(destDir, entry.getName());
                 if (!target.getCanonicalPath().startsWith(canonicalDest)) {
                     throw new IOException("非法路径: " + entry.getName());
@@ -244,7 +296,13 @@ public class MysekaiNativePlugin extends Plugin {
                 if (parent != null && !parent.exists()) parent.mkdirs();
                 try (BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(target))) {
                     int n;
-                    while ((n = zis.read(buf)) != -1) out.write(buf, 0, n);
+                    while ((n = zis.read(buf)) != -1) {
+                        totalBytes += n;
+                        if (totalBytes > MAX_UNCOMPRESSED_BYTES) {
+                            throw new IOException("更新包解压后大小超过安全上限，已取消更新");
+                        }
+                        out.write(buf, 0, n);
+                    }
                 }
                 zis.closeEntry();
             }

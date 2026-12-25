@@ -2,8 +2,19 @@ const { app, BrowserWindow, dialog, ipcMain, protocol, safeStorage, shell } = re
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const AdmZip = require('adm-zip');
 const { resolveSuiteUid, uploadSuiteToHaruki } = require('./harukiUpload.cjs');
+const {
+  MAX_OTA_DOWNLOAD_BYTES,
+  MAX_SHELL_DOWNLOAD_BYTES,
+  validateHttpUrl,
+  isSameOrigin,
+  compareSemver,
+  validateOtaTarget,
+  extractZipSafe,
+  sanitizeSuiteUid,
+  resolveSafeArchivePath,
+  readResponseBytesLimited,
+} = require('./security.cjs');
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -52,7 +63,13 @@ function userPaths() {
 }
 
 function safeJoin(rootDir, relPath) {
-  const cleanRel = decodeURIComponent(relPath || '')
+  let decoded;
+  try {
+    decoded = decodeURIComponent(relPath || '');
+  } catch {
+    return null;
+  }
+  const cleanRel = decoded
     .replace(/^\/+/, '')
     .replace(/\\/g, '/');
   const resolved = path.resolve(rootDir, cleanRel || 'index.html');
@@ -155,23 +172,6 @@ function buildBasicAuth(username, password) {
   return 'Basic ' + Buffer.from(`${username}:${password}`, 'utf-8').toString('base64');
 }
 
-function compareSemver(a, b) {
-  const pa = String(a || '0.0.0')
-    .replace(/^v/, '')
-    .split('.')
-    .map((n) => parseInt(n, 10) || 0);
-  const pb = String(b || '0.0.0')
-    .replace(/^v/, '')
-    .split('.')
-    .map((n) => parseInt(n, 10) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length, 3); i++) {
-    const va = pa[i] || 0;
-    const vb = pb[i] || 0;
-    if (va !== vb) return va - vb;
-  }
-  return 0;
-}
-
 function resolveManifestUrl(cfg) {
   const custom = (cfg.updateManifestUrl || '').trim();
   if (custom) return custom;
@@ -213,6 +213,13 @@ function createWindow() {
     },
   });
 
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.on('will-navigate', (event, navUrl) => {
+    if (!String(navUrl || '').startsWith('app://local/')) {
+      event.preventDefault();
+    }
+  });
+
   mainWindow.loadURL('app://local/index.html');
 
   if (process.env.MYSEKAI_SMOKE_TEST === '1') {
@@ -247,6 +254,8 @@ app.whenReady().then(() => {
           headers: {
             'Content-Type': MIME_MAP[ext] || 'application/octet-stream',
             'Cache-Control': 'no-cache',
+            'Content-Security-Policy':
+              "default-src 'self' app: data: blob:; img-src 'self' app: data: blob: http: https:; style-src 'self' app: 'unsafe-inline'; script-src 'self' app:; connect-src 'self' app: http: https:; object-src 'none'; base-uri 'self'",
           },
         });
       }
@@ -350,18 +359,22 @@ app.whenReady().then(() => {
     if (!base) {
       return { ok: false, error: '请先填写同步服务器地址，或读取同步配置文件' };
     }
+    if (!validateHttpUrl(base)) {
+      return { ok: false, error: '同步服务器地址格式无效，仅支持 http:// 或 https://' };
+    }
     const auth = buildBasicAuth(cfg.username || '', cfg.password || '');
     const headers = auth ? { Authorization: auth } : {};
 
     let metaText = '';
     let uid = 'unknown';
     try {
-      const metaRes = await fetch(`${base}/suite-meta.txt`, { signal: AbortSignal.timeout(15000) });
+      const metaRes = await fetch(`${base}/suite-meta.txt`, {
+        headers,
+        signal: AbortSignal.timeout(15000),
+      });
       if (metaRes.ok) {
         metaText = await metaRes.text();
-        for (const line of metaText.split(/\r?\n/)) {
-          if (line.includes('UID')) uid = line.split(':').pop().trim() || uid;
-        }
+        uid = sanitizeSuiteUid(metaText);
       }
     } catch {
       // optional metadata
@@ -397,17 +410,19 @@ app.whenReady().then(() => {
       let suiteWarning;
       if (shouldFetchSuite) {
         try {
-          const sRes = await fetch(`${base}/suite-latest.bin`, { signal: AbortSignal.timeout(60000) });
+          const sRes = await fetch(`${base}/suite-latest.bin`, {
+            headers,
+            signal: AbortSignal.timeout(60000),
+          });
           if (sRes.ok) {
             const buf = Buffer.from(await sRes.arrayBuffer());
             if (buf.length >= 1000) {
               suiteBuf = buf;
               if (cfg.archiveSuite) {
                 fs.mkdirSync(archivesDir, { recursive: true });
-                const fn = `cn-${uid}-suite-${formatStamp()}.bin`;
-                const full = path.join(archivesDir, fn);
+                const full = resolveSafeArchivePath(archivesDir, uid, formatStamp());
                 fs.writeFileSync(full, buf);
-                suitePath = fn;
+                suitePath = path.basename(full);
               }
             } else {
               suiteWarning = `获取到的游戏存档不完整（${buf.length} 字节）`;
@@ -450,21 +465,32 @@ app.whenReady().then(() => {
     if (!base) {
       return { status: 'error', message: '请先填写同步服务器地址，或读取同步配置文件' };
     }
+    if (!validateHttpUrl(base)) {
+      return { status: 'error', message: '同步服务器地址格式无效，仅支持 http:// 或 https://' };
+    }
     const uploadCode = (cfg?.harukiUploadCode || '').trim();
     if (!uploadCode) {
       return { status: 'error', message: '请先填写 Haruki 上传码' };
     }
+    const auth = buildBasicAuth(cfg?.username || '', cfg?.password || '');
+    const headers = auth ? { Authorization: auth } : {};
 
     let metaText = '';
     try {
-      const metaRes = await fetch(`${base}/suite-meta.txt`, { signal: AbortSignal.timeout(15000) });
+      const metaRes = await fetch(`${base}/suite-meta.txt`, {
+        headers,
+        signal: AbortSignal.timeout(15000),
+      });
       if (metaRes.ok) metaText = await metaRes.text();
     } catch {
       // optional metadata
     }
 
     try {
-      const sRes = await fetch(`${base}/suite-latest.bin`, { signal: AbortSignal.timeout(60000) });
+      const sRes = await fetch(`${base}/suite-latest.bin`, {
+        headers,
+        signal: AbortSignal.timeout(60000),
+      });
       if (!sRes.ok) {
         return { status: 'error', message: `从服务器获取完整游戏存档失败（错误码 ${sRes.status}）` };
       }
@@ -491,8 +517,11 @@ app.whenReady().then(() => {
     if (!manifestUrl) {
       return { ok: false, error: '请先填写同步服务器地址或更新源地址' };
     }
+    if (!validateHttpUrl(manifestUrl)) {
+      return { ok: false, error: '更新源地址格式无效，仅支持 http:// 或 https://' };
+    }
     const serverBase = (cfg.serverUrl || '').trim().replace(/\/+$/, '');
-    const sameServer = serverBase && manifestUrl.startsWith(serverBase);
+    const sameServer = Boolean(serverBase && isSameOrigin(manifestUrl, serverBase));
     const auth = sameServer ? buildBasicAuth(cfg.username || '', cfg.password || '') : undefined;
     const headers = auth ? { Authorization: auth } : {};
 
@@ -519,39 +548,41 @@ app.whenReady().then(() => {
 
   ipcMain.handle('update:applyWeb', async (_ev, cfg, manifest) => {
     const manifestUrl = resolveManifestUrl(cfg);
-    const bundleUrl = /^https?:\/\//i.test(manifest.webBundleUrl)
-      ? manifest.webBundleUrl
-      : new URL(manifest.webBundleUrl, manifestUrl).toString();
+    const ota = readOtaMeta();
+    const curWeb = ota?.version || pkgJson.version || '1.0.0';
+    let targetInfo;
+    try {
+      targetInfo = validateOtaTarget({
+        version: manifest?.webVersion,
+        currentVersion: curWeb,
+        url: manifest?.webBundleUrl,
+        manifestUrl,
+        sha256: manifest?.webSha256,
+      });
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
     const serverBase = (cfg.serverUrl || '').trim().replace(/\/+$/, '');
-    const sameServer = serverBase && bundleUrl.startsWith(serverBase);
+    const sameServer = Boolean(serverBase && isSameOrigin(targetInfo.url, serverBase));
     const auth = sameServer ? buildBasicAuth(cfg.username || '', cfg.password || '') : undefined;
     const headers = auth ? { Authorization: auth } : {};
 
     try {
-      const res = await fetch(bundleUrl, { headers, signal: AbortSignal.timeout(60000) });
+      const res = await fetch(targetInfo.url, { headers, signal: AbortSignal.timeout(60000) });
       if (!res.ok) return { ok: false, error: `下载在线更新包失败（错误码 ${res.status}）` };
-      const buf = Buffer.from(await res.arrayBuffer());
+      const buf = await readResponseBytesLimited(res, MAX_OTA_DOWNLOAD_BYTES);
 
       const actualSha = crypto.createHash('sha256').update(buf).digest('hex');
-      if (manifest.webSha256 && actualSha.toLowerCase() !== manifest.webSha256.toLowerCase()) {
+      if (actualSha.toLowerCase() !== targetInfo.sha256) {
         return { ok: false, error: '更新文件完整性校验未通过，为保证安全已取消更新' };
       }
 
       const { otaDir, otaMetaFile } = userPaths();
-      const stagingDir = path.join(otaDir, `v-${manifest.webVersion}-${Date.now()}`);
-      fs.mkdirSync(stagingDir, { recursive: true });
-
-      const zip = new AdmZip(buf);
-      for (const entry of zip.getEntries()) {
-        if (entry.isDirectory) continue;
-        const target = safeJoin(stagingDir, entry.entryName);
-        if (!target) {
-          fs.rmSync(stagingDir, { recursive: true, force: true });
-          return { ok: false, error: '更新包内容异常，为保证安全已取消更新' };
-        }
-        fs.mkdirSync(path.dirname(target), { recursive: true });
-        fs.writeFileSync(target, entry.getData());
+      const stagingDir = path.resolve(otaDir, `v-${targetInfo.version}-${Date.now()}`);
+      if (!stagingDir.startsWith(path.resolve(otaDir) + path.sep)) {
+        return { ok: false, error: '更新目录路径异常，已取消更新' };
       }
+      extractZipSafe(buf, stagingDir);
 
       if (!fs.existsSync(path.join(stagingDir, 'index.html'))) {
         fs.rmSync(stagingDir, { recursive: true, force: true });
@@ -560,7 +591,7 @@ app.whenReady().then(() => {
 
       const prevMeta = readOtaMeta();
       const nextMeta = {
-        version: manifest.webVersion,
+        version: targetInfo.version,
         activeDir: stagingDir,
         previousDir: prevMeta?.activeDir || null,
         updatedAt: new Date().toISOString(),
@@ -579,7 +610,7 @@ app.whenReady().then(() => {
         }
       }
 
-      return { ok: true, version: manifest.webVersion };
+      return { ok: true, version: targetInfo.version };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
@@ -589,26 +620,39 @@ app.whenReady().then(() => {
     const winTarget = manifest?.shells?.win;
     if (!winTarget) return { ok: false, error: '清单中未包含 Windows 更新包' };
     const manifestUrl = resolveManifestUrl(cfg);
-    const exeUrl = /^https?:\/\//i.test(winTarget.url)
-      ? winTarget.url
-      : new URL(winTarget.url, manifestUrl).toString();
+    const curShell = pkgJson.version || '1.0.0';
+    let targetInfo;
+    try {
+      targetInfo = validateOtaTarget({
+        version: winTarget.version,
+        currentVersion: curShell,
+        url: winTarget.url,
+        manifestUrl,
+        sha256: winTarget.sha256,
+      });
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
     const serverBase = (cfg.serverUrl || '').trim().replace(/\/+$/, '');
-    const sameServer = serverBase && exeUrl.startsWith(serverBase);
+    const sameServer = Boolean(serverBase && isSameOrigin(targetInfo.url, serverBase));
     const auth = sameServer ? buildBasicAuth(cfg.username || '', cfg.password || '') : undefined;
     const headers = auth ? { Authorization: auth } : {};
 
     try {
-      const res = await fetch(exeUrl, { headers, signal: AbortSignal.timeout(180000) });
+      const res = await fetch(targetInfo.url, { headers, signal: AbortSignal.timeout(180000) });
       if (!res.ok) return { ok: false, error: `下载新版安装包失败（错误码 ${res.status}）` };
-      const buf = Buffer.from(await res.arrayBuffer());
+      const buf = await readResponseBytesLimited(res, MAX_SHELL_DOWNLOAD_BYTES);
       const actualSha = crypto.createHash('sha256').update(buf).digest('hex');
-      if (winTarget.sha256 && actualSha.toLowerCase() !== winTarget.sha256.toLowerCase()) {
+      if (actualSha.toLowerCase() !== targetInfo.sha256) {
         return { ok: false, error: '安装包完整性校验未通过，为保证安全已取消安装' };
       }
 
       const { updatesDir } = userPaths();
       fs.mkdirSync(updatesDir, { recursive: true });
-      const filePath = path.join(updatesDir, `cn-mysekai-tool-${winTarget.version}.exe`);
+      const filePath = path.resolve(updatesDir, `cn-mysekai-tool-${targetInfo.version}.exe`);
+      if (!filePath.startsWith(path.resolve(updatesDir) + path.sep)) {
+        return { ok: false, error: '安装包写入路径异常，已取消安装' };
+      }
       fs.writeFileSync(filePath, buf);
       await shell.openPath(filePath);
       return { ok: true, filePath };

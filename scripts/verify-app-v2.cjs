@@ -211,6 +211,7 @@ const state = { updatedResources: {
 
     // 5. Verify Sync & Update View
     await page.click('[data-nav="sync"]');
+    await page.waitForFunction(() => (document.querySelector('main')?.innerText || '').includes('服务器一键同步'));
     const syncText = await page.$eval('main', (el) => el.innerText);
     assert.match(syncText, /服务器一键同步/);
     assert.match(syncText, /应用内自更新/);

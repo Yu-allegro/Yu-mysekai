@@ -1,10 +1,30 @@
+import { lazy, Suspense } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { AppShell } from './components/AppShell';
-import { OnboardingModal } from './components/OnboardingModal';
 import { MapView } from './views/MapView';
-import { TalksView } from './views/TalksView';
-import { FixturesView } from './views/FixturesView';
-import { SyncView } from './views/SyncView';
+
+const OnboardingModal = lazy(() =>
+  import('./components/OnboardingModal').then((m) => ({ default: m.OnboardingModal })),
+);
+const TalksView = lazy(() =>
+  import('./views/TalksView').then((m) => ({ default: m.TalksView })),
+);
+const FixturesView = lazy(() =>
+  import('./views/FixturesView').then((m) => ({ default: m.FixturesView })),
+);
+const SyncView = lazy(() =>
+  import('./views/SyncView').then((m) => ({ default: m.SyncView })),
+);
+
+function ViewFallback() {
+  return (
+    <div className="h-full w-full flex items-center justify-center px-6">
+      <div className="lg-card rounded-3xl px-6 py-4 text-sm font-medium text-[var(--lg-titanium)]">
+        正在切换视图…
+      </div>
+    </div>
+  );
+}
 
 function MainContent() {
   const { navTab, loading, loadError } = useApp();
@@ -33,12 +53,34 @@ function MainContent() {
     case 'map':
       return <div key="map" className="h-full w-full lg-view-enter"><MapView /></div>;
     case 'talks':
-      return <div key="talks" className="h-full w-full lg-view-enter"><TalksView /></div>;
+      return (
+        <Suspense fallback={<ViewFallback />}>
+          <div key="talks" className="h-full w-full lg-view-enter"><TalksView /></div>
+        </Suspense>
+      );
     case 'fixtures':
-      return <div key="fixtures" className="h-full w-full lg-view-enter"><FixturesView /></div>;
+      return (
+        <Suspense fallback={<ViewFallback />}>
+          <div key="fixtures" className="h-full w-full lg-view-enter"><FixturesView /></div>
+        </Suspense>
+      );
     case 'sync':
-      return <div key="sync" className="h-full w-full lg-view-enter"><SyncView /></div>;
+      return (
+        <Suspense fallback={<ViewFallback />}>
+          <div key="sync" className="h-full w-full lg-view-enter"><SyncView /></div>
+        </Suspense>
+      );
   }
+}
+
+function LazyOnboarding() {
+  const { onboardingOpen } = useApp();
+  if (!onboardingOpen) return null;
+  return (
+    <Suspense fallback={null}>
+      <OnboardingModal />
+    </Suspense>
+  );
 }
 
 export function App() {
@@ -47,7 +89,7 @@ export function App() {
       <AppShell>
         <MainContent />
       </AppShell>
-      <OnboardingModal />
+      <LazyOnboarding />
     </AppProvider>
   );
 }

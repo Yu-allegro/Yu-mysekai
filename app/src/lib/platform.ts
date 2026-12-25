@@ -105,8 +105,23 @@ export function resolveManifestUrl(cfg: AppConfig): string {
 }
 
 export function resolveResourceUrl(manifestUrl: string, targetUrl: string): string {
-  if (/^https?:\/\//i.test(targetUrl)) return targetUrl;
-  return new URL(targetUrl, manifestUrl).toString();
+  const raw = String(targetUrl || '').trim();
+  if (!raw || /[\r\n\x00-\x1f]/.test(raw)) {
+    throw new Error('更新资源地址无效');
+  }
+  let resolved: URL;
+  try {
+    resolved = new URL(raw, manifestUrl);
+  } catch {
+    throw new Error('更新资源地址无效');
+  }
+  if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') {
+    throw new Error('更新资源地址仅支持 http 或 https 协议');
+  }
+  if (resolved.username || resolved.password) {
+    throw new Error('更新资源地址不能包含内嵌账号密码');
+  }
+  return resolved.toString();
 }
 
 export function buildBasicAuth(username: string, password: string): string | undefined {
@@ -139,17 +154,29 @@ function detectPlatform(): 'electron' | 'capacitor' | 'web' {
   return 'web';
 }
 
+function isSameOriginUrl(targetUrl: string, serverBase: string): boolean {
+  try {
+    const a = new URL(targetUrl);
+    const b = new URL(serverBase);
+    if ((a.protocol !== 'http:' && a.protocol !== 'https:') || a.username || a.password) return false;
+    return a.origin === b.origin;
+  } catch {
+    return false;
+  }
+}
+
 function serverAuthHeaders(cfg: AppConfig, targetUrl?: string): Record<string, string> {
   const base = normalizeServerUrl(cfg.serverUrl);
-  if (targetUrl && (!base || !targetUrl.startsWith(base))) return {};
+  if (targetUrl && (!base || !isSameOriginUrl(targetUrl, base))) return {};
   const auth = buildBasicAuth(cfg.username, cfg.password);
   return auth ? { Authorization: auth } : {};
 }
 
-async function fetchCapMetaText(base: string): Promise<string> {
+async function fetchCapMetaText(base: string, headers: Record<string, string>): Promise<string> {
   try {
     const res = await CapacitorHttp.get({
       url: `${base}/suite-meta.txt`,
+      headers,
       connectTimeout: 15000,
       readTimeout: 15000,
     });
@@ -358,7 +385,7 @@ export const platformAPI = {
     }
     const headers = serverAuthHeaders(cfg);
     try {
-      const metaText = kind === 'capacitor' ? await fetchCapMetaText(base) : '';
+      const metaText = kind === 'capacitor' ? await fetchCapMetaText(base, headers) : '';
       const parsed = await getJsonWithAuth<MySekaiState>(
         kind,
         `${base}/mysekai-state.json`,
@@ -374,6 +401,7 @@ export const platformAPI = {
       if (kind === 'capacitor' && cfg.harukiAutoUpload && uploadCode) {
         harukiUpload = await uploadSuiteViaCapacitor({
           base,
+          headers,
           metaText,
           fallbackUid: cfg.harukiUid,
           uploadCode,
@@ -423,9 +451,11 @@ export const platformAPI = {
       if (!uploadCode) {
         return { status: 'error', message: '请先填写 Haruki 上传码' };
       }
-      const metaText = await fetchCapMetaText(base);
+      const headers = serverAuthHeaders(cfg);
+      const metaText = await fetchCapMetaText(base, headers);
       return uploadSuiteViaCapacitor({
         base,
+        headers,
         metaText,
         fallbackUid: cfg.harukiUid,
         uploadCode,
@@ -525,6 +555,7 @@ export const platformAPI = {
 
 async function uploadSuiteViaCapacitor(opts: {
   base: string;
+  headers: Record<string, string>;
   metaText: string;
   fallbackUid?: string;
   uploadCode: string;
@@ -540,6 +571,7 @@ async function uploadSuiteViaCapacitor(opts: {
   try {
     const sRes = await CapacitorHttp.get({
       url: `${opts.base}/suite-latest.bin`,
+      headers: opts.headers,
       responseType: 'arraybuffer',
       connectTimeout: 20000,
       readTimeout: 60000,

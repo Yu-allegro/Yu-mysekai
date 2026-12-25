@@ -1,4 +1,5 @@
 import type { AppConfig } from '../types/mysekai';
+import { base64ToBytes, bytesToBase64 } from './harukiUpload';
 
 export interface ImportedServerConfig {
   serverUrl?: string;
@@ -14,6 +15,26 @@ const TOKEN_PREFIX = 'mysekai-cfg:';
 
 class ConfigImportError extends Error {}
 
+export function validateHttpUrl(raw: string, label = '服务器地址'): string {
+  const trimmed = raw.trim();
+  if (/[\r\n\x00-\x1f]/.test(trimmed)) {
+    throw new ConfigImportError(`${label}包含非法控制字符`);
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new ConfigImportError(`${label}格式无效，请使用 http:// 或 https:// 开头的地址`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new ConfigImportError(`${label}仅支持 http:// 或 https:// 协议`);
+  }
+  if (parsed.username || parsed.password) {
+    throw new ConfigImportError(`${label}不能包含内嵌账号密码，请在下方表单单独填写`);
+  }
+  return trimmed;
+}
+
 /**
  * Safely extract HTTP sync credentials from either:
  * 1) server.json (`assets_http.{base, user, password}` ONLY, never SSH fields), or
@@ -27,7 +48,8 @@ export function parseServerJsonObject(obj: unknown): ImportedServerConfig {
 
   if (rec.assets_http && typeof rec.assets_http === 'object' && !Array.isArray(rec.assets_http)) {
     const ah = rec.assets_http as Record<string, unknown>;
-    const base = typeof ah.base === 'string' ? ah.base.trim().replace(/\/+$/, '') : '';
+    const rawBase = typeof ah.base === 'string' ? ah.base.trim().replace(/\/+$/, '') : '';
+    const base = rawBase ? validateHttpUrl(rawBase, '服务器地址').replace(/\/+$/, '') : '';
     const user = typeof ah.user === 'string' ? ah.user.trim() : '';
     const pwd = typeof ah.password === 'string' ? ah.password : '';
     if (!base && !user && !pwd) {
@@ -48,12 +70,12 @@ export function parseServerJsonObject(obj: unknown): ImportedServerConfig {
   if (typeof rec.serverUrl === 'string' || typeof rec.username === 'string') {
     const out: ImportedServerConfig = {};
     if (typeof rec.serverUrl === 'string' && rec.serverUrl.trim()) {
-      out.serverUrl = rec.serverUrl.trim().replace(/\/+$/, '');
+      out.serverUrl = validateHttpUrl(rec.serverUrl, '服务器地址').replace(/\/+$/, '');
     }
     if (typeof rec.username === 'string') out.username = rec.username.trim();
     if (typeof rec.password === 'string') out.password = rec.password;
     if (typeof rec.updateManifestUrl === 'string' && rec.updateManifestUrl.trim()) {
-      out.updateManifestUrl = rec.updateManifestUrl.trim();
+      out.updateManifestUrl = validateHttpUrl(rec.updateManifestUrl, '更新源地址');
     }
     if (typeof rec.harukiUid === 'string' && rec.harukiUid.trim()) {
       out.harukiUid = rec.harukiUid.trim();
@@ -71,19 +93,6 @@ export function parseServerJsonObject(obj: unknown): ImportedServerConfig {
   }
 
   throw new ConfigImportError('无法识别该配置文件，请确认选择的是同步配置文件或连接口令');
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin);
-}
-
-function base64ToBytes(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
 }
 
 export function mergeImportedConfig(
@@ -120,8 +129,8 @@ export function encodeConfigToken(
     password: cfg.password || '',
     ...(cfg.updateManifestUrl?.trim() ? { updateManifestUrl: cfg.updateManifestUrl.trim() } : {}),
     ...(cfg.harukiUid?.trim() ? { harukiUid: cfg.harukiUid.trim() } : {}),
-    ...(typeof cfg.harukiAutoUpload === 'boolean' && cfg.harukiAutoUpload
-      ? { harukiAutoUpload: true }
+    ...(typeof cfg.harukiAutoUpload === 'boolean'
+      ? { harukiAutoUpload: cfg.harukiAutoUpload }
       : {}),
     ...(cfg.harukiUploadCode?.trim() ? { harukiUploadCode: cfg.harukiUploadCode.trim() } : {}),
   };

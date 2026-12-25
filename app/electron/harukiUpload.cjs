@@ -143,6 +143,12 @@ async function defaultPostChunk({ url, headers, body }) {
   };
 }
 
+function toBeijingIsoString(date = new Date()) {
+  const bjt = new Date(date.getTime() + 8 * 3600 * 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${bjt.getUTCFullYear()}-${pad(bjt.getUTCMonth() + 1)}-${pad(bjt.getUTCDate())}T${pad(bjt.getUTCHours())}:${pad(bjt.getUTCMinutes())}:${pad(bjt.getUTCSeconds())}+08:00`;
+}
+
 async function uploadSuiteToHaruki({
   bytes,
   uid,
@@ -157,6 +163,9 @@ async function uploadSuiteToHaruki({
   const code = String(uploadCode || '').trim();
   if (!code) {
     return { status: 'error', message: '请先填写 Haruki 上传码' };
+  }
+  if (/[\r\n\x00-\x1f]/.test(code)) {
+    return { status: 'error', message: 'Haruki 上传码包含非法换行或控制字符，请重新复制' };
   }
   const cleanUid = String(uid || '').trim();
   if (!/^\d+$/.test(cleanUid)) {
@@ -242,7 +251,7 @@ async function uploadSuiteToHaruki({
     }
 
     if (isFinal) {
-      const uploadedAt = new Date().toISOString();
+      const uploadedAt = toBeijingIsoString();
       writeUploadState(stateFile, { sha256, uid: cleanUid, uploadedAt });
       return {
         status: interpreted.status,

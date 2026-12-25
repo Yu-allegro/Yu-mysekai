@@ -216,7 +216,8 @@ const MATERIAL_COLORS: Record<string, string> = {
 };
 
 export function colorForMaterial(m: MasterMaterial | null): string {
-  return (m?.mysekaiMaterialType && MATERIAL_COLORS[m.mysekaiMaterialType]) || '#87c8e8';
+  const t = m?.mysekaiMaterialType;
+  return (t && Object.prototype.hasOwnProperty.call(MATERIAL_COLORS, t) && MATERIAL_COLORS[t]) || '#87c8e8';
 }
 
 export interface SiteSummary {
@@ -261,15 +262,17 @@ function buildBaseSiteData(
   siteId: HarvestSiteId,
 ): BaseSiteData {
   const map = getMapForSite(mysekai, siteId);
-  const fixtures = map?.userMysekaiSiteHarvestFixtures || [];
-  const drops: HarvestDropNode[] = map?.userMysekaiSiteHarvestResourceDrops || [];
-  const typeCounts: Record<string, number> = {};
+  const fixtures = Array.isArray(map?.userMysekaiSiteHarvestFixtures) ? map.userMysekaiSiteHarvestFixtures : [];
+  const drops: HarvestDropNode[] = Array.isArray(map?.userMysekaiSiteHarvestResourceDrops)
+    ? map.userMysekaiSiteHarvestResourceDrops
+    : [];
+  const typeCounts: Record<string, number> = Object.create(null);
   for (let i = 0; i < fixtures.length; i++) {
     const t = getFixtureType(master, fixtures[i]);
     typeCounts[t] = (typeCounts[t] || 0) + 1;
   }
 
-  const materialCounts: Record<string, number> = {};
+  const materialCounts: Record<string, number> = Object.create(null);
   const uniquePointKeys = new Set<string>();
   const dropPointsByKey = new Map<string, DropPointAgg[]>();
   const pointAggByKeyAndPos = new Map<string, Map<string, DropPointAgg>>();
@@ -280,7 +283,9 @@ function buildBaseSiteData(
     const posKey = `${d.positionX},${d.positionZ}`;
     const quantity = dropQuantity(d);
     uniquePointKeys.add(posKey);
-    materialCounts[k] = (materialCounts[k] || 0) + quantity;
+    if (quantity > 0) {
+      materialCounts[k] = (materialCounts[k] || 0) + quantity;
+    }
 
     let posMap = pointAggByKeyAndPos.get(k);
     if (!posMap) {
@@ -313,7 +318,7 @@ function buildBaseSiteData(
   return {
     dropsCount: drops.length,
     fixturesCount: fixtures.length,
-    uniqueResources: Object.keys(materialCounts).length,
+    uniqueResources: dropPointsByKey.size,
     uniquePoints: uniquePointKeys.size,
     typeCounts,
     materialCounts,
@@ -354,9 +359,10 @@ export function summarizeSite(
   const selectedPoints = new Map<string, Set<string>>();
   const highDropsByPos: SiteSummary['highDropsByPos'] = {};
   const firstOrderByPos = new Map<string, number>();
+  const uniqueSelectedKeys = Array.from(new Set(selectedKeys));
 
-  for (let i = 0; i < selectedKeys.length; i++) {
-    const key = selectedKeys[i];
+  for (let i = 0; i < uniqueSelectedKeys.length; i++) {
+    const key = uniqueSelectedKeys[i];
     const ptsSet = new Set<string>();
     selectedPoints.set(key, ptsSet);
     const aggs = base.dropPointsByKey.get(key);
@@ -384,10 +390,10 @@ export function summarizeSite(
     fixturesCount: base.fixturesCount,
     uniqueResources: base.uniqueResources,
     uniquePoints: base.uniquePoints,
-    typeCounts: base.typeCounts,
-    materialCounts: base.materialCounts,
-    presentMaterials: base.presentMaterials,
-    materialByKey: idx.materialByKey,
+    typeCounts: Object.assign(Object.create(null), base.typeCounts),
+    materialCounts: Object.assign(Object.create(null), base.materialCounts),
+    presentMaterials: base.presentMaterials.slice(),
+    materialByKey: new Map(idx.materialByKey),
     selectedPoints,
     highDropsByPos,
   };
