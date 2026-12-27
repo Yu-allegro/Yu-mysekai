@@ -11,6 +11,7 @@ import {
   StatusPill,
   SwitchPill,
 } from '../components/ui';
+import { GateMaterialPlan } from '../components/GateMaterialPlan';
 import { useApp } from '../context/AppContext';
 import { assetUrl } from '../lib/platform';
 import {
@@ -85,11 +86,16 @@ function MaterialRow({
 }
 
 export function FixturesView() {
-  const { progress, catalog, seedId } = useApp();
+  const { progress, catalog, seedId, showGatePlan } = useApp();
   const isNarrow = useIsNarrow();
   const activeSeed = findThemeSeed(seedId);
 
-  const [subTab, setSubTab] = useState<FixtureSubTab>('catalog');
+  const [subTab, selectTab] = useState<FixtureSubTab>(showGatePlan ? 'gates' : 'catalog');
+  const [openOnEntry, setOpenOnEntry] = useState(showGatePlan);
+  const setSubTab = (tab: FixtureSubTab) => {
+    setOpenOnEntry(false);
+    selectTab(tab);
+  };
   const [statusFilter, setStatusFilter] = useState<'all' | FixtureOwnershipStatus>('all');
   const [mainGenreId, setMainGenreId] = useState<string>('all');
   const [subGenreId, setSubGenreId] = useState<string>('all');
@@ -201,7 +207,7 @@ export function FixturesView() {
         : ['烤森大门升级检查', `共 ${gateUpgrade.gates.length} 座大门`];
 
   return (
-    <div className="h-full overflow-y-auto px-4 sm:px-6 safe-scroll-view">
+    <div data-fixture-scroll className="h-full overflow-y-auto px-4 sm:px-6 safe-scroll-view">
       <div className="max-w-7xl mx-auto space-y-5">
         <ProgressHeroCard
           label="蓝图持有率"
@@ -232,14 +238,18 @@ export function FixturesView() {
             />
             <KpiTile
               label="大门升级"
-              badge={gateUpgrade.upgradableCount > 0 ? '可立即升级' : null}
+              badge={gateUpgrade.plan.status !== 'incomplete' && gateUpgrade.upgradableCount > 0 ? '可立即升级' : null}
               value={
-                gateUpgrade.hasUserGateState
+                gateUpgrade.plan.status === 'maxed' ? '全部满级'
+                  : gateUpgrade.plan.status === 'incomplete' ? '—'
+                  : gateUpgrade.hasUserGateState
                   ? `${gateUpgrade.upgradableCount} / ${gateUpgrade.gates.length}`
                   : '—'
               }
               hint={
-                !gateUpgrade.hasUserGateState || !gateUpgrade.hasMaterialInventory
+                gateUpgrade.plan.status === 'maxed' ? '所有大门已升至最高级'
+                  : gateUpgrade.plan.status === 'incomplete' ? '点此查看缺少的资料'
+                  : !gateUpgrade.hasUserGateState || !gateUpgrade.hasMaterialInventory
                   ? '同步大门与材料后自动检查'
                   : gateUpgrade.upgradableCount > 0
                     ? '点此查看可升级大门与材料'
@@ -535,11 +545,8 @@ export function FixturesView() {
 
         {subTab === 'gates' && (
           <div className="space-y-4">
-            {!gateUpgrade.hasUserGateState || !gateUpgrade.hasMaterialInventory ? (
-              <div className="lg-card rounded-3xl p-5 text-xs text-[var(--lg-titanium)] leading-relaxed">
-                当前尚未同步完整的大门等级与材料库存数据。请先在「同步与更新」页同步最新数据，即可自动检测 5 座烤森大门的升级材料满足情况。
-              </div>
-            ) : gateUpgrade.upgradableCount > 0 ? (
+            <GateMaterialPlan plan={gateUpgrade.plan} initialOpen={openOnEntry} />
+            {gateUpgrade.upgradableCount > 0 && (
               <div className="lg-card rounded-3xl p-4 sm:p-5 bg-[var(--lg-jade-wash)]/55 flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-0.5">
                   <div className="text-sm font-semibold text-[var(--lg-jade)] flex items-center gap-1.5">
@@ -553,10 +560,7 @@ export function FixturesView() {
                       .join(' · ')}
                   </div>
                 </div>
-              </div>
-            ) : (
-              <div className="lg-card rounded-3xl p-4 sm:p-5 text-xs text-[var(--lg-titanium)]">
-                当前 5 座大门均暂未满足下一级所需全部材料，下方已为您列出每座大门的材料进度与具体缺口。
+                <p className="text-xs">各扇门单独核算，升级后共享库存会减少。</p>
               </div>
             )}
 
@@ -585,7 +589,9 @@ export function FixturesView() {
                         <span>{gate.unitName}</span>
                         <span>·</span>
                         <span>
-                          {gate.isMaxLevel
+                          {gate.currentLevel == null ? '等级未同步'
+                            : !gate.maxLevel || gate.currentLevel > gate.maxLevel ? '等级资料不全'
+                            : gate.isMaxLevel
                             ? `已满级 Lv.${gate.currentLevel}`
                             : `Lv.${gate.currentLevel} → Lv.${gate.nextLevel}（上限 Lv.${gate.maxLevel}）`}
                         </span>
@@ -601,7 +607,7 @@ export function FixturesView() {
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${
-                          gate.isMaxLevel
+                          gate.isMaxLevel || gateUpgrade.plan.status === 'unsynced'
                             ? 'bg-[var(--lg-tile)] text-[var(--lg-titanium)]'
                             : gate.canUpgrade
                               ? 'bg-[var(--lg-jade-wash)] text-[var(--lg-jade)]'
@@ -610,6 +616,8 @@ export function FixturesView() {
                       >
                         {gate.isMaxLevel
                           ? '已满级'
+                          : gateUpgrade.plan.status === 'unsynced' ? '未同步'
+                          : !gate.materials.length || !gateUpgrade.hasMaterialInventory ? '资料不全'
                           : gate.canUpgrade
                             ? '可立即升级'
                             : `缺 ${gate.missingKindCount} 项材料`}
@@ -622,7 +630,7 @@ export function FixturesView() {
                     </div>
                   </div>
 
-                  <div>
+                  {!gate.isMaxLevel && gate.materials.length > 0 && gateUpgrade.hasMaterialInventory && <div>
                     <div className="flex items-center justify-between text-[11px] text-[var(--lg-titanium)] mb-1 tabular-nums">
                       <span>下一级材料齐备度</span>
                       <span className="font-semibold text-[var(--lg-ink)]">{gate.readinessPct}%</span>
@@ -637,7 +645,7 @@ export function FixturesView() {
                         style={{ width: `${Math.min(100, gate.readinessPct)}%` }}
                       />
                     </div>
-                  </div>
+                  </div>}
 
                   {!gate.isMaxLevel && gate.materials.length > 0 && (
                     <div className="space-y-1.5">

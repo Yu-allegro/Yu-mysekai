@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 
 export type SwitchProps = {
+  id?: string
   checked?: boolean
   onChange?: (checked: boolean) => void
   label?: string
@@ -20,6 +21,7 @@ const dims = {
 }
 
 export function Switch({
+  id: controlId,
   checked = false,
   onChange,
   label = 'Notifications',
@@ -31,7 +33,8 @@ export function Switch({
   disabled = false,
   name,
 }: SwitchProps) {
-  const id = useId()
+  const generatedId = useId()
+  const id = controlId ?? generatedId
   const [inner, setInner] = useState(checked)
   const on = onChange ? checked : inner
   const d = dims[size]
@@ -62,10 +65,11 @@ export function Switch({
       {name && <input type="hidden" name={name} value={on ? 'on' : ''} />}
       <span
         aria-hidden="true"
-        className="pointer-events-none block rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.9)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        className="pointer-events-none block rounded-full shadow-[0_1px_3px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.45)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
         style={{
           width: d.knobW,
           height: d.knobH,
+          backgroundColor: on && !color ? 'var(--lg-on-accent, #ffffff)' : '#ffffff',
           transform: `translateX(${d.pad + (on ? travel : 0)}px)`,
         }}
       />

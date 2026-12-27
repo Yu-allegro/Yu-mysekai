@@ -179,6 +179,15 @@ function resolveManifestUrl(cfg) {
   return base ? `${base}/app-updates/manifest.json` : '';
 }
 
+function isPlainObject(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function isValidCachedState(v) {
+  if (!isPlainObject(v)) return false;
+  return v.updatedResources === undefined || isPlainObject(v.updatedResources);
+}
+
 function pruneBackups(dataDir) {
   try {
     const baks = fs
@@ -319,7 +328,8 @@ app.whenReady().then(() => {
     const { stateFile } = userPaths();
     if (fs.existsSync(stateFile)) {
       try {
-        return JSON.parse(fs.readFileSync(stateFile, 'utf-8'));
+        const parsed = JSON.parse(fs.readFileSync(stateFile, 'utf-8'));
+        return isValidCachedState(parsed) ? parsed : null;
       } catch {
         return null;
       }
@@ -328,7 +338,8 @@ app.whenReady().then(() => {
       const devState = path.resolve(appRoot, '..', 'data', 'mysekai-state.json');
       if (fs.existsSync(devState)) {
         try {
-          return JSON.parse(fs.readFileSync(devState, 'utf-8'));
+          const parsed = JSON.parse(fs.readFileSync(devState, 'utf-8'));
+          return isValidCachedState(parsed) ? parsed : null;
         } catch {
           return null;
         }
@@ -337,7 +348,11 @@ app.whenReady().then(() => {
     return null;
   });
 
+  // Imports and newer pulls supersede pending downloads before they can replace the raw cache.
+  let stateRevision = 0;
   ipcMain.handle('state:save', (_ev, stateObj) => {
+    if (!isPlainObject(stateObj)) return { ok: false, error: '无效的游戏数据' };
+    ++stateRevision;
     const { dataDir, stateFile } = userPaths();
     fs.mkdirSync(dataDir, { recursive: true });
     if (fs.existsSync(stateFile)) {
@@ -355,6 +370,7 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('sync:pull', async (_ev, cfg) => {
+    const request = ++stateRevision;
     const base = (cfg.serverUrl || '').trim().replace(/\/+$/, '');
     if (!base) {
       return { ok: false, error: '请先填写同步服务器地址，或读取同步配置文件' };
@@ -392,7 +408,11 @@ app.whenReady().then(() => {
         return { ok: false, error: `同步服务器响应异常（错误码 ${res.status}），请确认服务器运行正常后重试` };
       }
       const text = await res.text();
+      if (request !== stateRevision) return { ok: false, error: '已切换数据，本次同步结果已忽略' };
       const parsed = JSON.parse(text);
+      if (!parsed?.updatedResources || typeof parsed.updatedResources !== 'object' || Array.isArray(parsed.updatedResources)) {
+        return { ok: false, error: '同步结果中缺少游戏数据，已保留上次存档' };
+      }
       const { dataDir, stateFile, harukiStateFile, archivesDir } = userPaths();
       fs.mkdirSync(dataDir, { recursive: true });
       if (fs.existsSync(stateFile)) {

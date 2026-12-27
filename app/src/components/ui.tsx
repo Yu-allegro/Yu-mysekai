@@ -71,19 +71,18 @@ export function ProgressHeroCard({
 export function SwitchPill({
   checked,
   onChange,
-  color,
   label,
   className = 'h-12 px-3.5 bg-[var(--lg-surface)] border border-[var(--lg-hair)]',
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
-  color: string;
+  color?: string;
   label: string;
   className?: string;
 }) {
   return (
     <div className={`inline-flex items-center rounded-full shrink-0 ${className}`}>
-      <Switch size="sm" color={color} checked={checked} onChange={onChange} label={label} />
+      <Switch size="sm" checked={checked} onChange={onChange} label={label} />
     </div>
   );
 }

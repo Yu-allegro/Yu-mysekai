@@ -171,8 +171,12 @@ function buildMasterMapIndex(master: MasterData | null): MasterMapIndex {
 
 const EMPTY_MASTER_INDEX = buildMasterMapIndex(null);
 
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
 function getMasterMapIndex(master: MasterData | null): MasterMapIndex {
-  if (!master) return EMPTY_MASTER_INDEX;
+  if (!isPlainObject(master)) return EMPTY_MASTER_INDEX;
   let idx = masterIndexCache.get(master);
   if (!idx) {
     idx = buildMasterMapIndex(master);
@@ -195,9 +199,11 @@ export function getSiteLayout(master: MasterData | null, levelId: number | null)
 }
 
 export function getMapForSite(mysekai: MySekaiState | null, siteId: number): HarvestMapSite | null {
-  const maps = mysekai?.updatedResources?.userMysekaiHarvestMaps;
+  if (!isPlainObject(mysekai)) return null;
+  const src = isPlainObject(mysekai.updatedResources) ? mysekai.updatedResources : mysekai;
+  const maps = src.userMysekaiHarvestMaps;
   if (!Array.isArray(maps)) return null;
-  return maps.find((x) => x.mysekaiSiteId === siteId) || null;
+  return maps.find((x) => x?.mysekaiSiteId === siteId) || null;
 }
 
 export function getFixtureType(master: MasterData | null, f: HarvestFixtureNode): string {
@@ -221,6 +227,8 @@ export function colorForMaterial(m: MasterMaterial | null): string {
 }
 
 export interface SiteSummary {
+  fixtures: HarvestFixtureNode[];
+  dropsByPos: Map<string, HarvestDropNode[]>;
   dropsCount: number;
   fixturesCount: number;
   uniqueResources: number;
@@ -242,18 +250,16 @@ interface DropPointAgg {
   firstOrder: number;
 }
 
-interface BaseSiteData {
-  dropsCount: number;
-  fixturesCount: number;
-  uniqueResources: number;
-  uniquePoints: number;
-  typeCounts: Record<string, number>;
-  materialCounts: Record<string, number>;
-  presentMaterials: Array<KeyedMaterial & { totalQuantity: number }>;
+interface BaseSiteData extends Omit<SiteSummary, 'materialByKey' | 'selectedPoints' | 'highDropsByPos'> {
   dropPointsByKey: Map<string, DropPointAgg[]>;
 }
 
 const baseSiteCache = new WeakMap<MySekaiState, WeakMap<MasterMapIndex, Map<HarvestSiteId, BaseSiteData>>>();
+
+function isDepleted(fixture?: HarvestFixtureNode): boolean {
+  const status = fixture?.userMysekaiSiteHarvestFixtureStatus;
+  return status === 'harvested' || status === 'destroyed';
+}
 
 function buildBaseSiteData(
   master: MasterData | null,
@@ -267,25 +273,38 @@ function buildBaseSiteData(
     ? map.userMysekaiSiteHarvestResourceDrops
     : [];
   const typeCounts: Record<string, number> = Object.create(null);
-  for (let i = 0; i < fixtures.length; i++) {
-    const t = getFixtureType(master, fixtures[i]);
+  const fixtureByPos = new Map<string, HarvestFixtureNode>();
+  for (const f of fixtures) {
+    if (!Number.isFinite(f?.positionX) || !Number.isFinite(f.positionZ)) continue;
+    const t = getFixtureType(master, f);
     typeCounts[t] = (typeCounts[t] || 0) + 1;
+    const posKey = `${f.positionX},${f.positionZ}`;
+    const previous = fixtureByPos.get(posKey);
+    if (!previous || (isDepleted(previous) && !isDepleted(f))) fixtureByPos.set(posKey, f);
   }
 
   const materialCounts: Record<string, number> = Object.create(null);
   const uniquePointKeys = new Set<string>();
+  const resourceKeys = new Set<string>();
+  const dropsByPos = new Map<string, HarvestDropNode[]>();
   const dropPointsByKey = new Map<string, DropPointAgg[]>();
   const pointAggByKeyAndPos = new Map<string, Map<string, DropPointAgg>>();
 
   for (let i = 0; i < drops.length; i++) {
     const d = drops[i];
+    if (!Number.isFinite(d?.positionX) || !Number.isFinite(d.positionZ) || !Number.isFinite(d.resourceId)) continue;
     const k = resourceKey(d);
     const posKey = `${d.positionX},${d.positionZ}`;
     const quantity = dropQuantity(d);
+    // Overview counts include zero-quantity records. Standalone drops have no fixture.
     uniquePointKeys.add(posKey);
-    if (quantity > 0) {
-      materialCounts[k] = (materialCounts[k] || 0) + quantity;
-    }
+    resourceKeys.add(k);
+    if (d.quantity !== undefined && (!Number.isSafeInteger(d.quantity) || d.quantity < 0)) continue;
+    if (!quantity || quantity > Number.MAX_SAFE_INTEGER || isDepleted(fixtureByPos.get(posKey))) continue;
+    materialCounts[k] = (materialCounts[k] || 0) + quantity;
+    let details = dropsByPos.get(posKey);
+    if (!details) dropsByPos.set(posKey, (details = []));
+    details.push(d);
 
     let posMap = pointAggByKeyAndPos.get(k);
     if (!posMap) {
@@ -316,9 +335,11 @@ function buildBaseSiteData(
   }
 
   return {
+    fixtures: [...fixtureByPos.values()],
+    dropsByPos,
     dropsCount: drops.length,
     fixturesCount: fixtures.length,
-    uniqueResources: dropPointsByKey.size,
+    uniqueResources: resourceKeys.size,
     uniquePoints: uniquePointKeys.size,
     typeCounts,
     materialCounts,
@@ -336,7 +357,7 @@ export function summarizeSite(
   const idx = getMasterMapIndex(master);
   let base: BaseSiteData | undefined;
 
-  if (mysekai) {
+  if (isPlainObject(mysekai)) {
     let byMaster = baseSiteCache.get(mysekai);
     if (!byMaster) {
       byMaster = new WeakMap();
@@ -386,6 +407,8 @@ export function summarizeSite(
   }
 
   return {
+    fixtures: base.fixtures.slice(),
+    dropsByPos: new Map([...base.dropsByPos].map(([pos, drops]) => [pos, drops.slice()])),
     dropsCount: base.dropsCount,
     fixturesCount: base.fixturesCount,
     uniqueResources: base.uniqueResources,

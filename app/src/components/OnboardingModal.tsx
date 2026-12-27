@@ -104,8 +104,12 @@ export function OnboardingModal() {
       const parsed = JSON.parse(await file.text()) as Record<string, unknown>;
       importJsonState(parsed, true);
       setImportNotice(`已成功导入 ${file.name} 并保存在本机`);
-    } catch {
-      setImportNotice('无法读取该文件，请确认选择的是有效的游戏数据文件（.json）');
+    } catch (err) {
+      setImportNotice(
+        err instanceof Error && err.message.includes('不包含有效')
+          ? err.message
+          : '无法读取该文件，请确认选择的是有效的游戏数据文件（.json）',
+      );
     } finally {
       e.target.value = '';
     }

@@ -26,6 +26,8 @@ export interface MasterMaterial {
   id: number;
   name: string;
   mysekaiMaterialType?: string;
+  mysekaiMaterialRarityType?: string;
+  mysekaiSiteIds?: number[];
   iconAssetbundleName?: string;
   resourceType?: string;
 }
@@ -87,6 +89,7 @@ export interface MasterVersions {
 }
 
 export interface MasterData {
+  mysekaiSites?: { id: number; mysekaiSiteCategory: string }[];
   mysekaiSiteLevels?: MasterSiteLevel[];
   mysekaiSiteLayouts?: MasterSiteLayout[];
   mysekaiSiteHarvestFixtures?: MasterHarvestFixture[];

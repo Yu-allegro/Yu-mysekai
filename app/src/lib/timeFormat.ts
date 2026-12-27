@@ -37,14 +37,16 @@ export function resolveStateDate(
   state: MySekaiState | null | undefined,
   nowMs = Date.now(),
 ): Date | null {
-  const gameNow = state?.updatedResources?.now;
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return null;
+  const ur = state.updatedResources;
+  const gameNow = ur && typeof ur === 'object' && !Array.isArray(ur) ? ur.now : undefined;
   if (typeof gameNow === 'number' && Number.isFinite(gameNow) && gameNow > 1_000_000_000_000) {
     const d = new Date(gameNow);
     if (!Number.isNaN(d.getTime())) return d;
   }
 
-  const raw = state?.updatedAt;
-  if (!raw) return null;
+  const raw = state.updatedAt;
+  if (typeof raw !== 'string' || !raw) return null;
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return null;
 
@@ -61,7 +63,9 @@ export function formatStateTimeShort(
 ): string {
   const d = resolveStateDate(state, nowMs);
   if (!d) {
-    return state?.updatedAt ? state.updatedAt.slice(0, 16) : '未同步';
+    return state && typeof state === 'object' && !Array.isArray(state) && typeof state.updatedAt === 'string' && state.updatedAt
+      ? state.updatedAt.slice(0, 16)
+      : '未同步';
   }
   const p = getBeijingParts(d);
   return `${p.mm}-${p.dd} ${p.hh}:${p.mi}`;
@@ -73,7 +77,9 @@ export function formatStateTimeFull(
 ): string {
   const d = resolveStateDate(state, nowMs);
   if (!d) {
-    return state?.updatedAt || '';
+    return state && typeof state === 'object' && !Array.isArray(state) && typeof state.updatedAt === 'string'
+      ? state.updatedAt
+      : '';
   }
   const p = getBeijingParts(d);
   return `${p.yyyy}-${p.mm}-${p.dd} ${p.hh}:${p.mi}:${p.ss}`;

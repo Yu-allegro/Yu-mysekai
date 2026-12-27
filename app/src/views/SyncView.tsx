@@ -38,6 +38,7 @@ export function SyncView() {
     mysekai,
     seedId,
     lastSyncResult,
+    syncing,
     triggerSync,
     importJsonState,
   } = useApp();
@@ -92,6 +93,7 @@ export function SyncView() {
     await saveConfig(form);
     const res = await triggerSync(form);
     if (!res.ok) {
+      if (res.error === '已切换数据，本次同步结果已忽略') return;
       throw new Error(res.error || '同步失败');
     }
   };
@@ -162,8 +164,12 @@ export function SyncView() {
       setImportMsg(
         `已导入 ${file.name}（${persistImport ? '已保存，下次打开仍保留' : '仅本次查看，关闭后不保存'}）`,
       );
-    } catch {
-      setImportMsg('无法读取该文件，请确认选择的是有效的游戏数据文件（.json）');
+    } catch (err) {
+      setImportMsg(
+        err instanceof Error && err.message.includes('不包含有效')
+          ? err.message
+          : '无法读取该文件，请确认选择的是有效的游戏数据文件（.json）',
+      );
     } finally {
       e.target.value = '';
     }
@@ -375,6 +381,7 @@ export function SyncView() {
                   size="md"
                   material="tinted"
                   icon={<RefreshCw />}
+                  disabled={syncing}
                   pendingLabel="同步中…"
                   successLabel="已同步"
                   errorLabel="失败，重试"

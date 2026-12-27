@@ -1,3 +1,4 @@
+import { buildGatePlan, validRecipe, type GatePlan } from './gatePlan';
 import type {
   CatalogData,
   CatalogFixture,
@@ -170,7 +171,7 @@ export interface GateUpgradeItem {
   unit: string;
   unitName: string;
   gateName: string;
-  currentLevel: number;
+  currentLevel: number | null;
   maxLevel: number;
   nextLevel: number | null;
   isMaxLevel: boolean;
@@ -186,6 +187,7 @@ export interface GateUpgradeItem {
 }
 
 export interface GateUpgradeSummary {
+  plan: GatePlan;
   hasUserGateState: boolean;
   hasMaterialInventory: boolean;
   upgradableCount: number;
@@ -283,9 +285,13 @@ function bumpTalkStat(
   else stat.locked++;
 }
 
-function unwrapResources(state: MySekaiState | null): MySekaiResources {
-  if (!state) return {};
-  return (state.updatedResources || state) as MySekaiResources;
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+export function unwrapResources(state: MySekaiState | null | undefined): MySekaiResources {
+  if (!isPlainObject(state)) return {};
+  return (isPlainObject(state.updatedResources) ? state.updatedResources : state) as MySekaiResources;
 }
 
 export function extractStateSets(state: MySekaiState | null) {
@@ -369,7 +375,7 @@ export function resolveFixtureStatus(
   return 'missing';
 }
 
-interface MasterIndex {
+export interface MasterIndex {
   materialMetaById: Map<number, MasterMaterial>;
   costsByBlueprintId: Map<number, NonNullable<MasterData['mysekaiBlueprintMysekaiMaterialCosts']>>;
   sortedGates: MasterGate[];
@@ -398,6 +404,7 @@ function buildMasterIndex(master: MasterData | null | undefined): MasterIndex {
   const maxLevelByGateId = new Map<number, number>();
   const levelRowByGateAndLevel = new Map<number, Map<number, MasterGateLevel>>();
   for (const lv of master?.mysekaiGateLevels || []) {
+    if (!Number.isSafeInteger(lv?.level) || lv.level <= 0) continue;
     const prevMax = maxLevelByGateId.get(lv.mysekaiGateId) || 0;
     if (lv.level > prevMax) maxLevelByGateId.set(lv.mysekaiGateId, lv.level);
     let byLevel = levelRowByGateAndLevel.get(lv.mysekaiGateId);
@@ -433,7 +440,7 @@ function buildMasterIndex(master: MasterData | null | undefined): MasterIndex {
 const EMPTY_MASTER_INDEX = buildMasterIndex(null);
 
 function getMasterIndex(master: MasterData | null | undefined): MasterIndex {
-  if (!master) return EMPTY_MASTER_INDEX;
+  if (!isPlainObject(master)) return EMPTY_MASTER_INDEX;
   let idx = masterIndexCache.get(master);
   if (!idx) {
     idx = buildMasterIndex(master);
@@ -477,24 +484,37 @@ export function computeGateUpgradeSummary(
   preExtracted?: { hasMaterialInventory: boolean; materialQtyById: Map<number, number> },
 ): GateUpgradeSummary {
   const src = unwrapResources(state);
-  const { hasMaterialInventory, materialQtyById } = preExtracted ?? extractStateSets(state);
+  const inventory = preExtracted ?? extractStateSets(state);
+  const { materialQtyById } = inventory;
+  const hasMaterialInventory = inventory.hasMaterialInventory && Array.isArray(src.userMysekaiMaterials) && src.userMysekaiMaterials.every(
+    m => isPlainObject(m) && Number.isSafeInteger(m.mysekaiMaterialId ?? m.id) &&
+      typeof m.quantity === 'number' && Number.isSafeInteger(m.quantity) && m.quantity >= 0,
+  );
   const mIdx = getMasterIndex(master);
   const userGates = Array.isArray(src.userMysekaiGates) ? src.userMysekaiGates : [];
   const hasUserGateState = userGates.length > 0;
-  const userGateById = new Map(userGates.map((g) => [g.mysekaiGateId, g]));
+  const userGateById = new Map<number, (typeof userGates)[number]>();
+  const duplicateGateIds = new Set<number>();
+  for (const g of userGates) {
+    if (!isPlainObject(g) || !Number.isSafeInteger(g.mysekaiGateId)) continue;
+    const id = g.mysekaiGateId as number;
+    if (userGateById.has(id)) duplicateGateIds.add(id);
+    else userGateById.set(id, g as (typeof userGates)[number]);
+  }
 
   let upgradableCount = 0;
   const gates: GateUpgradeItem[] = mIdx.sortedGates.map((gate) => {
-    const userGate = userGateById.get(gate.id);
-    const currentLevel = userGate?.mysekaiGateLevel ?? 0;
+    const userGate = duplicateGateIds.has(gate.id) ? undefined : userGateById.get(gate.id);
+    const level = userGate?.mysekaiGateLevel;
+    const currentLevel = level != null && Number.isSafeInteger(level) && level >= 0 ? level : null;
     const maxLevel = mIdx.maxLevelByGateId.get(gate.id) || 0;
-    const isMaxLevel = maxLevel > 0 && currentLevel >= maxLevel;
-    const nextLevel = !isMaxLevel && maxLevel > 0 ? currentLevel + 1 : null;
+    const isMaxLevel = maxLevel > 0 && currentLevel === maxLevel;
+    const nextLevel = currentLevel != null && currentLevel < maxLevel ? currentLevel + 1 : null;
     const levelMap = mIdx.levelRowByGateAndLevel.get(gate.id);
     const nextLevelRow = nextLevel != null ? levelMap?.get(nextLevel) : undefined;
     const rawMats = nextLevelRow ? mIdx.matGroupById.get(nextLevelRow.mysekaiGateMaterialGroupId) || [] : [];
 
-    const materials = buildMaterialChecks(rawMats, mIdx.materialMetaById, materialQtyById);
+    const materials = validRecipe(rawMats) ? buildMaterialChecks(rawMats, mIdx.materialMetaById, materialQtyById) : [];
     let totalReq = 0;
     let totalCovered = 0;
     let missingKindCount = 0;
@@ -522,7 +542,7 @@ export function computeGateUpgradeSummary(
       for (let lv = nextLevel; lv <= maxLevel; lv++) {
         const row = levelMap.get(lv);
         const reqs = row ? mIdx.matGroupById.get(row.mysekaiGateMaterialGroupId) || [] : [];
-        if (reqs.length === 0) break;
+        if (!validRecipe(reqs)) break;
         const aggReqs = new Map<number, number>();
         for (let i = 0; i < reqs.length; i++) {
           aggReqs.set(reqs[i].mysekaiMaterialId, (aggReqs.get(reqs[i].mysekaiMaterialId) || 0) + reqs[i].quantity);
@@ -572,6 +592,7 @@ export function computeGateUpgradeSummary(
   });
 
   return {
+    plan: buildGatePlan(master ?? null, state, mIdx, gates, hasMaterialInventory ? materialQtyById : null),
     hasUserGateState,
     hasMaterialInventory,
     upgradableCount,
@@ -1011,14 +1032,16 @@ export function computeProgressSnapshot(
     materialQtyById,
   });
 
-  const visit = state?.userMysekaiGateCharacterVisit ?? src.userMysekaiGateCharacterVisit;
+  const rawVisit = (isPlainObject(state) ? state.userMysekaiGateCharacterVisit : undefined) ?? src.userMysekaiGateCharacterVisit;
+  const visit = isPlainObject(rawVisit) ? (rawVisit as MySekaiState['userMysekaiGateCharacterVisit']) : undefined;
   const userGates = Array.isArray(src.userMysekaiGates) ? src.userMysekaiGates : [];
-  const activeHomeGate = userGates.find((g) => g.isSettingAtHomeSite) ?? visit?.userMysekaiGate ?? null;
+  const activeHomeGate = userGates.find((g) => g?.isSettingAtHomeSite) ?? visit?.userMysekaiGate ?? null;
   const activeHomeGateId = activeHomeGate?.mysekaiGateId ?? null;
 
   const seenVisitorUnitIds = new Set<number>();
   const visitors: DetectedVisitorCharacter[] = [];
-  for (const entry of visit?.userMysekaiGateCharacters || []) {
+  const visitChars = Array.isArray(visit?.userMysekaiGateCharacters) ? visit.userMysekaiGateCharacters : [];
+  for (const entry of visitChars) {
     const cuid = entry?.mysekaiGameCharacterUnitGroupId;
     if (cuid == null || seenVisitorUnitIds.has(cuid)) continue;
     const cu = cIdx.charUnitById.get(cuid);
@@ -1043,7 +1066,8 @@ export function computeProgressSnapshot(
   const activeHomeGatePossibleUnitIds: number[] = [];
   if (activeHomeGateId != null) {
     const seenPossible = new Set<number>();
-    for (const entry of src.userMysekaiGateCharacters || []) {
+    const gateChars = Array.isArray(src.userMysekaiGateCharacters) ? src.userMysekaiGateCharacters : [];
+    for (const entry of gateChars) {
       if (entry?.mysekaiGateId !== activeHomeGateId) continue;
       const cuid = entry.mysekaiGameCharacterUnitGroupId;
       if (cuid == null || seenPossible.has(cuid) || !cIdx.charUnitById.has(cuid)) continue;

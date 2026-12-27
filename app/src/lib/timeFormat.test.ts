@@ -58,4 +58,20 @@ describe('timeFormat', () => {
     expect(formatStateTimeFull(state, nowMs)).toBe('2026-12-14 13:49:42');
     expect(formatStateTimeShort(state, nowMs)).toBe('12-14 13:49');
   });
+
+  it('survives non-string updatedAt and corrupted primitive state values', () => {
+    for (const bad of [
+      { updatedAt: 1700000000000 },
+      { updatedAt: {} },
+      { updatedAt: [] },
+      { updatedResources: 'bad', updatedAt: 42 },
+      'corrupt',
+      123,
+      [],
+    ]) {
+      expect(() => resolveStateDate(bad as never)).not.toThrow();
+      expect(formatStateTimeShort(bad as never)).toBe('未同步');
+      expect(formatStateTimeFull(bad as never)).toBe('');
+    }
+  });
 });

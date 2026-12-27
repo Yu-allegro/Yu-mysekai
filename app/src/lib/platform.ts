@@ -148,6 +148,19 @@ const LS_CFG_KEY = 'mysekai_app_config_v1';
 const LS_STATE_KEY = 'mysekai_cached_state_v1';
 const CAP_STATE_FILE = 'mysekai-state-cache.json';
 
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function isValidCachedState(v: unknown): v is MySekaiState {
+  if (!isPlainObject(v)) return false;
+  return v.updatedResources === undefined || isPlainObject(v.updatedResources);
+}
+
+function hasValidUpdatedResources(v: unknown): v is MySekaiState {
+  return isPlainObject(v) && isPlainObject(v.updatedResources);
+}
+
 function detectPlatform(): 'electron' | 'capacitor' | 'web' {
   if (typeof window !== 'undefined' && window.mysekaiDesktop) return 'electron';
   if (Capacitor.isNativePlatform()) return 'capacitor';
@@ -311,7 +324,8 @@ export const platformAPI = {
     const kind = detectPlatform();
     if (kind === 'electron' && window.mysekaiDesktop) {
       const cached = await window.mysekaiDesktop.loadCachedState();
-      if (cached) return cached;
+      if (isValidCachedState(cached)) return cached;
+      return null;
     }
     if (kind === 'capacitor') {
       try {
@@ -321,28 +335,33 @@ export const platformAPI = {
           encoding: Encoding.UTF8,
         });
         if (typeof res.data === 'string' && res.data.trim()) {
-          return JSON.parse(res.data) as MySekaiState;
+          const parsed: unknown = JSON.parse(res.data);
+          if (isValidCachedState(parsed)) return parsed;
         }
       } catch {
-        // not cached yet
+        // not cached yet or corrupt
       }
     }
-    // Web / local dev fallback: try /data/mysekai-state.json first, then localStorage
+    // Prefer persisted localStorage cache before falling back to static /data/mysekai-state.json on Web.
+    try {
+      const raw = localStorage.getItem(LS_STATE_KEY);
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw);
+        if (isValidCachedState(parsed)) return parsed;
+      }
+    } catch {
+      // ignore corrupt or unavailable localStorage
+    }
     if (kind === 'web') {
       try {
         const r = await fetch('/data/mysekai-state.json', { cache: 'no-store' });
         if (r.ok) {
-          return (await r.json()) as MySekaiState;
+          const parsed: unknown = await r.json();
+          if (isValidCachedState(parsed)) return parsed;
         }
       } catch {
         // ignore
       }
-    }
-    try {
-      const raw = localStorage.getItem(LS_STATE_KEY);
-      if (raw) return JSON.parse(raw) as MySekaiState;
-    } catch {
-      // ignore
     }
     return null;
   },
@@ -350,33 +369,43 @@ export const platformAPI = {
   async saveCachedState(state: MySekaiState): Promise<void> {
     const kind = detectPlatform();
     if (kind === 'electron' && window.mysekaiDesktop) {
-      await window.mysekaiDesktop.saveCachedState(state);
+      const res = await window.mysekaiDesktop.saveCachedState(state);
+      if (res && res.ok === false) {
+        throw new Error('保存本地缓存失败');
+      }
       return;
     }
     const jsonText = JSON.stringify(state);
     if (kind === 'capacitor') {
+      await Filesystem.writeFile({
+        path: CAP_STATE_FILE,
+        data: jsonText,
+        directory: Directory.Data,
+        encoding: Encoding.UTF8,
+      });
       try {
-        await Filesystem.writeFile({
-          path: CAP_STATE_FILE,
-          data: jsonText,
-          directory: Directory.Data,
-          encoding: Encoding.UTF8,
-        });
+        localStorage.setItem(LS_STATE_KEY, jsonText);
       } catch {
-        // ignore
+        // optional secondary copy on Capacitor
       }
+      return;
     }
-    try {
-      localStorage.setItem(LS_STATE_KEY, jsonText);
-    } catch {
-      // quota exceeded on large state in web browser
-    }
+    // Propagate quota/private-mode write errors on Web so callers can warn the user.
+    localStorage.setItem(LS_STATE_KEY, jsonText);
   },
 
   async syncFromServer(cfg: AppConfig): Promise<SyncResult> {
     const kind = detectPlatform();
     if (kind === 'electron' && window.mysekaiDesktop) {
-      return window.mysekaiDesktop.syncFromServer(cfg);
+      const res = await window.mysekaiDesktop.syncFromServer(cfg);
+      if (res.ok && !hasValidUpdatedResources(res.state)) {
+        return {
+          ok: false,
+          error: '同步结果中缺少游戏数据，已保留上次存档',
+          _shellClobbered: true,
+        } as SyncResult;
+      }
+      return res;
     }
 
     const base = normalizeServerUrl(cfg.serverUrl);
@@ -394,8 +423,9 @@ export const platformAPI = {
         '账号或密码不正确，请核对同步账号与密码后重试',
         (s) => `同步服务器响应异常（错误码 ${s}），请确认服务器运行正常后重试`,
       );
-      await this.saveCachedState(parsed);
-
+      if (!hasValidUpdatedResources(parsed)) {
+        return { ok: false, error: '同步结果中缺少游戏数据，已保留上次存档' };
+      }
       let harukiUpload: HarukiUploadResult | undefined;
       const uploadCode = (cfg.harukiUploadCode || '').trim();
       if (kind === 'capacitor' && cfg.harukiAutoUpload && uploadCode) {

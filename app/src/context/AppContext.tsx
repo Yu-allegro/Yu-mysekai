@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { applyMd3Theme, type ThemeMode } from '../theme/md3';
 import { findThemeSeed } from '../theme/seeds';
 import {
@@ -12,6 +12,7 @@ import type {
   AppConfig,
   AppRuntimeInfo,
   CatalogData,
+  HarvestSiteId,
   MasterData,
   MasterVersions,
   MySekaiState,
@@ -27,6 +28,54 @@ interface ThemePrefs {
 
 const LS_THEME_KEY = 'mysekai_theme_prefs_v1';
 const LS_ONBOARDING_KEY = 'mysekai_onboarding_done_v1';
+const LS_GATE_AUTO = 'mysekai_gate_auto_v1';
+
+const IMPORT_RESOURCE_ARRAY_KEYS = [
+  'userMysekaiBlueprints',
+  'userMysekaiFixtures',
+  'userMysekaiSiteHousingLayouts',
+  'userMysekaiCharacterTalks',
+  'userMysekaiMaterials',
+  'userMysekaiGates',
+  'userMysekaiGateCharacters',
+] as const;
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function useHarvestSelection() {
+  const [automatic, setAutomatic] = useState(() => {
+    try { return localStorage.getItem(LS_GATE_AUTO) !== 'off'; }
+    catch { return true; }
+  });
+  // Absent site key follows the preference. An empty array is an explicit manual clear for that site.
+  const [manualBySite, setManualBySite] = useState<Partial<Record<HarvestSiteId, string[]>>>({});
+  const setAuto = useCallback((enabled: boolean) => {
+    setAutomatic(enabled);
+    setManualBySite({});
+    try { localStorage.setItem(LS_GATE_AUTO, enabled ? 'on' : 'off'); }
+    catch { /* Storage may be unavailable in a private session. */ }
+  }, []);
+  const setSiteManual = useCallback((site: HarvestSiteId, keys: string[] | null) => {
+    setManualBySite((prev) => {
+      if (keys === null) {
+        if (!(site in prev)) return prev;
+        const next = { ...prev };
+        delete next[site];
+        return next;
+      }
+      return { ...prev, [site]: keys };
+    });
+  }, []);
+  const clearAllManual = useCallback(() => {
+    setManualBySite((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+  }, []);
+  return useMemo(
+    () => ({ automatic, manualBySite, setAuto, setSiteManual, clearAllManual }),
+    [automatic, manualBySite, setAuto, setSiteManual, clearAllManual],
+  );
+}
 
 function loadInitialTheme(): ThemePrefs {
   try {
@@ -45,6 +94,9 @@ function loadInitialTheme(): ThemePrefs {
 }
 
 interface AppContextValue {
+  harvest: ReturnType<typeof useHarvestSelection>;
+  openGatePlan: () => void;
+  showGatePlan: boolean;
   navTab: NavTab;
   setNavTab: (tab: NavTab) => void;
   talksFilterChar: string | null;
@@ -84,13 +136,38 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [navTab, setNavTab] = useState<NavTab>('map');
+  const [navTab, navigate] = useState<NavTab>('map');
+  const [showGatePlan, setShowGatePlan] = useState(false);
+  const setNavTab = useCallback((tab: NavTab) => {
+    setShowGatePlan(false);
+    navigate(tab);
+  }, []);
+  const openGatePlan = useCallback(() => {
+    setShowGatePlan(true);
+    navigate('fixtures');
+  }, []);
+  const harvest = useHarvestSelection();
+  const { clearAllManual } = harvest;
+  // Serialize local writes only. A pending download must never delay an import.
+  const writes = useRef(Promise.resolve());
+  const revision = useRef(0);
+  const persistedSnapshot = useRef<MySekaiState | null>(null);
+  const persistSnapshot = useCallback((state: MySekaiState) => {
+    const pending = writes.current.then(() => platformAPI.saveCachedState(state));
+    writes.current = pending.catch(() => {});
+    return pending;
+  }, []);
   const [talksFilterChar, setTalksFilterChar] = useState<string | null>(null);
 
   const [master, setMaster] = useState<MasterData | null>(null);
   const [masterVersions, setMasterVersions] = useState<MasterVersions | null>(null);
   const [catalog, setCatalog] = useState<CatalogData | null>(null);
-  const [mysekai, setMysekai] = useState<MySekaiState | null>(null);
+  const [mysekai, setSnapshot] = useState<MySekaiState | null>(null);
+  const currentSnapshot = useRef<MySekaiState | null>(null);
+  const setMysekai = useCallback((state: MySekaiState | null) => {
+    currentSnapshot.current = state;
+    setSnapshot(state);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -156,7 +233,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setMaster(masterRes);
         setMasterVersions(versionsRes);
         setCatalog(catalogRes);
-        setMysekai(cachedState);
+        if (!revision.current) {
+          persistedSnapshot.current = cachedState;
+          setMysekai(cachedState);
+        }
         setConfig(loadedCfg);
         setRuntimeInfo(info);
         try {
@@ -193,33 +273,75 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const triggerSync = useCallback(
     async (overrideCfg?: AppConfig): Promise<SyncResult> => {
       const activeCfg = overrideCfg || config;
+      const request = ++revision.current;
       setSyncing(true);
       try {
-        const res = await platformAPI.syncFromServer(activeCfg);
+        const res = await platformAPI.syncFromServer(activeCfg)
+          .catch((): SyncResult => ({ ok: false, error: '同步失败，请检查连接后重试' }));
+        const shellClobbered = Boolean((res as SyncResult & { _shellClobbered?: boolean })._shellClobbered);
+        if (request !== revision.current) {
+          // Old Electron shells lack main-process revision guards and may overwrite disk with a stale pull.
+          if (platformAPI.kind === 'electron' && (res.ok || shellClobbered) && persistedSnapshot.current) {
+            void persistSnapshot(persistedSnapshot.current).catch(() => {});
+          }
+          return { ok: false, error: '已切换数据，本次同步结果已忽略' };
+        }
+        if (platformAPI.kind === 'electron' && shellClobbered && persistedSnapshot.current) {
+          void persistSnapshot(persistedSnapshot.current).catch(() => {});
+        }
         setLastSyncResult(res);
         if (res.ok && res.state) {
           setMysekai(res.state);
+          clearAllManual();
+          // Electron commits the original JSON in the main process to preserve numeric IDs.
+          if (platformAPI.kind === 'electron') {
+            persistedSnapshot.current = res.state;
+          } else {
+            try {
+              await persistSnapshot(res.state);
+              persistedSnapshot.current = res.state;
+            } catch {
+              if (request === revision.current) {
+                setLastSyncResult({ ok: false, error: '已同步，但未能保存到本机' });
+              }
+            }
+          }
         }
         return res;
       } finally {
-        setSyncing(false);
+        if (request === revision.current) setSyncing(false);
       }
     },
-    [config],
+    [config, clearAllManual, setMysekai, persistSnapshot],
   );
 
   const importJsonState = useCallback(
     (parsed: Record<string, unknown>, persist: boolean) => {
-      const incomingRes = (parsed.updatedResources || parsed) as Record<string, unknown>;
+      if (!isPlainObject(parsed)) {
+        throw new Error('该文件不包含有效的烤森游戏数据，已保留当前数据');
+      }
+      if (parsed.updatedResources !== undefined && !isPlainObject(parsed.updatedResources)) {
+        throw new Error('该文件不包含有效的烤森游戏数据，已保留当前数据');
+      }
+      const incomingRes = (isPlainObject(parsed.updatedResources) ? parsed.updatedResources : parsed) as Record<string, unknown>;
       const hasFullHarvest = Array.isArray(incomingRes.userMysekaiHarvestMaps);
+      const hasAnyKnownField =
+        hasFullHarvest ||
+        IMPORT_RESOURCE_ARRAY_KEYS.some((key) => Array.isArray(incomingRes[key])) ||
+        isPlainObject(parsed.userMysekaiGateCharacterVisit);
+      if (!hasAnyKnownField) {
+        throw new Error('该文件不包含有效的烤森游戏数据，已保留当前数据');
+      }
+      const safeUpdatedAt = typeof parsed.updatedAt === 'string' && parsed.updatedAt.trim().length > 0
+        ? parsed.updatedAt
+        : toBeijingIsoString();
       let nextState: MySekaiState;
       if (hasFullHarvest) {
         nextState = {
-          updatedAt: (parsed.updatedAt as string) || toBeijingIsoString(),
+          updatedAt: safeUpdatedAt,
           source: 'manual-import',
           updatedResources: incomingRes,
-          ...(parsed.userMysekaiGateCharacterVisit &&
-          typeof parsed.userMysekaiGateCharacterVisit === 'object'
+          ...(isPlainObject(parsed.userMysekaiGateCharacterVisit)
             ? {
                 userMysekaiGateCharacterVisit:
                   parsed.userMysekaiGateCharacterVisit as MySekaiState['userMysekaiGateCharacterVisit'],
@@ -230,30 +352,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : {}),
         };
       } else {
-        const cur: MySekaiState = mysekai
+        // File reading can finish after a sync. Merge into the latest accepted snapshot.
+        const latest = currentSnapshot.current;
+        const cur: MySekaiState = latest
           ? {
-              ...mysekai,
-              updatedResources: { ...(mysekai.updatedResources || {}) },
+              ...latest,
+              updatedResources: { ...(isPlainObject(latest.updatedResources) ? latest.updatedResources : {}) },
             }
           : { updatedResources: {} };
         const ur = cur.updatedResources!;
-        for (const key of [
-          'userMysekaiBlueprints',
-          'userMysekaiFixtures',
-          'userMysekaiSiteHousingLayouts',
-          'userMysekaiCharacterTalks',
-          'userMysekaiMaterials',
-          'userMysekaiGates',
-          'userMysekaiGateCharacters',
-        ]) {
+        for (const key of IMPORT_RESOURCE_ARRAY_KEYS) {
           if (Array.isArray(incomingRes[key])) {
             ur[key] = incomingRes[key];
           }
         }
-        if (
-          parsed.userMysekaiGateCharacterVisit &&
-          typeof parsed.userMysekaiGateCharacterVisit === 'object'
-        ) {
+        if (isPlainObject(parsed.userMysekaiGateCharacterVisit)) {
           cur.userMysekaiGateCharacterVisit =
             parsed.userMysekaiGateCharacterVisit as MySekaiState['userMysekaiGateCharacterVisit'];
         }
@@ -262,12 +375,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         nextState = cur;
       }
+      if (!hasFullHarvest && typeof incomingRes.now === 'number') nextState.updatedResources!.now = incomingRes.now;
+      if (typeof parsed.now === 'number') nextState.now = parsed.now;
+      const request = ++revision.current;
+      setSyncing(false);
       setMysekai(nextState);
+      clearAllManual();
       if (persist) {
-        void platformAPI.saveCachedState(nextState);
+        persistedSnapshot.current = nextState;
+        void persistSnapshot(nextState).catch(() => {
+          if (request === revision.current) setLastSyncResult({ ok: false, error: '已导入，但未能保存到本机' });
+        });
       }
     },
-    [mysekai],
+    [clearAllManual, setMysekai, persistSnapshot],
   );
 
   const openTalksForCharacter = useCallback((charName: string) => {
@@ -307,6 +428,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const contextValue = useMemo<AppContextValue>(
     () => ({
+      harvest,
+      openGatePlan,
+      showGatePlan,
       navTab,
       setNavTab,
       talksFilterChar,
@@ -338,6 +462,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       closeOnboarding,
     }),
     [
+      harvest,
+      openGatePlan,
+      showGatePlan,
       navTab,
       talksFilterChar,
       openTalksForCharacter,

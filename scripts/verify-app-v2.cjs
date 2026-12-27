@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const server = require('../serve-public.js');
 const path = require('node:path');
 const puppeteer = require('puppeteer-core');
+const verifyGatePlan = require('./verify-gate-plan.cjs');
 
 const rootDir = path.resolve(__dirname, '..');
 
@@ -41,11 +42,16 @@ const state = { updatedResources: {
     });
 
     const backgrounds = new Set();
+    const feed = { cached: state, response: null };
     await page.setRequestInterception(true);
     page.on('request', (req) => {
       const url = req.url();
       if (url === `${origin}/data/mysekai-state.json`) {
-        return req.respond({ contentType: 'application/json', body: JSON.stringify(state) });
+        return req.respond({ contentType: 'application/json', body: JSON.stringify(feed.cached) });
+      }
+      if (url === `${origin}/mysekai-state.json`) {
+        if (feed.hold) return;
+        return req.respond({ contentType: 'application/json', body: feed.response });
       }
       if (url.startsWith(`${origin}/static/bg/`)) backgrounds.add(path.basename(url));
       return req.continue();
@@ -330,6 +336,8 @@ const state = { updatedResources: {
     await page.click('button[aria-label="关闭主题设置"]');
 
     console.log('PASS Mobile responsive viewport, safe-area insets & zero-overlap checks');
+
+    await verifyGatePlan(page, origin, feed);
 
     assert.deepEqual(pageErrors, [], `Unexpected pageerrors: ${pageErrors.join('; ')}`);
     assert.deepEqual(consoleErrors, [], `Unexpected console errors: ${consoleErrors.join('; ')}`);
