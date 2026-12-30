@@ -21,11 +21,11 @@ export function ThemePicker({
       {...dialog}
       role={open ? 'dialog' : undefined}
       aria-label="主题色与外观设置"
-      className="lg-dialog lg-dialog-drawer lg-card-elevated max-w-md rounded-[28px] p-5 overflow-y-auto text-[var(--lg-ink)]"
+      className="lg-dialog lg-dialog-drawer lg-card-elevated max-w-md rounded-3xl p-5 overflow-y-auto text-[var(--lg-ink)]"
     >
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-[11px] lg-tile flex items-center justify-center text-[var(--lg-ink)]">
+            <span className="w-9 h-9 rounded-xl lg-tile flex items-center justify-center text-[var(--lg-ink)]">
               <Palette className="w-[18px] h-[18px]" />
             </span>
             <div>
@@ -33,7 +33,7 @@ export function ThemePicker({
                 主题色与外观
               </h3>
               <p className="text-xs text-[var(--lg-titanium)] mt-0.5">
-                选择角色代表色（微调空气背景光晕与强调色）与浅深外观，点击立即生效
+                选择角色应援色与浅色/深色外观，点选即生效
               </p>
             </div>
           </div>
@@ -43,7 +43,7 @@ export function ThemePicker({
             aria-label="关闭主题设置"
             className="w-11 h-11 -mr-1.5 -mt-1.5 flex items-center justify-center rounded-full cursor-pointer shrink-0"
           >
-            <span className="w-8 h-8 rounded-full bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white flex items-center justify-center lg-interactive">
+            <span className="w-8 h-8 rounded-full bg-[var(--lg-tile)] hover:bg-[var(--lg-tile-hover)] text-[var(--lg-ink)] flex items-center justify-center lg-interactive">
               <X className="w-4 h-4" />
             </span>
           </button>
@@ -70,7 +70,7 @@ export function ThemePicker({
             const seeds = THEME_SEEDS.filter((s) => s.unit === u.id);
             if (!seeds.length) return null;
             return (
-              <div key={u.id} className="lg-tile rounded-[18px] p-3.5">
+              <div key={u.id} className="lg-tile rounded-2xl p-3.5">
                 <div className="flex items-center gap-2 mb-2.5">
                   <span
                     className="w-2.5 h-2.5 rounded-full"

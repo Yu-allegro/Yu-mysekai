@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Switch } from '@/components/liquid-glass/controls/Switch';
 import { useApp } from '../context/AppContext';
@@ -18,9 +19,9 @@ export function planMessage(plan: GatePlan): string {
 function reasonText(reason: Recommendation['reasons'][number]) {
   switch (reason.kind) {
     case 'unlock': return reason.names.length === 1 ? '采后可升级一扇门' : '采后可任选一扇升级（共 ' + reason.names.length + ' 扇）';
-    case 'urgent': return '下一级缺 ' + reason.missing;
+    case 'urgent': return '下一级缺 ' + reason.missing + ' 个';
     case 'rare': return '稀有材料';
-    case 'reserve': return '第 ' + reason.layer + ' 次升级时缺料';
+    case 'reserve': return '后续第 ' + reason.layer + ' 级将缺料';
   }
 }
 
@@ -31,11 +32,11 @@ export function GateSuggestions({ plan, site }: { plan: GatePlan; site: HarvestS
   const picks = plan.sites.get(site);
   return (
     <section id="gateSuggestions" aria-label="大门升级推荐" className="mb-2 text-xs tabular-nums">
-      <div className="flex items-center justify-between gap-2 [&_label]:min-h-12 [&_label]:justify-center [&_[role=switch]]:after:absolute [&_[role=switch]]:after:-inset-y-3 [&_[role=switch]]:after:inset-x-0">
-        <Switch id="gateAuto" size="sm" label="智能推荐" checked={automatic} onChange={setAuto} />
+      <div className="flex items-center justify-between gap-2 [&_label]:min-h-12 [&_label]:justify-center">
+        <Switch id="gateAuto" size="sm" label="推荐大门材料" checked={automatic} onChange={setAuto} />
         <button id="openGatePlan" type="button" onClick={openGatePlan}
           className="lg-interactive min-h-12 inline-flex items-center gap-1 cursor-pointer font-semibold text-[var(--lg-accent-text)]">
-          完整规划 <ChevronRight size={15} />
+          完整规划 <ChevronRight size={16} />
         </button>
       </div>
       {automatic && manual !== null ? (
@@ -56,9 +57,11 @@ export function GateSuggestions({ plan, site }: { plan: GatePlan; site: HarvestS
                     <span>本图 {m.Q} 个</span>
                   </div>
                   <div className="leading-relaxed text-[var(--lg-titanium)]">
-                    满级还缺 {m.D}
+                    满级还缺 {m.D} 个
                     {m.reasons.map(reason => (
-                      <span key={reason.kind} className="inline-block"> · {reasonText(reason)}</span>
+                      <Fragment key={reason.kind}>
+                        {' '}<span className="inline-block">· {reasonText(reason)}</span>
+                      </Fragment>
                     ))}
                   </div>
                 </div>

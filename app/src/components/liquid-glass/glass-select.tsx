@@ -252,10 +252,10 @@ export function GlassSelect({
         aria-labelledby={labelId}
         data-placement={menuPos.placement}
         style={menuStyle}
-        className="z-[60] rounded-3xl p-1.5 text-[15px] text-neutral-900 dark:text-white outline-none lg-card-elevated"
+        className="z-[60] rounded-3xl p-1.5 text-sm text-[var(--lg-ink)] outline-none lg-card-elevated"
       >
         <div
-          className="overflow-y-auto rounded-[18px] outline-none"
+          className="overflow-y-auto rounded-2xl outline-none"
           style={{ maxHeight: menuPos.maxHeight }}
         >
           {options.map((o, idx) => {
@@ -283,7 +283,7 @@ export function GlassSelect({
                 onClick={() => {
                   if (!o.disabled) commitValue(o.value)
                 }}
-                className="relative flex h-10 cursor-pointer items-center rounded-2xl px-3.5 font-medium outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-black/8 data-[selected]:font-semibold dark:data-[highlighted]:bg-white/12"
+                className="relative flex h-10 cursor-pointer items-center rounded-2xl px-3.5 font-medium outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-[var(--lg-tile-hover)] data-[selected]:font-semibold"
               >
                 <span className="truncate">{o.label}</span>
               </div>
@@ -296,7 +296,7 @@ export function GlassSelect({
   return (
     <div ref={rootRef} className={`relative flex w-64 flex-col gap-2 ${className}`}>
       {name && <input type="hidden" name={name} value={currentValue ?? ''} />}
-      <span id={labelId} className="text-sm font-medium text-neutral-900 dark:text-white">
+      <span id={labelId} className="text-sm font-medium text-[var(--lg-ink)]">
         {label}
       </span>
       <button
@@ -313,7 +313,7 @@ export function GlassSelect({
         data-glass-tempo={tempo}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={handleTriggerKeyDown}
-        className="flex h-12 w-full cursor-pointer items-center justify-between rounded-full border border-black/10 bg-white/85 pr-4 pl-5 text-[15px] font-medium text-neutral-900 outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--lg-air)] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-neutral-900/85 dark:text-white"
+        className="flex h-12 w-full cursor-pointer items-center justify-between rounded-full border border-[var(--lg-hair)] bg-[var(--lg-surface)] pr-4 pl-5 text-sm! font-medium! text-[var(--lg-ink)] outline-none select-none focus-visible:ring-2 focus-visible:ring-[var(--lg-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--lg-air)] disabled:cursor-not-allowed disabled:opacity-40"
       >
         <GlassLayer material="tinted" />
         <span className="truncate">{selectedOption ? selectedOption.label : placeholder ?? ''}</span>

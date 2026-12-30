@@ -3,10 +3,12 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 @theme {
-  --radius-3xl: 1.625rem;
+  --radius-3xl: 1.5rem;
 }
 
 :root {
+  color-scheme: light;
+
   --safe-top-fallback: 0px;
   --safe-bottom-fallback: 0px;
   --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-top-fallback));
@@ -31,8 +33,6 @@
   --lg-tile-hover: #ebebf0;
   --lg-tile-strong: #e4e4ea;
   --lg-ink: #111114;
-  --lg-ink-solid: rgba(17, 17, 20, 0.90);
-  --lg-on-ink: #ffffff;
   --lg-titanium: #63636a;
   --lg-titanium-2: #9c9ca3;
   --lg-hair: rgba(17, 17, 20, 0.07);
@@ -42,46 +42,18 @@
   --lg-amber-wash: rgba(168, 96, 24, 0.11);
   --lg-ember: #d9480f;
   --lg-ember-wash: rgba(217, 72, 15, 0.11);
-  --lg-lens: rgba(17, 17, 20, 0.075);
   --lg-accent: hsl(159 76% 29.5%);
   --lg-on-accent: #ffffff;
   --lg-accent-text: hsl(159 78% 26.2%);
   --lg-accent-soft: rgba(26, 158, 111, 0.14);
   --lg-accent-ring: rgba(26, 158, 111, 0.32);
 
-  /* Backward-compatible semantic aliases */
+  /* Kept for the theme switch check in verify-app-v2.cjs. */
   --md-primary: #1a9e6f;
-  --md-on-primary: #ffffff;
-  --md-primary-container: #d8f4e9;
-  --md-on-primary-container: #0b3c2b;
-  --md-secondary: #63636a;
-  --md-secondary-container: #ebebf0;
-  --md-on-secondary-container: #111114;
-  --md-tertiary: #63636a;
-  --md-tertiary-container: #e4ecf4;
-  --md-surface: #f3f4f6;
-  --md-surface-dim: #e5e7eb;
-  --md-surface-container-lowest: rgba(255, 255, 255, 0.90);
-  --md-surface-container-low: #f4f4f6;
-  --md-surface-container: #ebebf0;
-  --md-surface-container-high: #e4e4ea;
-  --md-surface-container-highest: #dcdce2;
-  --md-on-surface: #111114;
-  --md-on-surface-variant: #63636a;
-  --md-outline: #9c9ca3;
-  --md-outline-variant: rgba(17, 17, 20, 0.07);
-  --md-glass: rgba(255, 255, 255, 0.72);
-  --md-glass-thick: rgba(255, 255, 255, 0.88);
-  --md-glass-border: rgba(255, 255, 255, 0.82);
-  --md-glass-selected: rgba(17, 17, 20, 0.08);
-  --md-ok: #1a9e6f;
-  --md-ok-container: rgba(26, 158, 111, 0.11);
-  --md-warn: #a86018;
-  --md-warn-container: rgba(168, 96, 24, 0.11);
-  --md-info: #63636a;
-  --md-info-container: #e4e4ea;
-  --md-danger: #d9480f;
-  --md-danger-container: rgba(217, 72, 15, 0.11);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 @layer base {
@@ -187,11 +159,7 @@
 }
 
 .tip {
-  background: #ffffff;
-}
-
-html[data-theme="dark"] .tip {
-  background: #1f2026;
+  background: var(--lg-surface-elevated);
 }
 
 @media (min-width: 768px) {
@@ -417,6 +385,31 @@ html[data-theme="dark"] .lg-card-elevated {
     0 22px 52px -6px rgba(0, 0, 0, 0.58);
 }
 
+.lg-btn-primary {
+  background: var(--lg-accent);
+  color: var(--lg-on-accent);
+}
+
+.lg-btn-primary:hover:enabled {
+  filter: brightness(1.04);
+}
+
+.lg-btn-secondary {
+  background: var(--lg-tile);
+  color: var(--lg-ink);
+  border: 0.5px solid var(--lg-hair);
+}
+
+.lg-btn-secondary:hover:enabled {
+  background: var(--lg-tile-hover);
+}
+
+.lg-btn-primary:disabled,
+.lg-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* Layer 2: Floating Liquid Glass Controls */
 .lg-glass {
   background: rgba(255, 255, 255, 0.78);
@@ -454,37 +447,6 @@ html[data-theme="dark"] .lg-dock {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
     0 12px 32px rgba(0, 0, 0, 0.55);
-}
-
-.lg-glass-ink {
-  background: rgba(17, 17, 20, 0.88);
-  color: #ffffff;
-  backdrop-filter: blur(20px) saturate(1.5);
-  -webkit-backdrop-filter: blur(20px) saturate(1.5);
-  border: 0.5px solid rgba(255, 255, 255, 0.16);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 8px 22px -4px rgba(17, 17, 20, 0.24);
-}
-
-html[data-theme="dark"] .lg-glass-ink {
-  background: rgba(244, 244, 247, 0.92);
-  color: #111114;
-  border: 0.5px solid rgba(255, 255, 255, 0.45);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 8px 24px rgba(0, 0, 0, 0.4);
-}
-
-.lg-glass-accent {
-  background: var(--lg-accent);
-  color: var(--lg-on-accent);
-  backdrop-filter: blur(18px) saturate(1.5);
-  -webkit-backdrop-filter: blur(18px) saturate(1.5);
-  border: 0.5px solid rgba(255, 255, 255, 0.28);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    0 8px 20px -4px var(--lg-accent-soft);
 }
 
 .lg-bottom-scrim {
@@ -529,23 +491,6 @@ html[data-theme="dark"] .lg-glass-ink {
   );
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-}
-
-/* Legacy glass aliases kept for compatibility */
-.glass {
-  background: var(--md-glass);
-  backdrop-filter: blur(20px) saturate(1.6);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-  border: 0.5px solid var(--md-glass-border);
-  box-shadow: 0 6px 22px rgba(17, 17, 20, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.65);
-}
-
-.glass-thick {
-  background: var(--md-glass-thick);
-  backdrop-filter: blur(24px) saturate(1.6);
-  -webkit-backdrop-filter: blur(24px) saturate(1.6);
-  border: 0.5px solid var(--md-glass-border);
-  box-shadow: 0 14px 40px rgba(17, 17, 20, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 /* Map marker styles */
@@ -688,7 +633,16 @@ html[data-theme="dark"] .lg-glass-ink {
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+
+  *:not(.animate-spin),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+  }
+
+  .animate-spin {
+    animation-duration: 1.8s !important;
   }
 }

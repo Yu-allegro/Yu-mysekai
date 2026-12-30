@@ -6,6 +6,7 @@ import {
   KpiTile,
   LoadMoreButton,
   ProgressHeroCard,
+  FilterPills,
   SearchPillInput,
   SectionHeading,
   StatusPill,
@@ -21,7 +22,6 @@ import {
   type MaterialRequirementCheck,
 } from '../lib/progress';
 import { useIsNarrow } from '../lib/useIsNarrow';
-import { findThemeSeed } from '../theme/seeds';
 
 type FixtureSubTab = 'catalog' | 'craftable' | 'gates';
 type CraftCategory = 'dolls' | 'all' | 'other';
@@ -42,7 +42,7 @@ function MaterialRow({
   return (
     <div
       className={`${
-        compact ? 'rounded-[10px] px-2.5 py-1.5 text-[11px]' : 'rounded-[12px] px-3 py-2 text-xs'
+        compact ? 'rounded-xl px-2.5 py-1.5 text-[11px]' : 'rounded-xl px-3 py-2 text-xs'
       } flex items-center justify-between gap-2 ${
         lacking
           ? compact
@@ -76,7 +76,7 @@ function MaterialRow({
           {hasInventory ? `${m.owned} / ${m.required}` : `需 ${m.required}`}
         </span>
         {!compact && lacking && (
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--lg-surface)] text-[var(--lg-amber)]">
+          <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--lg-surface)] text-[var(--lg-amber)]">
             缺 {m.missing}
           </span>
         )}
@@ -86,9 +86,8 @@ function MaterialRow({
 }
 
 export function FixturesView() {
-  const { progress, catalog, seedId, showGatePlan } = useApp();
+  const { progress, catalog, setNavTab, showGatePlan } = useApp();
   const isNarrow = useIsNarrow();
-  const activeSeed = findThemeSeed(seedId);
 
   const [subTab, selectTab] = useState<FixtureSubTab>(showGatePlan ? 'gates' : 'catalog');
   const [openOnEntry, setOpenOnEntry] = useState(showGatePlan);
@@ -243,10 +242,10 @@ export function FixturesView() {
                 gateUpgrade.plan.status === 'maxed' ? '全部满级'
                   : gateUpgrade.plan.status === 'incomplete' ? '—'
                   : gateUpgrade.hasUserGateState
-                  ? `${gateUpgrade.upgradableCount} / ${gateUpgrade.gates.length}`
+                  ? `${gateUpgrade.upgradableCount} 座可升`
                   : '—'
               }
-              hint={
+              hint={`共 ${gateUpgrade.gates.length} 座大门 · ${
                 gateUpgrade.plan.status === 'maxed' ? '所有大门已升至最高级'
                   : gateUpgrade.plan.status === 'incomplete' ? '点此查看缺少的资料'
                   : !gateUpgrade.hasUserGateState || !gateUpgrade.hasMaterialInventory
@@ -254,7 +253,7 @@ export function FixturesView() {
                   : gateUpgrade.upgradableCount > 0
                     ? '点此查看可升级大门与材料'
                     : '暂未凑齐下一级材料'
-              }
+              }`}
               onClick={() => setSubTab('gates')}
             />
             <KpiTile
@@ -314,9 +313,8 @@ export function FixturesView() {
           {subTab === 'catalog' && (
             <div className="space-y-2.5">
               <div className="max-w-full">
-                <GlassTabs
+                <FilterPills
                   aria-label="家具持有状态筛选"
-                  size="sm"
                   value={statusFilter}
                   onValueChange={(next) => {
                     setStatusFilter(next);
@@ -363,7 +361,6 @@ export function FixturesView() {
                 />
 
                 <SwitchPill
-                  color={activeSeed.color}
                   checked={onlyDolls}
                   onChange={(checked) => {
                     setOnlyDolls(checked);
@@ -374,7 +371,6 @@ export function FixturesView() {
 
                 {progress.hasMaterialInventory && (
                   <SwitchPill
-                    color={activeSeed.color}
                     checked={onlyCraftable}
                     onChange={(checked) => {
                       setOnlyCraftable(checked);
@@ -385,7 +381,6 @@ export function FixturesView() {
                 )}
 
                 <SwitchPill
-                  color={activeSeed.color}
                   checked={onlyWithUnreadTalk}
                   onChange={(checked) => {
                     setOnlyWithUnreadTalk(checked);
@@ -406,9 +401,8 @@ export function FixturesView() {
           {subTab === 'craftable' && (
             <div className="space-y-2.5">
               <div className="max-w-full">
-                <GlassTabs
+                <FilterPills
                   aria-label="可做家具分类筛选"
-                  size="sm"
                   value={craftCategory}
                   onValueChange={(next) => {
                     setCraftCategory(next);
@@ -424,7 +418,6 @@ export function FixturesView() {
 
               <div className="flex flex-wrap items-center gap-2.5">
                 <SwitchPill
-                  color={activeSeed.color}
                   checked={onlyUncraftedCraftable}
                   onChange={(checked) => {
                     setOnlyUncraftedCraftable(checked);
@@ -434,7 +427,6 @@ export function FixturesView() {
                 />
 
                 <SwitchPill
-                  color={activeSeed.color}
                   checked={onlyWithUnreadTalk}
                   onChange={(checked) => {
                     setOnlyWithUnreadTalk(checked);
@@ -463,6 +455,13 @@ export function FixturesView() {
                 <p className="text-xs text-[var(--lg-titanium)] max-w-md mx-auto leading-relaxed">
                   请先在「同步与更新」页同步最新游戏数据，工具会自动比对您已拥有的蓝图与背包原材料，筛选出可直接制作的新家具与玩偶。
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setNavTab('sync')}
+                  className="lg-btn-primary lg-interactive h-10 px-5 rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5"
+                >
+                  前往同步
+                </button>
               </div>
             ) : activeList.length === 0 ? (
               <div className="lg-card rounded-3xl p-10 text-center text-sm text-[var(--lg-titanium)]">
@@ -478,7 +477,7 @@ export function FixturesView() {
                     className={`lg-card rounded-3xl p-4 flex flex-col gap-2.5${idx >= 12 ? ' lg-cv-card' : ''}`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="font-semibold text-[15px] leading-snug text-[var(--lg-ink)]">
+                      <div className="font-semibold text-base leading-snug text-[var(--lg-ink)]">
                         {item.fixtureName}
                       </div>
                       <StatusPill status={item.status} />
@@ -560,7 +559,7 @@ export function FixturesView() {
                       .join(' · ')}
                   </div>
                 </div>
-                <p className="text-xs">各扇门单独核算，升级后共享库存会减少。</p>
+                <p className="text-xs text-[var(--lg-titanium)]">按当前背包单独判断，升级一座会消耗共用材料。</p>
               </div>
             )}
 
@@ -576,11 +575,11 @@ export function FixturesView() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <h3 className="font-semibold text-[15px] text-[var(--lg-ink)]">
+                        <h3 className="font-semibold text-base text-[var(--lg-ink)]">
                           {gate.gateName}
                         </h3>
                         {gate.isSettingAtHomeSite && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)]">
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)]">
                             当前安放
                           </span>
                         )}
@@ -617,13 +616,13 @@ export function FixturesView() {
                         {gate.isMaxLevel
                           ? '已满级'
                           : gateUpgrade.plan.status === 'unsynced' ? '未同步'
-                          : !gate.materials.length || !gateUpgrade.hasMaterialInventory ? '资料不全'
+                          : !gate.materials.length || !gateUpgrade.hasMaterialInventory ? '资料待更新'
                           : gate.canUpgrade
                             ? '可立即升级'
                             : `缺 ${gate.missingKindCount} 项材料`}
                       </span>
                       {gate.consecutiveUpgradableLevels >= 2 && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--lg-jade-wash)] text-[var(--lg-jade)] tabular-nums">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--lg-jade-wash)] text-[var(--lg-jade)] tabular-nums">
                           可连升 {gate.consecutiveUpgradableLevels} 级
                         </span>
                       )}

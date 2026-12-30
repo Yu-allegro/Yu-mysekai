@@ -1,12 +1,10 @@
 import {
   Children,
-  cloneElement,
   createContext,
   isValidElement,
   useContext,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
-  type ReactElement,
   type ReactNode,
 } from 'react'
 
@@ -30,7 +28,6 @@ export type GlassButtonGroupProps = {
 
 export type GlassButtonGroupItemProps = {
   children?: ReactNode
-  asChild?: boolean
   className?: string
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className'>
 
@@ -59,21 +56,21 @@ function Frame({ children, orientation, disabled, ...rest }: FrameProps) {
 }
 
 const bodies: Record<GlassButtonGroupSize, { pad: string; stacked: string }> = {
-  sm: { pad: 'p-0.5', stacked: 'rounded-[16px]' },
-  md: { pad: 'p-1', stacked: 'rounded-[20px]' },
-  lg: { pad: 'p-1', stacked: 'rounded-[24px]' },
+  sm: { pad: 'p-0.5', stacked: 'rounded-2xl' },
+  md: { pad: 'p-1', stacked: 'rounded-2xl' },
+  lg: { pad: 'p-1', stacked: 'rounded-3xl' },
 }
 
 const rules: Record<GlassButtonGroupSize, string> = { sm: 'h-3.5', md: 'h-4', lg: 'h-5' }
 
 const items: Record<GlassButtonGroupSize, string> = {
-  sm: 'h-7 min-w-7 gap-1.5 px-3 text-[13px] [&_svg]:size-3.5',
-  md: 'h-8 min-w-8 gap-2 px-3.5 text-sm [&_svg]:size-4',
-  lg: 'h-10 min-w-10 gap-2 px-4.5 text-[15px] [&_svg]:size-[18px]',
+  sm: 'h-7 min-w-7 gap-1.5 px-3 text-xs! [&_svg]:size-3.5',
+  md: 'h-8 min-w-8 gap-2 px-3.5 text-sm! [&_svg]:size-4',
+  lg: 'h-10 min-w-10 gap-2 px-4.5 text-sm! [&_svg]:size-[18px]',
 }
 
 const STACKED = { shadowOffset: 0.35, shadowSoftness: 0.35 }
-const WHITE = 'bg-white text-neutral-900'
+const WHITE = 'bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]'
 
 export function GlassButtonGroup({
   children,
@@ -120,7 +117,6 @@ export function GlassButtonGroup({
 
 export function GlassButtonGroupItem({
   children,
-  asChild = false,
   className = '',
   type = 'button',
   disabled,
@@ -128,19 +124,10 @@ export function GlassButtonGroupItem({
 }: GlassButtonGroupItemProps) {
   const { size, disabled: groupDisabled } = useContext(GroupContext)
   const isDisabled = Boolean(disabled || groupDisabled)
-  const classes = `inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full ${items[size]} outline-none focus-visible:ring-2 focus-visible:ring-[#3291FF] disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40 [&_svg]:shrink-0`
-  const face = <GlassSwap>{children}</GlassSwap>
-  if (asChild) {
-    const child = Children.only(children) as ReactElement<{ className?: string }>
-    return cloneElement(child, {
-      ...rest,
-      disabled: isDisabled,
-      className: `${classes} ${child.props.className ?? ''} ${className}`,
-    } as Record<string, unknown>)
-  }
+  const classes = `inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full ${items[size]} outline-none focus-visible:ring-2 focus-visible:ring-[var(--lg-accent)] disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40 [&_svg]:shrink-0`
   return (
     <button type={type} disabled={isDisabled} className={`${classes} ${className}`} {...rest}>
-      {face}
+      <GlassSwap>{children}</GlassSwap>
     </button>
   )
 }

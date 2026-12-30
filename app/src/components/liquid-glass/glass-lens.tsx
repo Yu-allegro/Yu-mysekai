@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 import { GlassStyles } from './glass-layer'
-import { SPRINGS, clamp, getGlassEngine, lerp, stepSpring, surfaceColorOf, type GlassView, type Rgb, type Spring } from './engine'
+import { SPRINGS, clamp, getGlassEngine, lerp, mixRgb, smooth, stepSpring, surfaceColorOf, type GlassView, type Rgb, type Spring } from './engine'
 
 const OPTION_UNITS = 80
 const OPTICS = (OPTION_UNITS * 1.35) / 120
@@ -9,6 +9,7 @@ const TRAVEL_W = 0.12
 const TRAVEL_H = 0.35
 const HOLD = 100
 const GRACE = 80
+const SLIDE_MS = 200
 
 type Box = { x: number; y: number; w: number; h: number; r: number | null }
 
@@ -134,6 +135,8 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     let active = false
     let vertical = false
     let pressed = false
+    let slideStart = 0
+    let slideElapsed = 0
     let finger = -1
     let byKey = false
     let dragX: number | null = null
@@ -237,7 +240,6 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
         if (!active && el) selectedColor = getComputedStyle(el).color
       }, 400)
     }
-    let wasTraveling = false
     const start = () => {
       if (active || !target) return
       place(target)
@@ -251,7 +253,8 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       visible: false,
       step: (dt, still) => {
         if (!active || !target) return false
-        if (still) {
+        slideElapsed = pressed || apart ? 0 : performance.now() - slideStart
+        if (still || slideElapsed >= SLIDE_MS) {
           stop()
           return false
         }
@@ -273,8 +276,6 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
         const d = stepSpring(mh, goal.h, spring, dt)
         const f = goal.r !== null && stepSpring(mr, goal.r, spring, dt)
         const traveling = !dragging && Math.hypot(mx.x - goal.x, my.x - goal.y) > (vertical ? target.h : target.w) * 0.06
-        if (wasTraveling && !traveling && !pressed && !apart && !leaving) engine.light(view, { brief: true })
-        wasTraveling = traveling
         const open = pressed || traveling || apart
         if (!open || leaving) delete root.dataset.glassTraveling
         else if ('glassMoving' in root.dataset) root.dataset.glassTraveling = ''
@@ -292,8 +293,10 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
         if (!active || !target) return null
         const s = clamp(bud.x, 0, 1.15)
         if (s < 0.02) return null
-        const p = clamp(press.x, -0.12, 1.15)
-        const pc = clamp(press.x)
+        // Retract during the slide so the press spring does not extend the transition after landing.
+        const retract = smooth(SLIDE_MS / 2, SLIDE_MS, slideElapsed)
+        const p = clamp(press.x, -0.12, 1.15) * (1 - retract)
+        const pc = clamp(p)
         const frost = 1 - pc
         const padX = 16
         const tall = Math.max(target.h, mh.x)
@@ -372,12 +375,13 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       const a = root.getBoundingClientRect()
       const b = el.getBoundingClientRect()
       if (b.width < 2 || b.height < 2) return null
-      const c = engine.resolveColor(getComputedStyle(hl).backgroundColor)
-      color = [c[0], c[1], c[2]]
       const s = engine.resolveColor(surfaceColorOf(root.parentElement))
       surface = [s[0], s[1], s[2]]
       const t = engine.resolveColor(getComputedStyle(root).backgroundColor)
-      track = [lerp(s[0], t[0], t[3]), lerp(s[1], t[1], t[3]), lerp(s[2], t[2], t[3])]
+      track = mixRgb(surface, [t[0], t[1], t[2]], t[3])
+      const c = engine.resolveColor(getComputedStyle(hl).backgroundColor)
+      color = [c[0], c[1], c[2]]
+      if (c[3] < 0.99) color = mixRgb(track, color, c[3])
       const st = getComputedStyle(el)
       if (!active) selectedColor = st.color
       let r = cornerOf(hl, b.width, b.height)
@@ -410,6 +414,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       }
       selectedColor = keepColor
       start()
+      slideStart = performance.now()
       target = next
       engine.wake()
     }
@@ -471,6 +476,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       clearTimeout(holdTimer)
       holdTimer = 0
       pressed = false
+      slideStart = performance.now()
       if (moved && (dragX !== null || dragY !== null) && e.type === 'pointerup') {
         const near = nearest(dragX ?? mx.x, dragY ?? my.x)
         if (near && !near.el.querySelector('[data-glass-highlight]')) {

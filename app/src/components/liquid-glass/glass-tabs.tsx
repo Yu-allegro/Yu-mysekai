@@ -22,15 +22,15 @@ export type GlassTabsProps<T extends string> = {
 }
 
 const sizes = {
-  sm: 'h-7 px-3 text-xs gap-1.5 [&_svg]:size-3.5',
-  md: 'h-8 px-3.5 text-[13px] gap-1.5 [&_svg]:size-4',
-  lg: 'h-10 px-4 text-sm gap-2 [&_svg]:size-4',
+  sm: 'h-8 max-sm:min-h-10 px-3 text-xs! gap-1.5 [&_svg]:size-3.5',
+  md: 'h-9 max-sm:min-h-11 px-3.5 text-sm! gap-1.5 [&_svg]:size-4',
+  lg: 'h-10 max-sm:min-h-11 px-4 text-sm! gap-2 [&_svg]:size-4',
 }
 
 const stacked = {
-  sm: 'rounded-[18px]',
-  md: 'rounded-[20px]',
-  lg: 'rounded-[24px]',
+  sm: 'rounded-2xl',
+  md: 'rounded-2xl',
+  lg: 'rounded-3xl',
 }
 
 export function GlassTabs<T extends string>({
@@ -40,11 +40,12 @@ export function GlassTabs<T extends string>({
   orientation = 'horizontal',
   name,
   size = 'md',
-  highlightClassName = 'bg-white dark:bg-neutral-700',
+  highlightClassName = 'bg-white dark:bg-[#363842]',
   className = '',
   ...aria
 }: GlassTabsProps<T>) {
   const vertical = orientation === 'vertical'
+  const hasDisplay = /(^|\s)(?:[a-z0-9-]+:)*!?(?:inline-)?(?:grid|flex)\b/.test(className)
   const corners = /(^|\s)!?rounded-/.test(className) ? '' : vertical ? stacked[size] : 'rounded-full'
   const btnRefs = useRef<Array<HTMLButtonElement | null>>([])
 
@@ -77,7 +78,7 @@ export function GlassTabs<T extends string>({
       aria-orientation={orientation}
       data-orientation={orientation}
       data-glass-host=""
-      className={`relative isolate inline-flex ${vertical ? 'flex-col items-stretch' : 'items-center'} gap-1 ${corners} bg-black/[0.05] p-1 dark:bg-white/[0.08] ${className}`}
+      className={`relative isolate ${hasDisplay ? '' : 'inline-flex'} ${vertical ? 'flex-col items-stretch' : 'items-center'} gap-1 ${corners} bg-[var(--lg-tile)] p-1 ${className}`}
     >
       {name && value !== null && <input type="hidden" name={name} value={value} />}
       <GlassLens value={value} orientation={orientation} />
@@ -96,10 +97,10 @@ export function GlassTabs<T extends string>({
             tabIndex={idx === activeTabIndex ? 0 : -1}
             onClick={() => onValueChange(o.value)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
-            className={`relative inline-flex cursor-pointer items-center justify-center rounded-full font-semibold whitespace-nowrap transition-colors duration-200 outline-none [[data-glass-moving]_&]:transition-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] [&_svg]:shrink-0 ${sizes[size]} ${
+            className={`relative inline-flex cursor-pointer items-center justify-center rounded-full font-semibold! whitespace-nowrap transition-colors duration-200 outline-none [[data-glass-moving]_&]:transition-none select-none focus-visible:ring-2 focus-visible:ring-[var(--lg-accent)] [&_svg]:shrink-0 ${sizes[size]} ${
               selected
-                ? 'text-neutral-900 dark:text-white [[data-glass-traveling]_&]:text-neutral-500 dark:[[data-glass-traveling]_&]:text-neutral-400'
-                : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
+                ? 'text-[var(--lg-ink)] [[data-glass-traveling]_&]:text-[var(--lg-titanium)]'
+                : 'text-[var(--lg-titanium)] hover:text-[var(--lg-ink)]'
             }`}
           >
             {selected && (

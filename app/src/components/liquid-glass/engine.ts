@@ -13,7 +13,6 @@ export type GlassLens = {
   hy: number
   radius: number
   bodyX: number
-  droplet?: { x: number; r: number; k: number }
   bevel: number
   band?: number
   shadow: number
@@ -60,7 +59,6 @@ export type GlassEngine = {
   add: (view: GlassView) => void
   remove: (view: GlassView) => void
   wake: () => void
-  light: (view: GlassView, how?: { brief?: boolean }) => void
   lit: (view: GlassView) => boolean
   resolveColor: (css: string) => Rgba
 }
@@ -95,16 +93,13 @@ export function stepSpring(s: Spring, target: number, { omega, zeta }: { omega: 
 
 export const GLOW = { amount: 3.55, stack: 3, reach: 1.65, spread: 3, hold: 0.2, riseSpeed: 60, fadeSpeed: 5.5, spreadSpeed: 5 }
 export const GLOW_SMALL: typeof GLOW = { ...GLOW, reach: 0.7, spread: 0.7, riseSpeed: 24 }
-export const GLOW_BRIEF = { hold: 0.05, riseSpeed: 90, fadeSpeed: 11, spreadSpeed: 10 }
 export const LIGHT = { on: true, strength: 0.3, strengthDark: 0.16, press: 1, size: 0.9, sizeMin: 36, sizeMax: 180, rise: 0.24, riseBounce: 0.2, fade: 0.42 }
 
 export const SPRINGS = {
-  press: { omega: 16, zeta: 0.6 },
+  press: { omega: 24, zeta: 0.82 },
   hoverX: { omega: 17, zeta: 0.42 },
   hoverY: { omega: 12, zeta: 0.34 },
-  dropletOut: { omega: 5, zeta: 0.72 },
-  dropletIn: { omega: 13, zeta: 0.7 },
-  slide: { omega: 14, zeta: 0.75 },
+  slide: { omega: 22, zeta: 0.86 },
   drag: { omega: 40, zeta: 0.999 },
 } as const
 
@@ -163,7 +158,6 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec2 uSize, uCenter, uHalf, uLightDir;
 uniform float uUnit, uDevicePx, uRadius, uBevel, uBodyX, uBand, uFieldRadius;
-uniform vec3 uDrop;
 uniform float uShadow, uShadowSoft, uShadowOffset, uLightMix, uEdgeClear;
 uniform vec3 uSurface, uColor, uBorder;
 uniform float uBorderWidth;
@@ -191,14 +185,7 @@ float roundRect(vec2 p, vec2 b, float r) {
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
 float shape(vec2 p) {
-  float body = roundRect(p - vec2(uBodyX, 0.0), uHalf, uRadius);
-  if (uDrop.y > 0.0) {
-    float d = length(p - vec2(uDrop.x, 0.0)) - uDrop.y;
-    float k = max(uDrop.z, 1e-3);
-    float h = clamp(0.5 + 0.5 * (d - body) / k, 0.0, 1.0);
-    body = mix(d, body, h) - k * h * (1.0 - h);
-  }
-  return body;
+  return roundRect(p - vec2(uBodyX, 0.0), uHalf, uRadius);
 }
 float dim(float k) { return pow(clamp(k, 0.0, 1.0), 1.0 / 2.2); }
 vec3 dim(vec3 k) { return pow(clamp(k, 0.0, 1.0), vec3(1.0 / 2.2)); }
@@ -510,29 +497,27 @@ function createEngine(): GlassEngine | null {
     return stepSpring(s.glow, target, heldNow ? { omega: (2 * Math.PI) / Math.max(LIGHT.rise, 0.01), zeta: clamp(1 - LIGHT.riseBounce, 0.05, 1) } : { omega: (2 * Math.PI) / Math.max(LIGHT.fade, 0.01), zeta: 1 }, dt)
   }
 
-  type Flash = { glow: Spring; spread: Spring; x: number; y: number; hold: number; level: number; small: number; height: number; by: number; key: boolean; brief: boolean }
+  type Flash = { glow: Spring; spread: Spring; x: number; y: number; hold: number; level: number; small: number; height: number; by: number; key: boolean }
   const flashes = new Map<GlassView, Flash>()
-  const flashTune = (small: number, brief = false): typeof GLOW => {
-    if (brief) return { ...flashTune(small), ...GLOW_BRIEF }
+  const flashTune = (small: number): typeof GLOW => {
     if (small <= 0) return GLOW
     if (small >= 1) return GLOW_SMALL
     const mixed = { ...GLOW }
     for (const name of Object.keys(mixed) as (keyof typeof GLOW)[]) mixed[name] = lerp(GLOW[name], GLOW_SMALL[name], small)
     return mixed
   }
-  const flash = (v: GlassView, x?: number, y?: number, brief = false) => {
+  const flash = (v: GlassView, x?: number, y?: number) => {
     const host = hostOf(v)
     if (!host) return null
     let f = flashes.get(v)
-    if (!f) flashes.set(v, (f = { glow: { x: 0, v: 0 }, spread: { x: 0, v: 0 }, x: 0, y: 0, hold: 0, level: 0, small: 0, height: 0, by: -1, key: false, brief: false }))
+    if (!f) flashes.set(v, (f = { glow: { x: 0, v: 0 }, spread: { x: 0, v: 0 }, x: 0, y: 0, hold: 0, level: 0, small: 0, height: 0, by: -1, key: false }))
     const r = host.getBoundingClientRect()
     if (f.glow.x < 0.08) f.spread.x = f.spread.v = 0
     f.x = x === undefined ? 0 : clamp(x - (r.left + r.width / 2), -r.width / 2, r.width / 2)
     f.y = y === undefined ? 0 : clamp(y - (r.top + r.height / 2), -r.height / 2, r.height / 2)
-    f.brief = brief
     f.height = host.offsetHeight
     f.small = 1 - smooth(2, 2.4, host.offsetWidth / Math.max(f.height, 1))
-    const tune = flashTune(f.small, f.brief)
+    const tune = flashTune(f.small)
     f.level = Math.min(Math.max(f.glow.x, 0) + 1, tune.stack)
     f.hold = tune.hold
     wake()
@@ -549,7 +534,7 @@ function createEngine(): GlassEngine | null {
     const lit = f.by !== -1 || f.key || f.hold > 0
     const holding = f.hold > 0
     f.hold = Math.max(0, f.hold - dt)
-    const tune = flashTune(f.small, f.brief)
+    const tune = flashTune(f.small)
     const a = stepSpring(f.glow, lit ? f.level : 0, { omega: lit ? tune.riseSpeed : tune.fadeSpeed, zeta: 1 }, dt)
     const b = stepSpring(f.spread, lit || f.glow.x > 0.004 ? 1 : 0, { omega: tune.spreadSpeed, zeta: 1 }, dt)
     return holding || a || (b && f.glow.x > 0.004)
@@ -642,7 +627,6 @@ function createEngine(): GlassEngine | null {
 
   const shownBox = { x: 0, y: 0, w: 0, h: 0 }
   const shownOf = (m: GlassLens, dpr: number, devW: number, devH: number) => {
-    if (m.droplet && m.droplet.r > 0) return null
     const unit = m.unit
     const hx = Math.max(m.hx / unit, 0.5)
     const hy = Math.max(m.hy / unit, 0.5)
@@ -743,7 +727,6 @@ function createEngine(): GlassEngine | null {
     set('uBand', band)
     set('uFieldRadius', Math.min(Math.max(radius, band), Math.max(0, (Math.min(m.hx, m.hy) - 0.5) / unit)))
     set('uBodyX', m.bodyX / unit)
-    set('uDrop', (m.droplet?.x ?? 0) / unit, (m.droplet?.r ?? 0) / unit, (m.droplet?.k ?? 0) / unit)
     set('uBevel', Math.max(m.bevel, 2))
     set('uShadow', m.shadow * m.strength)
     set('uShadowSoft', m.shadowSoftness)
@@ -766,12 +749,14 @@ function createEngine(): GlassEngine | null {
     if (!glow) {
       const f = flashes.get(v)
       if (f && f.glow.x > 0.004) {
-        const tune = flashTune(f.small, f.brief)
+        const tune = flashTune(f.small)
         const k = Math.max(0.5, v.grow ?? 1)
         glow = { x: f.x / k, y: f.y / k, r: f.height * (tune.reach + tune.spread * clamp(f.spread.x)), amount: Math.max(0, f.glow.x) * tune.amount }
       }
     }
-    set('uGlow', (glow?.x ?? 0) / unit, (glow?.y ?? 0) / unit, (glow?.r ?? 0) / unit, Math.max(0, glow?.amount ?? 0))
+    const pageL = 0.2126 * m.surface[0] + 0.7152 * m.surface[1] + 0.0722 * m.surface[2]
+    const glowScale = lerp(0.18, 1, smooth(0.15, 0.55, pageL))
+    set('uGlow', (glow?.x ?? 0) / unit, (glow?.y ?? 0) / unit, (glow?.r ?? 0) / unit, Math.max(0, glow?.amount ?? 0) * glowScale)
 
     let lit = lights.get(v)
     if (LIGHT.on && m.pointerLight !== false) {
@@ -794,7 +779,6 @@ function createEngine(): GlassEngine | null {
     }
     const shine = lit && LIGHT.on && m.pointerLight !== false ? clamp(lit.glow.x) : 0
     if (lit && shine > 0) {
-      const pageL = 0.2126 * m.surface[0] + 0.7152 * m.surface[1] + 0.0722 * m.surface[2]
       const span = clamp(LIGHT.size * 2 * Math.max(m.hx, m.hy), LIGHT.sizeMin, LIGHT.sizeMax)
       set('uLight', lit.x / unit, lit.y / unit, span / unit, shine * clamp(lerp(LIGHT.strengthDark, LIGHT.strength, smooth(0.25, 0.6, pageL))))
     } else set('uLight', 0, 0, 1, 0)
@@ -1046,7 +1030,6 @@ function createEngine(): GlassEngine | null {
       }
     },
     wake,
-    light: (v, how) => { flash(v, undefined, undefined, how?.brief) },
     lit: (v) => (flashes.get(v)?.glow.x ?? 0) > 0.004 || (lights.get(v)?.glow.x ?? 0) > 0.004,
     resolveColor,
   }

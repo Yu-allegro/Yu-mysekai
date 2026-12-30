@@ -58,7 +58,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const upgradableGateCount = progress?.gateUpgrade.upgradableCount ?? 0;
   const activeNav = NAV_ITEMS.find((n) => n.id === navTab);
   const isMapView = navTab === 'map';
-  const syncStatusLabel = mysekai ? `同步于 ${formatStateTimeShort(mysekai)}` : '尚未同步';
+  const syncStatus = mysekai ? `同步于 ${formatStateTimeShort(mysekai)}` : (
+    <button type="button" onClick={() => setNavTab('sync')} className="cursor-pointer hover:underline">
+      尚未同步
+    </button>
+  );
 
   return (
     <div className="h-full w-full flex overflow-hidden lg-air-bg text-[var(--lg-ink)]">
@@ -75,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <img
                 src="./app-icon.png"
                 alt="烤森资源工具"
-                className="w-8 h-8 rounded-[10px] object-cover ring-1 ring-black/5 shrink-0"
+                className="w-8 h-8 rounded-xl object-cover ring-1 ring-black/5 shrink-0"
               />
               <div className="min-w-0">
                 <div className="text-sm font-semibold truncate text-[var(--lg-ink)]">
@@ -90,7 +94,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <img
               src="./app-icon.png"
               alt="烤森资源工具"
-              className="w-9 h-9 mx-auto rounded-[10px] object-cover ring-1 ring-black/5"
+              className="w-9 h-9 mx-auto rounded-xl object-cover ring-1 ring-black/5"
             />
           )}
         </div>
@@ -170,7 +174,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <img
                 src="./app-icon.png"
                 alt="烤森资源工具"
-                className="md:hidden w-5 h-5 rounded-[6px] object-cover shrink-0"
+                className="md:hidden w-5 h-5 rounded-lg object-cover shrink-0"
               />
               <span className="text-sm font-semibold tracking-tight truncate">
                 {activeNav?.label}
@@ -185,7 +189,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     mysekai ? 'bg-[var(--lg-jade)]' : 'bg-[var(--lg-amber)]'
                   }`}
                 />
-                {syncStatusLabel}
+                {syncStatus}
               </span>
             </div>
           ) : (
@@ -199,9 +203,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     mysekai ? 'bg-[var(--lg-jade)]' : 'bg-[var(--lg-amber)]'
                   }`}
                 />
-                <span className="truncate">{syncStatusLabel}</span>
+                <span className="truncate">{syncStatus}</span>
               </div>
-              <h1 className="text-[22px] sm:text-[28px] font-bold tracking-tight leading-tight text-[var(--lg-ink)] truncate">
+              <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight leading-tight text-[var(--lg-ink)] truncate">
                 {activeNav?.label}
               </h1>
             </div>
@@ -217,7 +221,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 disabled={syncing}
                 title={syncing ? '正在同步最新数据…' : '一键从服务器获取最新游戏数据'}
                 aria-label={syncing ? '正在同步' : '一键同步'}
-                className="w-10 !px-0 bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white"
+                className="w-10 !px-0 bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]"
               >
                 <RefreshCw className={syncing ? 'animate-spin' : ''} />
               </GlassButton>
@@ -230,7 +234,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={openOnboarding}
               title="新手引导与使用帮助"
               aria-label="新手引导"
-              className="w-10 !px-0 bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white"
+              className="w-10 !px-0 bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]"
             >
               <HelpCircle />
             </GlassButton>
@@ -242,12 +246,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={() => setThemeOpen(true)}
               title={`切换角色主题色（当前：${activeSeed.name}）`}
               aria-label={`切换角色主题色，当前 ${activeSeed.name}`}
-              className="w-10 !px-0 bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white"
+              className="w-10 !px-0 bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]"
             >
               <span className="relative inline-flex items-center justify-center">
                 <Palette />
                 <span
-                  className="absolute -bottom-1 -right-1 w-2.5 h-2.5 rounded-full ring-[1.5px] ring-white dark:ring-neutral-900"
+                  className="absolute -bottom-1 -right-1 w-2.5 h-2.5 rounded-full ring-[1.5px] ring-[var(--lg-surface-elevated)]"
                   style={{ backgroundColor: activeSeed.color }}
                 />
               </span>
@@ -260,7 +264,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={toggleLightDark}
               aria-label={effectiveTheme === 'dark' ? '切换为浅色模式' : '切换为深色模式'}
               title={effectiveTheme === 'dark' ? '切换为浅色模式' : '切换为深色模式'}
-              className="w-10 !px-0 bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white"
+              className="w-10 !px-0 bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]"
             >
               {effectiveTheme === 'dark' ? <Sun /> : <Moon />}
             </GlassButton>
@@ -296,12 +300,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     : 'text-[var(--lg-titanium)] font-medium'
                 }`}
               >
-                <Icon className="w-[17px] h-[17px]" />
+                <Icon className="w-[18px] h-[18px]" />
                 <span>{item.shortLabel}</span>
                 {item.id === 'talks' && unreadCount > 0 && (
                   <span
                     title={`${unreadCount} 组已解锁未读对话`}
-                    className="absolute top-0.5 right-[12%] px-1.5 py-[1px] min-w-[16px] text-center rounded-full text-[9px] leading-tight font-bold tabular-nums bg-[var(--lg-ember)] text-white ring-1 ring-white/85 dark:ring-[#18191f]/90"
+                    className="absolute top-0.5 right-[12%] px-1.5 py-[1px] min-w-[16px] text-center rounded-full text-[10px] leading-tight font-bold tabular-nums bg-[var(--lg-ember)] text-white ring-1 ring-[var(--lg-surface-elevated)]"
                   >
                     {unreadCount}
                   </span>
@@ -309,7 +313,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {item.id === 'fixtures' && upgradableGateCount > 0 && (
                   <span
                     title={`${upgradableGateCount} 座烤森大门满足升级条件`}
-                    className="absolute top-0.5 right-[12%] px-1.5 py-[1px] min-w-[16px] text-center rounded-full text-[9px] leading-tight font-bold tabular-nums bg-[var(--lg-jade)] text-white ring-1 ring-white/85 dark:ring-[#18191f]/90"
+                    className="absolute top-0.5 right-[12%] px-1.5 py-[1px] min-w-[16px] text-center rounded-full text-[10px] leading-tight font-bold tabular-nums bg-[var(--lg-jade)] text-white ring-1 ring-[var(--lg-surface-elevated)]"
                   >
                     {upgradableGateCount}
                   </span>

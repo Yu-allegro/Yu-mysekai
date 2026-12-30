@@ -99,9 +99,6 @@ interface AppContextValue {
   showGatePlan: boolean;
   navTab: NavTab;
   setNavTab: (tab: NavTab) => void;
-  talksFilterChar: string | null;
-  setTalksFilterChar: (charName: string | null) => void;
-  openTalksForCharacter: (charName: string) => void;
 
   master: MasterData | null;
   masterVersions: MasterVersions | null;
@@ -157,7 +154,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     writes.current = pending.catch(() => {});
     return pending;
   }, []);
-  const [talksFilterChar, setTalksFilterChar] = useState<string | null>(null);
 
   const [master, setMaster] = useState<MasterData | null>(null);
   const [masterVersions, setMasterVersions] = useState<MasterVersions | null>(null);
@@ -391,11 +387,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [clearAllManual, setMysekai, persistSnapshot],
   );
 
-  const openTalksForCharacter = useCallback((charName: string) => {
-    setTalksFilterChar(charName);
-    setNavTab('talks');
-  }, []);
-
   const setThemeSeed = useCallback((seedId: string) => {
     setThemePrefs((p) => ({ ...p, seedId }));
   }, []);
@@ -433,9 +424,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       showGatePlan,
       navTab,
       setNavTab,
-      talksFilterChar,
-      setTalksFilterChar,
-      openTalksForCharacter,
       master,
       masterVersions,
       catalog,
@@ -466,8 +454,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       openGatePlan,
       showGatePlan,
       navTab,
-      talksFilterChar,
-      openTalksForCharacter,
       master,
       masterVersions,
       catalog,

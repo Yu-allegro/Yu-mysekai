@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
-  CloudDownload,
   Copy,
   Download,
   FileJson,
@@ -13,8 +12,6 @@ import {
   Upload,
 } from 'lucide-react';
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
-import { GlassActionButton } from '@/components/liquid-glass/glass-action-button';
-import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { SecretInput, ServerAuthInputs, TokenImportBox } from '../components/ui';
 import { useApp } from '../context/AppContext';
 import {
@@ -25,7 +22,6 @@ import {
 } from '../lib/configImport';
 import { platformAPI, resolveManifestUrl } from '../lib/platform';
 import { formatBeijingTime, formatStateTimeFull } from '../lib/timeFormat';
-import { findThemeSeed } from '../theme/seeds';
 import type { AppConfig, HarukiUploadResult, UpdateCheckResult } from '../types/mysekai';
 
 export function SyncView() {
@@ -36,18 +32,17 @@ export function SyncView() {
     refreshRuntimeInfo,
     masterVersions,
     mysekai,
-    seedId,
     lastSyncResult,
     syncing,
     triggerSync,
     importJsonState,
   } = useApp();
 
-  const activeSeed = findThemeSeed(seedId);
-
   const [form, setForm] = useState<AppConfig>(config);
   const [showHarukiCode, setShowHarukiCode] = useState(false);
   const [savedNotice, setSavedNotice] = useState('');
+  const [syncFeedback, setSyncFeedback] = useState<'idle' | 'ok' | 'err'>('idle');
+  const [syncSaveError, setSyncSaveError] = useState('');
   const [showTokenPaste, setShowTokenPaste] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
   const [persistImport, setPersistImport] = useState(true);
@@ -82,6 +77,11 @@ export function SyncView() {
     setForm(config);
   }, [config]);
 
+  useEffect(() => {
+    setSyncFeedback('idle');
+    setSyncSaveError('');
+  }, [form.serverUrl, form.username, form.password]);
+
   const handleSave = async (e?: React.FormEvent) => {
     e?.preventDefault();
     await saveConfig(form);
@@ -90,12 +90,23 @@ export function SyncView() {
   };
 
   const handleSync = async () => {
-    await saveConfig(form);
+    setSyncSaveError('');
+    try {
+      await saveConfig(form);
+    } catch (err) {
+      setSyncSaveError(`保存配置失败，未能开始同步：${err instanceof Error ? err.message : String(err)}`);
+      setSyncFeedback('err');
+      scheduleTimer(() => setSyncFeedback('idle'), 2400);
+      return;
+    }
     const res = await triggerSync(form);
     if (!res.ok) {
       if (res.error === '已切换数据，本次同步结果已忽略') return;
-      throw new Error(res.error || '同步失败');
+      setSyncFeedback('err');
+    } else {
+      setSyncFeedback('ok');
     }
+    scheduleTimer(() => setSyncFeedback('idle'), 2400);
   };
 
   const handleImportServerJson = async () => {
@@ -254,69 +265,56 @@ export function SyncView() {
         {/* Card 1: Server HTTP Sync */}
         <section className="lg-card rounded-3xl p-5 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-[12px] lg-tile text-[var(--lg-ink)] flex items-center justify-center shrink-0">
-                <CloudDownload className="w-5 h-5" />
-              </span>
-              <div>
-                <h2 className="text-base font-semibold tracking-tight text-[var(--lg-ink)]">
-                  服务器一键同步
-                </h2>
-                <p className="text-xs text-[var(--lg-titanium)] mt-0.5">
-                  一键从服务器获取最新烤森进度；账号密码仅加密保存在本机，不会外传
-                </p>
-              </div>
+            <div>
+              <h2 className="text-base font-semibold tracking-tight text-[var(--lg-ink)]">
+                服务器一键同步
+              </h2>
+              <p className="text-xs text-[var(--lg-titanium)] mt-0.5">
+                一键从服务器获取最新烤森进度；账号密码仅加密保存在本机，不会外传
+              </p>
             </div>
 
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
               {runtimeInfo?.platform === 'electron' && (
-                <GlassButton
+                <button
+                  type="button"
                   id="syncImportServerJsonBtn"
-                  size="sm"
-                  material="tinted"
-                  icon={<FileJson />}
-                  iconPosition="start"
                   onClick={() => void handleImportServerJson()}
                   title="选择已配置好的服务器配置文件自动填入"
-                  className="w-full sm:w-auto bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+                  className="w-full sm:w-auto lg-btn-secondary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-9 max-sm:min-h-10 px-3"
                 >
+                  <FileJson className="w-3.5 h-3.5" />
                   读取本机配置
-                </GlassButton>
+                </button>
               )}
-              <GlassButton
+              <button
+                type="button"
                 id="syncCopyTokenBtn"
-                size="sm"
-                material="tinted"
-                icon={<Copy />}
-                iconPosition="start"
                 onClick={() => void handleCopyToken()}
                 title="生成一段连接口令，粘贴到手机端即可免手动输入完成配置"
-                className="w-full sm:w-auto bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+                className="w-full sm:w-auto lg-btn-secondary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-9 max-sm:min-h-10 px-3"
               >
+                <Copy className="w-3.5 h-3.5" />
                 复制连接口令
-              </GlassButton>
-              <GlassButton
+              </button>
+              <button
+                type="button"
                 id="syncPasteTokenBtn"
-                size="sm"
-                material="tinted"
-                icon={<KeyRound />}
-                iconPosition="start"
                 onClick={() => setShowTokenPaste((v) => !v)}
-                className="w-full sm:w-auto bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+                className="w-full sm:w-auto lg-btn-secondary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-9 max-sm:min-h-10 px-3"
               >
+                <KeyRound className="w-3.5 h-3.5" />
                 导入口令 / 文件
-              </GlassButton>
+              </button>
               {runtimeInfo?.platform === 'electron' && (
-                <GlassButton
-                  size="sm"
-                  material="tinted"
-                  icon={<FolderOpen />}
-                  iconPosition="start"
+                <button
+                  type="button"
                   onClick={() => void platformAPI.openArchiveDir()}
-                  className="w-full sm:w-auto bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+                  className="w-full sm:w-auto lg-btn-secondary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-9 max-sm:min-h-10 px-3"
                 >
+                  <FolderOpen className="w-3.5 h-3.5" />
                   打开数据目录
-                </GlassButton>
+                </button>
               )}
             </div>
           </div>
@@ -328,7 +326,7 @@ export function SyncView() {
               onApplyToken={() => void handleApplyToken()}
               onPickConfigJson={(f) => void handlePickConfigJson(f)}
               placeholder="粘贴从其他设备复制的连接口令，或点击右侧选择配置文件"
-              fileLabel="选择配置文件 (.json)"
+              fileLabel="选择连接配置文件"
             />
           )}
 
@@ -342,19 +340,19 @@ export function SyncView() {
 
             <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[var(--lg-hair)]">
               <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-6 gap-y-2.5">
-                <Checkbox
-                  size="sm"
-                  shape="circle"
-                  color={activeSeed.color}
-                  checked={form.archiveSuite}
-                  onChange={(checked) => setForm({ ...form, archiveSuite: checked })}
-                  label="同步时在电脑本地备份一份完整游戏存档（仅电脑端）"
-                />
+                {runtimeInfo?.platform === 'electron' && (
+                  <Checkbox
+                    size="sm"
+                    shape="circle"
+                    checked={form.archiveSuite}
+                    onChange={(checked) => setForm({ ...form, archiveSuite: checked })}
+                    label="同步时在电脑本地备份一份完整游戏存档"
+                  />
+                )}
 
                 <Checkbox
                   size="sm"
                   shape="circle"
-                  color={activeSeed.color}
                   checked={form.harukiAutoUpload}
                   onChange={(checked) => setForm({ ...form, harukiAutoUpload: checked })}
                   label="同步后自动上传游戏存档到 Haruki 工具箱"
@@ -367,36 +365,35 @@ export function SyncView() {
               </div>
 
               <div className="w-full sm:w-auto flex items-center justify-start sm:justify-end gap-2.5 flex-nowrap sm:ml-auto">
-                <GlassButton
+                <button
                   type="submit"
-                  size="md"
-                  material="tinted"
-                  icon={<Save />}
-                  iconPosition="start"
-                  className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+                  className="lg-btn-secondary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-10 px-4"
                 >
+                  <Save className="w-4 h-4" />
                   保存配置
-                </GlassButton>
-                <GlassActionButton
-                  size="md"
-                  material="tinted"
-                  icon={<RefreshCw />}
+                </button>
+                <button
+                  type="button"
                   disabled={syncing}
-                  pendingLabel="同步中…"
-                  successLabel="已同步"
-                  errorLabel="失败，重试"
-                  resetAfter={2400}
-                  onAction={handleSync}
-                  className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
+                  onClick={handleSync}
+                  className="lg-btn-primary h-10 px-5 rounded-full text-sm! font-semibold! inline-flex items-center justify-center gap-2 lg-interactive cursor-pointer"
                 >
-                  立即同步
-                </GlassActionButton>
+                  {syncing || syncFeedback !== 'ok' ? (
+                    <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4" />
+                  )}
+                  {syncing ? '同步中…' : syncFeedback === 'ok' ? '已同步' : syncFeedback === 'err' ? '失败，重试' : '立即同步'}
+                </button>
               </div>
             </div>
           </form>
 
-          {(savedNotice || lastSyncResult) && (
-            <div className="lg-tile rounded-[14px] p-3.5 text-xs space-y-1">
+          {(savedNotice || syncSaveError || lastSyncResult) && (
+            <div className="lg-tile rounded-2xl p-3.5 text-xs space-y-1">
+              {syncSaveError && (
+                <div className="text-[var(--lg-ember)] font-semibold">{syncSaveError}</div>
+              )}
               {savedNotice && (
                 <div className="text-[var(--lg-jade)] font-semibold flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -458,21 +455,18 @@ export function SyncView() {
               onChange={handleFileImport}
               className="hidden"
             />
-            <GlassButton
-              size="md"
-              material="tinted"
-              icon={<Upload />}
-              iconPosition="start"
+            <button
+              type="button"
               onClick={() => dataFileInputRef.current?.click()}
-              className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+              className="lg-btn-secondary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-10 px-4"
             >
-              选择数据文件 (.json)
-            </GlassButton>
+              <Upload className="w-4 h-4" />
+              选择游戏存档文件
+            </button>
 
             <Checkbox
               size="sm"
               shape="circle"
-              color={activeSeed.color}
               checked={persistImport}
               onChange={setPersistImport}
               label="记住导入的数据（下次打开仍保留）"
@@ -501,27 +495,25 @@ export function SyncView() {
                   placeholder="粘贴 Haruki 上传码（仅加密保存在本机）"
                   autoComplete="off"
                   toggleAriaLabel="显示或隐藏 Haruki 上传码"
-                  inputClassName="w-full h-10 pl-3.5 pr-10 rounded-full text-xs lg-tile border border-transparent text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:bg-[var(--lg-surface)] focus:border-[var(--lg-hair)] transition"
-                  iconClassName="w-3.5 h-3.5"
+                  inputClassName="w-full h-10 pl-3.5 pr-11 rounded-xl text-sm! lg-tile border border-[var(--lg-hair)] text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] focus:bg-[var(--lg-surface)] focus:border-[var(--lg-accent)] transition"
+                  iconClassName="w-4 h-4"
                 />
               </div>
 
-              <GlassButton
-                size="md"
-                material="tinted"
-                icon={<RefreshCw className={uploadingHaruki ? 'animate-spin' : ''} />}
-                iconPosition="start"
+              <button
+                type="button"
                 onClick={() => void handleUploadHarukiNow()}
                 disabled={uploadingHaruki}
-                className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
+                className="lg-btn-primary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-10 px-4"
               >
+                <RefreshCw className={`w-4 h-4 ${uploadingHaruki ? 'animate-spin' : ''}`} />
                 {uploadingHaruki ? '正在上传…' : '立即上传存档到 Haruki'}
-              </GlassButton>
+              </button>
             </div>
 
             {harukiUploadNotice && (
               <div
-                className={`rounded-[12px] px-3 py-2 font-semibold ${
+                className={`rounded-xl px-3 py-2 font-semibold ${
                   harukiUploadNotice.status === 'error'
                     ? 'bg-[var(--lg-ember-wash)] text-[var(--lg-ember)]'
                     : harukiUploadNotice.status === 'skipped'
@@ -556,10 +548,10 @@ export function SyncView() {
             {[
               {
                 label: '游戏资料版本',
-                value: masterVersions?.data_version ? `v${masterVersions.data_version}` : '内置基准',
+                value: masterVersions?.data_version ? `v${masterVersions.data_version}` : '默认资料',
               },
               {
-                label: '客户端外壳',
+                label: '应用主体',
                 value: `v${runtimeInfo?.shellVersion || '1.0.0'}`,
               },
               {
@@ -568,7 +560,7 @@ export function SyncView() {
                 note: runtimeInfo?.otaActive ? '· 在线更新版' : '· 初始内置',
               },
             ].map((tile) => (
-              <div key={tile.label} className="lg-tile rounded-[14px] px-3.5 py-2.5">
+              <div key={tile.label} className="lg-tile rounded-2xl px-3.5 py-2.5">
                 <div className="text-[11px] font-medium text-[var(--lg-titanium)]">{tile.label}</div>
                 <div className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--lg-ink)]">
                   {tile.value}
@@ -582,48 +574,45 @@ export function SyncView() {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-end gap-2.5">
-            <label className="flex-1 min-w-[240px]">
-              <span className="text-xs font-medium text-[var(--lg-titanium)]">
-                自定义更新源地址（通常留空，默认跟随上方同步服务器）
-              </span>
+          <details className="text-xs text-[var(--lg-titanium)]">
+            <summary className="cursor-pointer font-medium">高级设置：自定义更新源地址</summary>
+            <label className="block mt-2">
+              留空时使用同步服务器的默认更新源
               <input
                 type="url"
                 value={form.updateManifestUrl}
                 onChange={(e) => setForm({ ...form, updateManifestUrl: e.target.value })}
                 placeholder={manifestPreview || '留空即自动使用上方同步服务器的默认更新源'}
-                className="mt-1.5 w-full h-10 px-3.5 rounded-[14px] text-sm lg-tile border border-transparent text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:bg-[var(--lg-surface)] focus:border-[var(--lg-hair)] transition"
+                className="mt-1.5 w-full h-10 px-3.5 rounded-xl text-sm! lg-tile border border-[var(--lg-hair)] text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] focus:bg-[var(--lg-surface)] focus:border-[var(--lg-accent)] transition"
               />
             </label>
+          </details>
 
-            <GlassButton
-              size="md"
-              material="tinted"
-              icon={<RefreshCw className={checkingUpdate ? 'animate-spin' : ''} />}
-              iconPosition="start"
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
               onClick={handleCheckUpdate}
               disabled={checkingUpdate}
-              className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
+              className="lg-btn-primary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-10 px-4"
             >
+              <RefreshCw className={`w-4 h-4 ${checkingUpdate ? 'animate-spin' : ''}`} />
               {checkingUpdate ? '检查中…' : '检查更新'}
-            </GlassButton>
+            </button>
 
             {runtimeInfo?.otaActive && (
-              <GlassButton
-                size="md"
-                material="tinted"
-                icon={<RotateCcw />}
-                iconPosition="start"
+              <button
+                type="button"
                 onClick={handleResetOta}
-                className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+                className="lg-btn-secondary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-10 px-4"
               >
+                <RotateCcw className="w-4 h-4" />
                 恢复初始版本
-              </GlassButton>
+              </button>
             )}
           </div>
 
           {updateCheck && (
-            <div className="lg-tile rounded-[16px] p-4 space-y-2.5 text-xs">
+            <div className="lg-tile rounded-2xl p-4 space-y-2.5 text-xs">
               {!updateCheck.ok ? (
                 <div className="text-[var(--lg-ember)] font-semibold">
                   检查失败：{updateCheck.error}
@@ -650,17 +639,15 @@ export function SyncView() {
 
                   <div className="flex flex-wrap gap-2 pt-1">
                     {updateCheck.hasWebUpdate ? (
-                      <GlassButton
-                        size="md"
-                        material="tinted"
-                        icon={<Download />}
-                        iconPosition="start"
+                      <button
+                        type="button"
                         onClick={handleApplyWebOta}
                         disabled={applyingUpdate}
-                        className="bg-[var(--lg-jade)] text-white"
+                        className="bg-[var(--lg-jade)] text-white lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-10 px-4"
                       >
+                        <Download className="w-4 h-4" />
                         立即在线更新 (v{updateCheck.manifest?.webVersion})
-                      </GlassButton>
+                      </button>
                     ) : (
                       <span className="px-3 py-1.5 rounded-full bg-[var(--lg-jade-wash)] text-[var(--lg-jade)] font-semibold">
                         当前已是最新版本
@@ -668,17 +655,15 @@ export function SyncView() {
                     )}
 
                     {updateCheck.hasShellUpdate && shellTarget && (
-                      <GlassButton
-                        size="md"
-                        material="tinted"
-                        icon={<Download />}
-                        iconPosition="start"
+                      <button
+                        type="button"
                         onClick={handleInstallShell}
                         disabled={applyingUpdate}
-                        className="bg-[var(--lg-amber)] text-white"
+                        className="bg-[var(--lg-amber)] text-white lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-10 px-4"
                       >
+                        <Download className="w-4 h-4" />
                         下载安装新版应用 (v{shellTarget.version})
-                      </GlassButton>
+                      </button>
                     )}
                   </div>
                 </>

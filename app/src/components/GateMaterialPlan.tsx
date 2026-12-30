@@ -17,13 +17,13 @@ function MaterialPlan({ m, hasSyncedSites }: { m: PlannedMaterial; hasSyncedSite
             {m.A ? '下一级急需' : m.D ? '长期储备' : '已备齐'}{isRare(m) && ' · 稀有'}
           </span>
         </div>
-        <span className="font-semibold shrink-0 whitespace-nowrap">库存 {m.stock}</span>
+        <span className="font-semibold shrink-0 whitespace-nowrap">库存 {m.stock} 个</span>
       </div>
       <div className="grid grid-cols-3 gap-1 py-2 border-y border-[var(--lg-hair)]">
-        <span>下一级</span><span>需 {m.next}</span><strong>缺 {m.A}</strong>
-        <span>到满级</span><span>需 {m.total}</span><strong>缺 {m.D}</strong>
+        <span>下一级</span><span>需 {m.next} 个</span><strong>缺 {m.A} 个</strong>
+        <span>到满级</span><span>需 {m.total} 个</span><strong>缺 {m.D} 个</strong>
       </div>
-      {m.K != null && m.K > 1 && <p>各门同步推进，第 {m.K} 次升级时出现缺口</p>}
+      {m.K != null && m.K > 1 && <p>后续第 {m.K} 级升级时将出现缺料</p>}
       <div>
         {m.M == null && <p>来源未知</p>}
         {sites.map(site => {
@@ -73,14 +73,14 @@ export function GateMaterialPlan({ plan, initialOpen }: { plan: GatePlan; initia
           <span className="font-semibold text-base">完整材料规划</span>
           {!!plan.materials.length && <>
             <span className="text-xs text-[var(--lg-titanium)] ml-auto">下一级缺 {urgent} 种</span>
-            <ChevronDown className={open ? 'rotate-180' : ''} size={18} />
+            <ChevronDown className={open ? 'rotate-180' : ''} size={16} />
           </>}
         </button>
       </h3>
       {message && <p className="text-sm pb-2">{message}</p>}
       {open && !!plan.materials.length && <>
         <p className="text-xs leading-relaxed text-[var(--lg-titanium)]">
-          每次推进，所有未满级大门各升一级。满级需求包含下一级，共享库存只扣一次。各图仅列出可采点位。
+          按全部大门逐级升满汇总，共用材料不重复计算，各图仅列出当前可采点位。
           {absent.length > 0 && '尚未同步：' + absent.map(site => SITE_NAMES[site]).join('、') + '。'}
         </p>
         <ul className="grid gap-3 mt-3 md:grid-cols-2 xl:grid-cols-3">

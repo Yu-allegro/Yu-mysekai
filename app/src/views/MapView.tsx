@@ -116,7 +116,7 @@ export function MapView() {
   const [matSearch, setMatSearch] = useState('');
   const [showCalib, setShowCalib] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 900 : true,
+    typeof window !== 'undefined' ? window.innerWidth >= 1200 : true,
   );
   const [inspectedPoint, setInspectedPoint] = useState<{
     x: number;
@@ -388,6 +388,7 @@ export function MapView() {
     return [...agg.values()];
   }, [dropsByPos, inspectedPoint, summary.materialByKey]);
 
+  const typeName = inspectedPoint?.fixture && TYPE_CN[getFixtureType(master, inspectedPoint.fixture)];
   const fallbackTheme = SITE_THEME[site];
   const pinWorldSize = Math.min(42, Math.max(isNarrow ? 24 : 29, 36 * tf.scale)) / tf.scale;
   const invScale = 1 / Math.max(tf.scale, 1e-4);
@@ -552,13 +553,13 @@ export function MapView() {
       </div>
 
       <div ref={topBarRef} className="absolute map-top-bar pr-2 left-3 right-3 sm:left-5 sm:right-5 z-10 flex flex-wrap items-center gap-2 pointer-events-none">
-        <div className="max-w-full pointer-events-auto max-sm:w-full max-sm:[&>div]:w-full max-sm:[&_button]:flex-1 max-sm:[&_button]:!px-0 max-sm:[&_button]:!text-[13px] max-sm:[&_button]:min-h-12">
+        <div className="max-w-full pointer-events-auto max-sm:w-full max-sm:[&>div]:w-full max-sm:[&_button]:flex-1 max-sm:[&_button]:!px-0">
           <GlassTabs
             aria-label="采集地图切换"
             size={isNarrow ? 'sm' : 'md'}
             value={String(site)}
             onValueChange={(next) => switchSite(Number(next) as HarvestSiteId)}
-            className="!bg-white/85 dark:!bg-neutral-900/85 backdrop-blur-md shadow-sm ring-1 ring-black/5 dark:ring-white/15"
+            className="!bg-[var(--lg-surface)] backdrop-blur-md shadow-sm ring-1 ring-black/5 dark:ring-white/15"
             options={HARVEST_SITES.map((id) => ({
               value: String(id),
               label: <span data-site={id}>{SITE_NAMES[id]}</span>,
@@ -566,32 +567,31 @@ export function MapView() {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 ml-auto pointer-events-auto max-sm:[&_button]:!px-3 max-sm:[&_button]:min-h-12">
+        <div className="flex flex-wrap items-center gap-2 ml-auto pointer-events-auto max-sm:[&_button]:min-h-12">
           <GlassButton
             id="calibToggle"
             size="md"
             material="tinted"
             icon={<Compass />}
-            iconPosition="start"
+            aria-label={showCalib ? '隐藏坐标对齐点' : '显示坐标对齐点'}
             onClick={() => setShowCalib((v) => !v)}
             title="调试用：显示地图坐标对齐参考点"
-            className={
-              showCalib
-                ? 'bg-[var(--lg-amber)] text-white'
-                : 'bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white'
-            }
-          >
-            {isNarrow ? (showCalib ? '隐藏' : '对齐') : (showCalib ? '隐藏对齐点' : '坐标对齐')}
-          </GlassButton>
+            className={`w-10 max-sm:w-12 !px-0 ${showCalib
+              ? 'bg-[var(--lg-amber)] text-white'
+              : 'bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]'
+            }`}
+          />
 
           {highlighted.length > 0 && (
-            <span
+            <button
+              type="button"
               id="hi"
-              className="lg-glass rounded-full px-3 h-10 text-xs font-semibold text-[var(--lg-ink)] flex items-center gap-1 whitespace-nowrap tabular-nums"
+              onClick={() => setDrawerOpen(true)}
+              className="bg-[var(--lg-surface-elevated)] border border-[var(--lg-hair)] rounded-full px-3 h-10 text-xs! font-semibold! text-[var(--lg-ink)] flex items-center gap-1 whitespace-nowrap tabular-nums lg-interactive cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
               {smart ? '智能高亮' : '高亮'} {highlighted.length} 项
-            </span>
+            </button>
           )}
 
           <GlassButton
@@ -605,7 +605,7 @@ export function MapView() {
             className={
               drawerOpen
                 ? 'bg-[var(--lg-accent)] text-[var(--lg-on-accent)]'
-                : 'bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white'
+                : 'bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]'
             }
           >
             {isNarrow ? '筛选' : '筛选面板'}
@@ -622,7 +622,7 @@ export function MapView() {
         <GlassButtonGroup
           aria-label="地图缩放控制"
           size="md"
-          className="bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white"
+          className="bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]"
         >
           <GlassButtonGroupItem onClick={() => zoomAt(1.25)} aria-label="放大地图" className="px-0">
             <Plus />
@@ -661,32 +661,31 @@ export function MapView() {
 
           <div className="min-h-0 overflow-y-auto overscroll-contain px-1 -mx-1">
             {plan && <GateSuggestions plan={plan} site={site} />}
-            <div className="flex items-center gap-2 mb-2.5 pr-2 [&>div]:min-w-0">
+            <div className="flex items-center gap-2 mb-2.5 [&>div]:min-w-0">
               <SearchPillInput
                 id="materialSearch"
                 value={matSearch}
                 onChange={setMatSearch}
                 placeholder="搜索材料名称…"
                 ariaLabel="搜索材料"
-                className="h-10 max-sm:min-h-12 pl-8 pr-3 text-xs lg-tile placeholder:!text-[var(--lg-titanium)] border border-transparent focus:bg-[var(--lg-surface)] focus:border-[var(--lg-hair)] transition"
+                className="h-10 max-sm:min-h-12 pl-8 pr-3 text-sm! lg-tile placeholder:!text-[var(--lg-titanium)] border border-transparent focus:bg-[var(--lg-surface)] focus:border-[var(--lg-accent)] transition"
                 iconClassName="w-3.5 h-3.5 left-3"
               />
-              <GlassButton
+              <button
+                type="button"
                 id="clearHighlights"
-                size="sm"
-                material="tinted"
                 onClick={() => setSiteManual(site, [])}
                 title="取消地图上的材料高亮"
                 aria-label="取消高亮"
-                className="!px-3 max-sm:min-h-12 bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+                className="lg-btn-secondary lg-interactive rounded-full text-xs! font-semibold! whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 h-10 max-sm:min-h-12 px-3"
               >
                 取消高亮
-              </GlassButton>
+              </button>
             </div>
 
             <div id="matList" className="space-y-1">
               {filteredMaterials.length === 0 ? (
-                <div className="text-center py-6 px-3 text-xs text-[var(--lg-titanium)] lg-tile rounded-[16px] space-y-2.5">
+                <div className="text-center py-6 px-3 text-xs text-[var(--lg-titanium)] lg-tile rounded-2xl space-y-2.5">
                   {mysekai ? (
                     <div>没有匹配的材料</div>
                   ) : (
@@ -694,22 +693,20 @@ export function MapView() {
                       <div className="font-semibold text-[var(--lg-ink)]">尚未导入烤森数据</div>
                       <div>完成服务器同步或导入本地数据文件后，即可在此高亮查找采集点</div>
                       <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                        <GlassButton
-                          size="sm"
-                          material="tinted"
+                        <button
+                          type="button"
                           onClick={openOnboarding}
-                          className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
+                          className="lg-btn-primary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-9 max-sm:min-h-10 px-3"
                         >
                           打开新手引导
-                        </GlassButton>
-                        <GlassButton
-                          size="sm"
-                          material="tinted"
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => setNavTab('sync')}
-                          className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+                          className="lg-btn-secondary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-9 max-sm:min-h-10 px-3"
                         >
                           前往同步页
-                        </GlassButton>
+                        </button>
                       </div>
                     </>
                   )}
@@ -723,7 +720,7 @@ export function MapView() {
                       type="button"
                       aria-pressed={selected}
                       onClick={() => toggleMaterial(m.key)}
-                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 max-sm:min-h-12 rounded-[14px] text-left text-xs transition cursor-pointer ${
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 max-sm:min-h-12 rounded-xl text-left text-xs transition cursor-pointer ${
                         selected
                           ? 'bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)] ring-1 ring-[var(--lg-accent-ring)] font-semibold'
                           : 'bg-transparent text-[var(--lg-ink)] hover:bg-[var(--lg-tile)]'
@@ -733,13 +730,13 @@ export function MapView() {
                         <img
                           src={assetUrl(`icons/material/${m.iconAssetbundleName}.png`)}
                           alt=""
-                          className={`w-7 h-7 rounded-[9px] object-contain shrink-0 ${
+                          className={`w-7 h-7 rounded-lg object-contain shrink-0 ${
                             selected ? 'bg-white/90 p-0.5' : 'bg-[var(--lg-tile)]'
                           }`}
                         />
                       ) : (
                         <span
-                          className="w-3 h-3 rounded-full shrink-0"
+                          className="w-3.5 h-3.5 rounded-full shrink-0"
                           style={{ backgroundColor: colorForMaterial(m) }}
                         />
                       )}
@@ -758,7 +755,7 @@ export function MapView() {
               )}
             </div>
 
-            {highlighted.length > 0 && (
+            {!smart && highlighted.length > 0 && (
               <div className="mt-2.5 pt-2.5 border-t border-[var(--lg-hair)] space-y-1">
                 {highlighted.map((k) => {
                   const m = summary.materialByKey.get(k);
@@ -775,16 +772,16 @@ export function MapView() {
               </div>
             )}
             <details className="mt-2 text-xs">
-              <summary className="cursor-pointer py-3 font-semibold">站点统计 · {summary.fixturesCount} 个采集点</summary>
+              <summary className="cursor-pointer py-3 font-semibold">本图统计 · {summary.fixturesCount} 个采集点</summary>
               <div className="grid grid-cols-2 gap-2 mb-3">
                 {[
-                  ['掉落项总数', summary.dropsCount],
-                  ['采集点数量', summary.fixturesCount],
+                  ['采集点总数', summary.fixturesCount],
                   ['材料种类', summary.uniqueResources],
+                  ['掉落项总数', summary.dropsCount],
                   ['含掉落位置', summary.uniquePoints],
                 ].map(([label, val]) => (
-                  <div key={String(label)} className="lg-tile rounded-[14px] px-3 py-2">
-                    <div className="text-lg font-semibold tabular-nums leading-tight">{val}</div>
+                  <div key={String(label)} className="lg-tile rounded-xl px-3 py-2">
+                    <div className="text-xl font-semibold tabular-nums leading-tight">{val}</div>
                     <div className="text-[11px] text-[var(--lg-titanium)] mt-0.5">{label}</div>
                   </div>
                 ))}
@@ -797,7 +794,7 @@ export function MapView() {
                       key={t}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] lg-tile text-[var(--lg-titanium)]"
                     >
-                      <FixtureSvgIcon type={t} className="w-3 h-3 text-[var(--lg-ink)]" />
+                      <FixtureSvgIcon type={t} className="w-3.5 h-3.5 text-[var(--lg-ink)]" />
                       <span>{TYPE_CN[t] || '其他'}</span>
                       <strong className="text-[var(--lg-ink)] font-semibold tabular-nums">{count}</strong>
                     </span>
@@ -819,7 +816,7 @@ export function MapView() {
         >
           <div className="flex items-start justify-between gap-2 mb-2.5">
             <div className="flex items-center gap-2.5">
-              <span className="w-9 h-9 rounded-[12px] lg-tile text-[var(--lg-ink)] flex items-center justify-center shrink-0">
+              <span className="w-9 h-9 rounded-xl lg-tile text-[var(--lg-ink)] flex items-center justify-center shrink-0">
                 <FixtureSvgIcon
                   type={
                     inspectedPoint.fixture ? getFixtureType(master, inspectedPoint.fixture) : 'other'
@@ -828,9 +825,9 @@ export function MapView() {
                 />
               </span>
               <div>
-                <h3 id="mapInspectorTitle" className="text-sm font-semibold leading-tight">
+                <h3 id="mapInspectorTitle" className="text-base font-semibold leading-tight">
                   {inspectedPoint.fixture
-                    ? `${TYPE_CN[getFixtureType(master, inspectedPoint.fixture)] || '采集点'}采集点`
+                    ? (typeName ? `${typeName}采集点` : '采集点')
                     : '掉落点详情'}
                 </h3>
                 <div className="text-[11px] text-[var(--lg-titanium)] tabular-nums mt-0.5">
@@ -874,7 +871,7 @@ export function MapView() {
                       <img
                         src={assetUrl(`icons/material/${d.icon}.png`)}
                         alt=""
-                        className="w-6 h-6 rounded-[8px] object-contain bg-[var(--lg-tile)] shrink-0"
+                        className="w-6 h-6 rounded-lg object-contain bg-[var(--lg-tile)] shrink-0"
                       />
                     )}
                     <span className="truncate font-medium">{d.name}</span>

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, Eye, EyeOff, Search } from 'lucide-react';
 import { Switch } from '@/components/liquid-glass/controls/Switch';
-import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { STATUS_LABELS, type FixtureOwnershipStatus } from '../lib/progress';
 
 const STATUS_PILL_STYLES: Record<FixtureOwnershipStatus, string> = {
@@ -40,7 +39,7 @@ export function ProgressHeroCard({
   return (
     <div className="lg-card rounded-3xl p-5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-medium text-[var(--lg-titanium)]">{label}</span>
+        <span className="text-xs font-medium text-[var(--lg-titanium)]">{label}</span>
         <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold tabular-nums bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)]">
           {badgeText}
         </span>
@@ -68,6 +67,35 @@ export function ProgressHeroCard({
   );
 }
 
+export function FilterPills<T extends string>({
+  value, onValueChange, options, 'aria-label': label,
+}: {
+  value: T;
+  onValueChange: (value: T) => void;
+  options: { value: T; label: ReactNode }[];
+  'aria-label': string;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          onClick={() => onValueChange(option.value)}
+          className={`min-h-9 max-sm:min-h-10 px-3 rounded-full text-xs! font-semibold! lg-interactive cursor-pointer ${
+            value === option.value
+              ? 'bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)]'
+              : 'bg-[var(--lg-tile)] text-[var(--lg-titanium)]'
+          }`}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function SwitchPill({
   checked,
   onChange,
@@ -76,7 +104,6 @@ export function SwitchPill({
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
-  color?: string;
   label: string;
   className?: string;
 }) {
@@ -93,7 +120,7 @@ export function SearchPillInput({
   placeholder,
   id,
   ariaLabel,
-  className = 'h-12 pl-10 pr-4 text-sm bg-[var(--lg-surface)] border border-[var(--lg-hair)] focus:border-[var(--lg-ink)]/30',
+  className = 'h-12 pl-10 pr-4 text-sm! bg-[var(--lg-surface)] border border-[var(--lg-hair)] focus:border-[var(--lg-accent)]',
   iconClassName = 'w-4 h-4 left-4',
 }: {
   value: string;
@@ -116,7 +143,7 @@ export function SearchPillInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={ariaLabel}
-        className={`w-full rounded-full text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none ${className}`}
+        className={`w-full min-w-0 rounded-full text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] ${className}`}
       />
     </div>
   );
@@ -125,10 +152,10 @@ export function SearchPillInput({
 export function SectionHeading({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div className="flex items-baseline gap-2.5 pt-1">
-      <h2 className="text-[18px] sm:text-[20px] font-semibold tracking-tight text-[var(--lg-ink)]">
+      <h2 className="text-xl font-semibold tracking-tight text-[var(--lg-ink)]">
         {title}
       </h2>
-      <span className="text-[14px] sm:text-[15px] font-medium text-[var(--lg-titanium)] tabular-nums">
+      <span className="text-sm font-medium text-[var(--lg-titanium)] tabular-nums">
         {subtitle}
       </span>
     </div>
@@ -149,15 +176,14 @@ export function LoadMoreButton({
   if (totalCount <= visibleCount) return null;
   return (
     <div className="flex items-center justify-center pt-2">
-      <GlassButton
+      <button
+        type="button"
         id={id}
-        size="md"
-        material="tinted"
         onClick={onClick}
-        className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)] tabular-nums"
+        className="inline-flex items-center justify-center h-10 px-5 rounded-full text-sm! font-semibold! tabular-nums lg-btn-primary lg-interactive cursor-pointer"
       >
         加载更多（已显示 {visibleCount} / {totalCount} 条）
-      </GlassButton>
+      </button>
     </div>
   );
 }
@@ -197,7 +223,7 @@ export function SecretInput({
         type="button"
         onClick={onToggleShown}
         aria-label={toggleAriaLabel}
-        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[var(--lg-titanium)] hover:text-[var(--lg-ink)] cursor-pointer"
+        className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 max-sm:w-10 max-sm:h-10 max-sm:after:content-[''] max-sm:after:absolute max-sm:after:-inset-0.5 flex items-center justify-center rounded-full text-[var(--lg-titanium)] hover:text-[var(--lg-ink)] cursor-pointer"
       >
         {shown ? <EyeOff className={iconClassName} /> : <Eye className={iconClassName} />}
       </button>
@@ -280,7 +306,7 @@ export function KpiTile({
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-[var(--lg-titanium)]">{label}</span>
         {badge && (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--lg-jade-wash)] text-[var(--lg-jade)]">
+          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--lg-jade-wash)] text-[var(--lg-jade)]">
             {badge}
           </span>
         )}
@@ -297,13 +323,13 @@ export function KpiTile({
       <button
         type="button"
         onClick={onClick}
-        className="text-left lg-tile hover:bg-[var(--lg-tile-hover)] rounded-[14px] p-3.5 lg-interactive cursor-pointer"
+        className="text-left lg-tile hover:bg-[var(--lg-tile-hover)] rounded-2xl p-3.5 lg-interactive cursor-pointer"
       >
         {inner}
       </button>
     );
   }
-  return <div className="lg-tile rounded-[14px] p-3.5">{inner}</div>;
+  return <div className="lg-tile rounded-2xl p-3.5">{inner}</div>;
 }
 
 export function CharacterChip({
@@ -371,6 +397,7 @@ export function TokenImportBox({
   compact?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const buttonCls = `rounded-full font-semibold! cursor-pointer lg-interactive ${compact ? 'h-8 px-3.5 text-xs!' : 'h-10 px-4 text-sm!'}`;
   const handleFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) onPickConfigJson(file);
@@ -380,8 +407,8 @@ export function TokenImportBox({
     <div
       className={
         compact
-          ? 'rounded-[12px] p-2.5 bg-[var(--lg-surface)] border border-[var(--lg-hair)] flex flex-wrap items-center gap-2 text-xs'
-          : 'lg-tile rounded-[16px] p-3 flex flex-wrap items-center gap-2 text-xs'
+          ? 'rounded-xl p-2.5 bg-[var(--lg-surface)] border border-[var(--lg-hair)] flex flex-wrap items-center gap-2 text-xs'
+          : 'lg-tile rounded-2xl p-3 flex flex-wrap items-center gap-2 text-xs'
       }
     >
       <input
@@ -390,29 +417,21 @@ export function TokenImportBox({
         value={tokenInput}
         onChange={(e) => onTokenInputChange(e.target.value)}
         placeholder={placeholder}
-        className={
-          compact
-            ? 'flex-1 min-w-[180px] h-8 px-3 rounded-full lg-tile border border-transparent outline-none focus:border-[var(--lg-hair)]'
-            : 'flex-1 min-w-[220px] h-10 px-3.5 rounded-full bg-[var(--lg-surface)] border border-[var(--lg-hair)] text-[var(--lg-ink)] outline-none focus:border-[var(--lg-ink)]/35'
-        }
+        className={`flex-1 rounded-full text-sm! text-[var(--lg-ink)] border border-[var(--lg-hair)] focus:border-[var(--lg-accent)] ${
+          compact ? 'min-w-[180px] h-9 px-3 bg-[var(--lg-tile)]' : 'min-w-[220px] h-10 px-3.5 bg-[var(--lg-surface)]'
+        }`}
       />
-      <GlassButton
-        size={compact ? 'sm' : 'md'}
-        material="tinted"
-        onClick={onApplyToken}
-        className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
-      >
+      <button type="button" onClick={onApplyToken} className={`lg-btn-primary ${buttonCls}`}>
         填入配置
-      </GlassButton>
+      </button>
       <input ref={inputRef} type="file" accept=".json" onChange={handleFile} className="hidden" />
-      <GlassButton
-        size={compact ? 'sm' : 'md'}
-        material="tinted"
+      <button
+        type="button"
         onClick={() => inputRef.current?.click()}
-        className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+        className={`lg-btn-secondary ${buttonCls}`}
       >
         {fileLabel}
-      </GlassButton>
+      </button>
     </div>
   );
 }
@@ -431,11 +450,9 @@ export function ServerAuthInputs({
   compact?: boolean;
 }) {
   const [showPwd, setShowPwd] = useState(false);
-  const baseCls = compact
-    ? 'w-full h-9 rounded-[12px] bg-[var(--lg-surface)] border border-[var(--lg-hair)] outline-none focus:border-[var(--lg-ink)]/35'
-    : 'w-full h-10 rounded-[14px] text-sm lg-tile border border-transparent text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] outline-none focus:bg-[var(--lg-surface)] focus:border-[var(--lg-hair)] transition';
+  const baseCls = `w-full rounded-xl text-sm! bg-[var(--lg-tile)] focus:bg-[var(--lg-surface)] border border-[var(--lg-hair)] focus:border-[var(--lg-accent)] text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] transition-colors ${compact ? 'h-9' : 'h-10'}`;
   const textCls = `${baseCls} ${compact ? 'px-3' : 'px-3.5'}`;
-  const pwdCls = `${baseCls} ${compact ? 'pl-3 pr-9' : 'pl-3.5 pr-10'}`;
+  const pwdCls = `${baseCls} ${compact ? 'pl-3 pr-10' : 'pl-3.5 pr-11'}`;
   const labelCls = compact ? 'font-medium text-[var(--lg-titanium)]' : 'text-xs font-medium text-[var(--lg-titanium)]';
   const gap = compact ? 'mt-1' : 'mt-1.5';
   return (

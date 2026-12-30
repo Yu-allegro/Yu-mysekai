@@ -15,7 +15,6 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { GlassButton } from '@/components/liquid-glass/glass-button';
 import { GlassTabs } from '@/components/liquid-glass/glass-tabs';
 import { CharacterChip, ServerAuthInputs, TokenImportBox, useModalDialog } from './ui';
 import { useApp } from '../context/AppContext';
@@ -63,8 +62,8 @@ export function OnboardingModal() {
   const [serverUrl, setServerUrl] = useState(config.serverUrl || DEFAULT_SERVER_URL);
   const [username, setUsername] = useState(config.username || '');
   const [password, setPassword] = useState(config.password || '');
-  const [importNotice, setImportNotice] = useState('');
-  const [cfgNotice, setCfgNotice] = useState('');
+  const [importNotice, setImportNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [cfgNotice, setCfgNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [showTokenBox, setShowTokenBox] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
   const isNarrow = useIsNarrow();
@@ -76,8 +75,8 @@ export function OnboardingModal() {
       setServerUrl(config.serverUrl || DEFAULT_SERVER_URL);
       setUsername(config.username || '');
       setPassword(config.password || '');
-      setImportNotice('');
-      setCfgNotice('');
+      setImportNotice(null);
+      setCfgNotice(null);
       setShowTokenBox(false);
       setTokenInput('');
     }
@@ -103,13 +102,14 @@ export function OnboardingModal() {
     try {
       const parsed = JSON.parse(await file.text()) as Record<string, unknown>;
       importJsonState(parsed, true);
-      setImportNotice(`已成功导入 ${file.name} 并保存在本机`);
+      setImportNotice({ ok: true, text: `已成功导入 ${file.name} 并保存在本机` });
     } catch (err) {
-      setImportNotice(
-        err instanceof Error && err.message.includes('不包含有效')
+      setImportNotice({
+        ok: false,
+        text: err instanceof Error && err.message.includes('不包含有效')
           ? err.message
           : '无法读取该文件，请确认选择的是有效的游戏数据文件（.json）',
-      );
+      });
     } finally {
       e.target.value = '';
     }
@@ -122,15 +122,15 @@ export function OnboardingModal() {
     setPassword(next.password);
     await saveConfig(next);
     setShowTokenBox(false);
-    setCfgNotice(notice);
+    setCfgNotice({ ok: true, text: notice });
   };
 
   const handleImportServerJson = async () => {
-    setCfgNotice('');
+    setCfgNotice(null);
     const res = await platformAPI.importServerJson();
     if (res.canceled) return;
     if (!res.ok) {
-      setCfgNotice(res.error || '读取服务器配置文件失败');
+      setCfgNotice({ ok: false, text: res.error || '读取服务器配置文件失败' });
       return;
     }
     await applyImported(
@@ -140,7 +140,7 @@ export function OnboardingModal() {
   };
 
   const handleApplyToken = async () => {
-    setCfgNotice('');
+    setCfgNotice(null);
     try {
       await applyImported(
         decodeConfigToken(tokenInput),
@@ -148,19 +148,19 @@ export function OnboardingModal() {
       );
       setTokenInput('');
     } catch (err) {
-      setCfgNotice(err instanceof Error ? err.message : String(err));
+      setCfgNotice({ ok: false, text: err instanceof Error ? err.message : String(err) });
     }
   };
 
   const handlePickConfigFile = async (file: File) => {
-    setCfgNotice('');
+    setCfgNotice(null);
     try {
       await applyImported(
         parseServerJsonObject(JSON.parse(await file.text())),
         `已从 ${file.name} 填入连接信息，点击「保存并立即同步」即可！`,
       );
     } catch (err) {
-      setCfgNotice(err instanceof Error ? err.message : String(err));
+      setCfgNotice({ ok: false, text: err instanceof Error ? err.message : String(err) });
     }
   };
 
@@ -172,7 +172,7 @@ export function OnboardingModal() {
       {...dialog}
       role={onboardingOpen ? 'dialog' : undefined}
       aria-label="新手引导"
-      className="lg-dialog lg-dialog-modal lg-card-elevated max-w-2xl rounded-[28px] p-5 sm:p-6 overflow-hidden text-[var(--lg-ink)]"
+      className="lg-dialog lg-dialog-modal lg-card-elevated max-w-2xl rounded-3xl p-5 sm:p-6 overflow-hidden text-[var(--lg-ink)]"
     >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-4 border-b border-[var(--lg-hair)]">
@@ -180,7 +180,7 @@ export function OnboardingModal() {
             <img
               src="./app-icon.png"
               alt="烤森资源工具"
-              className="w-10 h-10 rounded-[12px] object-cover ring-1 ring-black/5 shrink-0"
+              className="w-10 h-10 rounded-xl object-cover ring-1 ring-black/5 shrink-0"
             />
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-semibold leading-tight tracking-tight">
@@ -198,7 +198,7 @@ export function OnboardingModal() {
             aria-label="关闭新手引导"
             className="w-11 h-11 -mr-1.5 -mt-1.5 flex items-center justify-center rounded-full cursor-pointer shrink-0"
           >
-            <span className="w-8 h-8 rounded-full bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white flex items-center justify-center lg-interactive">
+            <span className="w-8 h-8 rounded-full bg-[var(--lg-tile)] hover:bg-[var(--lg-tile-hover)] text-[var(--lg-ink)] flex items-center justify-center lg-interactive">
               <X className="w-4 h-4" />
             </span>
           </button>
@@ -224,7 +224,7 @@ export function OnboardingModal() {
         <div className="flex-1 overflow-y-auto py-1 space-y-4">
           {step === 0 && (
             <div className="space-y-3">
-              <div className="lg-tile rounded-[16px] p-3.5 flex items-center justify-between gap-2 text-xs">
+              <div className="lg-tile rounded-2xl p-3.5 flex items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-[var(--lg-ink)]">当前数据状态</span>
                 {mysekai ? (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--lg-jade-wash)] text-[var(--lg-jade)] font-semibold">
@@ -256,8 +256,8 @@ export function OnboardingModal() {
                     desc: '应用内一键获取最新进度并离线保存；支持 26 位角色主题色，功能与资料可免重装在线更新。',
                   },
                 ].map(({ Icon, title, desc }) => (
-                  <div key={title} className="lg-tile rounded-[16px] p-4 space-y-2">
-                    <span className="w-8 h-8 rounded-[10px] bg-[var(--lg-surface)] text-[var(--lg-ink)] flex items-center justify-center">
+                  <div key={title} className="lg-tile rounded-2xl p-4 space-y-2">
+                    <span className="w-8 h-8 rounded-xl bg-[var(--lg-surface)] text-[var(--lg-ink)] flex items-center justify-center">
                       <Icon className="w-4 h-4" />
                     </span>
                     <div className="text-sm font-semibold">{title}</div>
@@ -270,7 +270,7 @@ export function OnboardingModal() {
 
           {step === 1 && (
             <div className="space-y-3.5">
-              <form onSubmit={handleSyncNow} className="lg-tile rounded-[16px] p-4 space-y-3">
+              <form onSubmit={handleSyncNow} className="lg-tile rounded-2xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-sm font-semibold">
                     <CloudDownload className="w-4 h-4 text-[var(--lg-ink)]" />
@@ -278,33 +278,29 @@ export function OnboardingModal() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {runtimeInfo?.platform === 'electron' && (
-                      <GlassButton
+                      <button
+                        type="button"
                         id="onboardingImportServerJsonBtn"
-                        size="sm"
-                        material="tinted"
-                        icon={<FileJson />}
-                        iconPosition="start"
                         onClick={() => void handleImportServerJson()}
                         title="选择已配置好的服务器配置文件自动填入"
-                        className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+                        className="lg-btn-secondary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-9 max-sm:min-h-10 px-3"
                       >
+                        <FileJson className="w-3.5 h-3.5" />
                         从本机配置文件读取
-                      </GlassButton>
+                      </button>
                     )}
-                    <GlassButton
+                    <button
+                      type="button"
                       id="onboardingToggleTokenBtn"
-                      size="sm"
-                      material="tinted"
-                      icon={<KeyRound />}
-                      iconPosition="start"
                       onClick={() => setShowTokenBox((v) => !v)}
-                      className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+                      className="lg-btn-secondary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-9 max-sm:min-h-10 px-3"
                     >
+                      <KeyRound className="w-3.5 h-3.5" />
                       粘贴口令 / 选配置文件
-                    </GlassButton>
+                    </button>
                   </div>
                 </div>
-
+                <p className="text-xs text-[var(--lg-titanium)]">填写自建或群主提供的同步服务器信息</p>
                 {showTokenBox && (
                   <TokenImportBox
                     compact
@@ -313,12 +309,12 @@ export function OnboardingModal() {
                     onApplyToken={() => void handleApplyToken()}
                     onPickConfigJson={(f) => void handlePickConfigFile(f)}
                     placeholder="粘贴从电脑端「复制连接口令」得到的文本"
-                    fileLabel="选配置文件 (.json)"
+                    fileLabel="选连接配置文件"
                   />
                 )}
 
                 {cfgNotice && (
-                  <div className="text-xs font-semibold text-[var(--lg-jade)]">{cfgNotice}</div>
+                  <div className={`text-xs font-semibold ${cfgNotice.ok ? 'text-[var(--lg-jade)]' : 'text-[var(--lg-ember)]'}`}>{cfgNotice.text}</div>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
@@ -336,23 +332,21 @@ export function OnboardingModal() {
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <span className="text-[11px] text-[var(--lg-titanium)]">
-                    手机/iPad 抓包代理地址（Wi-Fi 代理→自动 填入）：
-                    <code className="px-1.5 py-0.5 rounded bg-[var(--lg-surface)] text-[var(--lg-ink)]">
+                  <details className="min-w-0 text-xs text-[var(--lg-titanium)]">
+                    <summary className="cursor-pointer">手机/iPad 抓包代理地址（高级）</summary>
+                    在 Wi-Fi 的自动代理设置中填入
+                    <code className="break-all px-1.5 py-0.5 rounded-lg bg-[var(--lg-surface)] text-[var(--lg-ink)]">
                       {pacUrl}
                     </code>
-                  </span>
-                  <GlassButton
+                  </details>
+                  <button
                     type="submit"
-                    size="md"
-                    material="tinted"
                     disabled={syncing}
-                    icon={<RefreshCw className={syncing ? 'animate-spin' : ''} />}
-                    iconPosition="start"
-                    className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
+                    className="lg-btn-primary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-10 px-4"
                   >
+                    <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
                     {syncing ? '正在同步…' : '保存并立即同步'}
-                  </GlassButton>
+                  </button>
                 </div>
 
                 {lastSyncResult && (
@@ -368,7 +362,7 @@ export function OnboardingModal() {
                 )}
               </form>
 
-              <div className="lg-tile rounded-[16px] p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="lg-tile rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="text-sm font-semibold flex items-center gap-1.5">
                     <Upload className="w-4 h-4 text-[var(--lg-ink)]" />
@@ -385,19 +379,17 @@ export function OnboardingModal() {
                   onChange={handleImportJson}
                   className="hidden"
                 />
-                <GlassButton
-                  size="md"
-                  material="tinted"
-                  icon={<Upload />}
-                  iconPosition="start"
+                <button
+                  type="button"
                   onClick={() => dataFileInputRef.current?.click()}
-                  className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+                  className="lg-btn-secondary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-10 px-4"
                 >
-                  选择数据文件 (.json)
-                </GlassButton>
+                  <Upload className="w-4 h-4" />
+                  选择游戏存档文件
+                </button>
                 {importNotice && (
-                  <div className="w-full text-xs font-semibold text-[var(--lg-jade)]">
-                    {importNotice}
+                  <div className={`w-full text-xs font-semibold ${importNotice.ok ? 'text-[var(--lg-jade)]' : 'text-[var(--lg-ember)]'}`}>
+                    {importNotice.text}
                   </div>
                 )}
               </div>
@@ -406,7 +398,7 @@ export function OnboardingModal() {
 
           {step === 2 && (
             <div className="space-y-3.5">
-              <div className="lg-tile rounded-[16px] p-4 space-y-3">
+              <div className="lg-tile rounded-2xl p-4 space-y-3">
                 <div className="flex items-center gap-2 text-sm font-semibold">
                   <Compass className="w-4 h-4 text-[var(--lg-ink)]" />
                   <span>明暗模式</span>
@@ -424,7 +416,7 @@ export function OnboardingModal() {
                 />
               </div>
 
-              <div className="lg-tile rounded-[16px] p-4 space-y-3">
+              <div className="lg-tile rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-sm font-semibold">
                     <Palette className="w-4 h-4 text-[var(--lg-ink)]" />
@@ -477,40 +469,35 @@ export function OnboardingModal() {
 
           <div className="flex items-center gap-2">
             {step > 0 && (
-              <GlassButton
-                size="md"
-                material="tinted"
-                icon={<ArrowLeft />}
-                iconPosition="start"
+              <button
+                type="button"
                 onClick={() => setStep((s) => (s - 1) as 0 | 1 | 2)}
-                className="bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white"
+                className="lg-btn-secondary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-10 px-4"
               >
+                <ArrowLeft className="w-4 h-4" />
                 上一步
-              </GlassButton>
+              </button>
             )}
 
             {step < 2 ? (
-              <GlassButton
+              <button
+                type="button"
                 id="onboardingNextBtn"
-                size="md"
-                material="tinted"
-                icon={<ArrowRight />}
-                iconPosition="end"
                 onClick={() => setStep((s) => (s + 1) as 0 | 1 | 2)}
-                className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
+                className="lg-btn-primary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-10 px-4"
               >
                 下一步
-              </GlassButton>
+                <ArrowRight className="w-4 h-4" />
+              </button>
             ) : (
-              <GlassButton
+              <button
+                type="button"
                 id="onboardingFinishBtn"
-                size="md"
-                material="tinted"
                 onClick={() => closeOnboarding(true)}
-                className="bg-[var(--lg-accent)] text-[var(--lg-on-accent)]"
+                className="lg-btn-primary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-10 px-4"
               >
                 完成并开始使用
-              </GlassButton>
+              </button>
             )}
           </div>
         </div>
