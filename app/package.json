@@ -20,7 +20,7 @@
     "@capacitor/app": "^7.0.1",
     "@capacitor/core": "^7.0.2",
     "@capacitor/filesystem": "^7.0.1",
-    "@capacitor/preferences": "^7.0.1",
+    "@capacitor/preferences": "^9.0.3",
     "adm-zip": "^0.6.1",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
