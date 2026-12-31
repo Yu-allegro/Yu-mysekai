@@ -9,6 +9,9 @@ export interface ImportedServerConfig {
   harukiUid?: string;
   harukiAutoUpload?: boolean;
   harukiUploadCode?: string;
+  jpHarukiUid?: string;
+  jpHarukiAutoUpload?: boolean;
+  jpHarukiUploadCode?: string;
 }
 
 const TOKEN_PREFIX = 'mysekai-cfg:';
@@ -86,6 +89,15 @@ export function parseServerJsonObject(obj: unknown): ImportedServerConfig {
     if (typeof rec.harukiUploadCode === 'string' && rec.harukiUploadCode.trim()) {
       out.harukiUploadCode = rec.harukiUploadCode.trim();
     }
+    if (typeof rec.jpHarukiUid === 'string' && rec.jpHarukiUid.trim()) {
+      out.jpHarukiUid = rec.jpHarukiUid.trim();
+    }
+    if (typeof rec.jpHarukiAutoUpload === 'boolean') {
+      out.jpHarukiAutoUpload = rec.jpHarukiAutoUpload;
+    }
+    if (typeof rec.jpHarukiUploadCode === 'string' && rec.jpHarukiUploadCode.trim()) {
+      out.jpHarukiUploadCode = rec.jpHarukiUploadCode.trim();
+    }
     if (!out.serverUrl && !out.username) {
       throw new ConfigImportError('配置文件中未找到有效的服务器地址或同步账号');
     }
@@ -112,16 +124,18 @@ export function mergeImportedConfig(
     ...(imported.harukiUploadCode !== undefined
       ? { harukiUploadCode: imported.harukiUploadCode }
       : {}),
+    ...(imported.jpHarukiUid !== undefined ? { jpHarukiUid: imported.jpHarukiUid } : {}),
+    ...(imported.jpHarukiAutoUpload !== undefined
+      ? { jpHarukiAutoUpload: imported.jpHarukiAutoUpload }
+      : {}),
+    ...(imported.jpHarukiUploadCode !== undefined
+      ? { jpHarukiUploadCode: imported.jpHarukiUploadCode }
+      : {}),
   };
 }
 
 export function encodeConfigToken(
-  cfg: Pick<
-    AppConfig,
-    'serverUrl' | 'username' | 'password' | 'updateManifestUrl' | 'harukiUid' | 'harukiAutoUpload' | 'harukiUploadCode'
-  > |
-    (Pick<AppConfig, 'serverUrl' | 'username' | 'password' | 'updateManifestUrl'> &
-      Partial<Pick<AppConfig, 'harukiUid' | 'harukiAutoUpload' | 'harukiUploadCode'>>),
+  cfg: Pick<AppConfig, 'serverUrl' | 'username' | 'password' | 'updateManifestUrl'> & ImportedServerConfig,
 ): string {
   const payload: ImportedServerConfig = {
     serverUrl: (cfg.serverUrl || '').trim().replace(/\/+$/, ''),
@@ -133,6 +147,11 @@ export function encodeConfigToken(
       ? { harukiAutoUpload: cfg.harukiAutoUpload }
       : {}),
     ...(cfg.harukiUploadCode?.trim() ? { harukiUploadCode: cfg.harukiUploadCode.trim() } : {}),
+    ...(cfg.jpHarukiUid?.trim() ? { jpHarukiUid: cfg.jpHarukiUid.trim() } : {}),
+    ...(typeof cfg.jpHarukiAutoUpload === 'boolean'
+      ? { jpHarukiAutoUpload: cfg.jpHarukiAutoUpload }
+      : {}),
+    ...(cfg.jpHarukiUploadCode?.trim() ? { jpHarukiUploadCode: cfg.jpHarukiUploadCode.trim() } : {}),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(payload));
   return TOKEN_PREFIX + bytesToBase64(bytes);

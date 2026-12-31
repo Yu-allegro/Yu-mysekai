@@ -392,3 +392,20 @@ it('derives the CN plan from all bundled gate groups, including unknown sources 
   expect(final.materials.some(m => m.name === '钻石')).toBe(true);
   expect(final.materials.every(m => m.A === m.D && m.K === 1)).toBe(true);
 });
+
+it.each(['shuffle', undefined])('accepts JP gate 6 without level rows (%s)', (mysekaiGateType) => {
+  const input = scenario();
+  input.master.mysekaiGates!.push({ id: 6, unit: 'none', name: '交わるセカイのゲート', mysekaiGateType });
+  input.state.updatedResources!.userMysekaiGates!.push({ mysekaiGateId: 6, mysekaiGateLevel: 1 });
+  const { gates, plan } = summary(input);
+  expect(gates.map(g => g.gateId)).toEqual([11, 22, 33]);
+  expect(plan.status).toBe('ready');
+});
+
+it('keeps ordinary unit gates with missing level rows in validation so plan reports incomplete', () => {
+  const input = scenario();
+  input.master.mysekaiGateLevels = input.master.mysekaiGateLevels!.filter((l) => l.mysekaiGateId !== 22);
+  const { gates, plan } = summary(input);
+  expect(gates.map((g) => g.gateId)).toEqual([11, 22, 33]);
+  expect(plan.status).toBe('incomplete');
+});

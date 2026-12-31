@@ -170,11 +170,12 @@ function sanitizeSuiteUid(input) {
   return 'unknown';
 }
 
-function resolveSafeArchivePath(archivesDir, uidOrMeta, stamp) {
+function resolveSafeArchivePath(archivesDir, uidOrMeta, stamp, region = 'cn') {
+  if (region !== 'cn' && region !== 'jp') throw new Error('无效的区服');
   const uid = sanitizeSuiteUid(uidOrMeta);
   const safeStamp = /^[0-9A-Za-z_-]+$/.test(String(stamp || '')) ? String(stamp) : '0';
   const rootResolved = path.resolve(archivesDir);
-  const fileName = `cn-${uid}-suite-${safeStamp}.bin`;
+  const fileName = `${region}-${uid}-suite-${safeStamp}.bin`;
   const full = path.resolve(rootResolved, fileName);
   if (!full.startsWith(rootResolved + path.sep)) {
     throw new Error('存档写入路径异常');

@@ -1,4 +1,5 @@
 import type {
+  ServerRegion,
   HarvestDropNode,
   HarvestFixtureNode,
   HarvestMapSite,
@@ -125,13 +126,13 @@ interface MasterMapIndex {
   siteLayoutByLevelId: Map<number, MasterSiteLayout>;
 }
 
-const masterIndexCache = new WeakMap<MasterData, MasterMapIndex>();
+const masterIndexCache = { cn: new WeakMap<MasterData, MasterMapIndex>(), jp: new WeakMap<MasterData, MasterMapIndex>() };
 
-function buildMasterMapIndex(master: MasterData | null): MasterMapIndex {
+function buildMasterMapIndex(master: MasterData | null, region: ServerRegion): MasterMapIndex {
   const allMaterials: KeyedMaterial[] = [];
   const materialByKey = new Map<string, KeyedMaterial>();
 
-  for (const m of EVENT_MATERIALS) {
+  for (const m of region === 'cn' ? EVENT_MATERIALS : []) {
     const item: KeyedMaterial = { ...m, key: resourceKey({ resourceType: m.resourceType, resourceId: m.id }) };
     allMaterials.push(item);
     if (!materialByKey.has(item.key)) materialByKey.set(item.key, item);
@@ -169,24 +170,24 @@ function buildMasterMapIndex(master: MasterData | null): MasterMapIndex {
   return { allMaterials, materialByKey, fixtureTypeById, siteLevelIdBySiteId, siteLayoutByLevelId };
 }
 
-const EMPTY_MASTER_INDEX = buildMasterMapIndex(null);
+const EMPTY_MASTER_INDEX = { cn: buildMasterMapIndex(null, 'cn'), jp: buildMasterMapIndex(null, 'jp') };
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
-function getMasterMapIndex(master: MasterData | null): MasterMapIndex {
-  if (!isPlainObject(master)) return EMPTY_MASTER_INDEX;
-  let idx = masterIndexCache.get(master);
+function getMasterMapIndex(master: MasterData | null, region: ServerRegion = 'cn'): MasterMapIndex {
+  if (!isPlainObject(master)) return EMPTY_MASTER_INDEX[region];
+  let idx = masterIndexCache[region].get(master);
   if (!idx) {
-    idx = buildMasterMapIndex(master);
-    masterIndexCache.set(master, idx);
+    idx = buildMasterMapIndex(master, region);
+    masterIndexCache[region].set(master, idx);
   }
   return idx;
 }
 
-export function getAllMaterials(master: MasterData | null): KeyedMaterial[] {
-  return getMasterMapIndex(master).allMaterials;
+export function getAllMaterials(master: MasterData | null, region: ServerRegion = 'cn'): KeyedMaterial[] {
+  return getMasterMapIndex(master, region).allMaterials;
 }
 
 export function getSiteLevelId(master: MasterData | null, siteId: number): number | null {
@@ -353,8 +354,9 @@ export function summarizeSite(
   mysekai: MySekaiState | null,
   siteId: HarvestSiteId,
   selectedKeys: string[],
+  region: ServerRegion = 'cn',
 ): SiteSummary {
-  const idx = getMasterMapIndex(master);
+  const idx = getMasterMapIndex(master, region);
   let base: BaseSiteData | undefined;
 
   if (isPlainObject(mysekai)) {

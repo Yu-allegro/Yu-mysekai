@@ -101,7 +101,7 @@ function FixtureSvgIcon({ type, className = 'w-4 h-4' }: { type: string; classNa
 }
 
 export function MapView() {
-  const { master, mysekai, progress, harvest, openOnboarding, setNavTab } = useApp();
+  const { region, master, mysekai, progress, harvest, openOnboarding, setNavTab } = useApp();
   const isNarrow = useIsNarrow();
   const [site, setSite] = useState<HarvestSiteId>(5);
   const plan = progress?.gateUpgrade.plan;
@@ -138,11 +138,11 @@ export function MapView() {
     setInspectedPoint(null);
   }, []);
 
-  useEffect(() => { setInspectedPoint(null); }, [mysekai]);
+  useEffect(() => { setInspectedPoint(null); }, [mysekai, region]);
   const selectedMatSet = useMemo(() => new Set(selectedMats), [selectedMats]);
   const summary = useMemo(
-    () => summarizeSite(master, mysekai, site, selectedMats),
-    [master, mysekai, site, selectedMats],
+    () => summarizeSite(master, mysekai, site, selectedMats, region),
+    [master, mysekai, site, selectedMats, region],
   );
 
   const { fixtures, dropsByPos } = summary;
@@ -363,7 +363,9 @@ export function MapView() {
 
   const filteredMaterials = useMemo(() => {
     const q = matSearch.trim().toLowerCase();
-    return summary.presentMaterials.filter((m) => !q || m.name.toLowerCase().includes(q));
+    return summary.presentMaterials.filter((m) =>
+      !q || m.name.toLowerCase().includes(q) || m.nameJp?.toLowerCase().includes(q),
+    );
   }, [summary.presentMaterials, matSearch]);
 
   const toggleMaterial = (key: string) => {
@@ -666,7 +668,7 @@ export function MapView() {
                 id="materialSearch"
                 value={matSearch}
                 onChange={setMatSearch}
-                placeholder="搜索材料名称…"
+                placeholder={region === 'jp' ? '搜索材料（支持中日文）…' : '搜索材料名称…'}
                 ariaLabel="搜索材料"
                 className="h-10 max-sm:min-h-12 pl-8 pr-3 text-sm! lg-tile placeholder:!text-[var(--lg-titanium)] border border-transparent focus:bg-[var(--lg-surface)] focus:border-[var(--lg-accent)] transition"
                 iconClassName="w-3.5 h-3.5 left-3"

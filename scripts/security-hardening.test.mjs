@@ -204,6 +204,9 @@ test('Electron security helpers enforce mandatory 64-hex SHA-256, strict semver,
     const archPath = sec.resolveSafeArchivePath(tmpDir, '\\..\\..\\pwn', '20261225-000000');
     assert.ok(archPath.startsWith(path.resolve(tmpDir) + path.sep));
     assert.ok(path.basename(archPath).startsWith('cn-unknown-suite-'));
+    const jpPath = sec.resolveSafeArchivePath(tmpDir, '123456789', '20261225-000000', 'jp');
+    assert.equal(path.basename(jpPath), 'jp-123456789-suite-20261225-000000.bin');
+    assert.throws(() => sec.resolveSafeArchivePath(tmpDir, '123', 'stamp', '../jp'));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

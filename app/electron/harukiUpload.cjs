@@ -24,7 +24,8 @@ function resolveSuiteUid(metaText, fallbackUid) {
   return /^\d+$/.test(trimmed) ? trimmed : null;
 }
 
-function buildHarukiOriginalUrl(uid) {
+function buildHarukiOriginalUrl(uid, region = 'cn') {
+  if (region === 'jp') return `https://production-game-api.sekai.colorfulpalette.org/api/suite/user/${uid}`;
   return `https://mkcn-prod-public-60001-1.dailygn.com/api/suite/user/${uid}`;
 }
 
@@ -45,7 +46,7 @@ function extractApiMessage(bodyText) {
   }
 }
 
-function interpretHarukiResponse(status, bodyText, isFinalChunk) {
+function interpretHarukiResponse(status, bodyText, isFinalChunk, region = 'cn') {
   if (!isFinalChunk && status === 200) {
     return { ok: true, status: 'uploaded', message: '分片已接收' };
   }
@@ -78,7 +79,7 @@ function interpretHarukiResponse(status, bodyText, isFinalChunk) {
     return {
       ok: false,
       status: 'error',
-      message: '无权上传该账号数据，请确认国服 UID 已绑定到当前 Haruki 账号',
+      message: `无权上传该账号数据，请确认${region === 'jp' ? '日服' : '国服'} UID 已绑定到当前 Haruki 账号`,
     };
   }
   if (status === 413) {
@@ -150,6 +151,7 @@ function toBeijingIsoString(date = new Date()) {
 }
 
 async function uploadSuiteToHaruki({
+  region = 'cn',
   bytes,
   uid,
   uploadCode,
@@ -171,7 +173,7 @@ async function uploadSuiteToHaruki({
   if (!/^\d+$/.test(cleanUid)) {
     return {
       status: 'error',
-      message: '未能自动识别国服游戏 ID，请先同步一次数据，或在下方填写你的国服数字 ID',
+      message: `未能自动识别${region === 'jp' ? '日服' : '国服'}游戏 ID，请先同步一次数据，或在下方填写你的${region === 'jp' ? '日服' : '国服'}数字 ID`,
     };
   }
   const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes || []);
@@ -194,7 +196,7 @@ async function uploadSuiteToHaruki({
   }
 
   const url = buildHarukiUploadUrl(code, endpoint);
-  const originalUrl = buildHarukiOriginalUrl(cleanUid);
+  const originalUrl = buildHarukiOriginalUrl(cleanUid, region);
   const totalChunks = Math.ceil(buf.length / HARUKI_CHUNK_SIZE);
 
   for (let index = 0; index < totalChunks; index++) {
@@ -238,7 +240,7 @@ async function uploadSuiteToHaruki({
       break;
     }
 
-    const interpreted = interpretHarukiResponse(resp.status, resp.bodyText, isFinal);
+    const interpreted = interpretHarukiResponse(resp.status, resp.bodyText, isFinal, region);
     if (!interpreted.ok) {
       return {
         status: 'error',

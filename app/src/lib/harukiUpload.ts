@@ -1,12 +1,39 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
-import type { HarukiUploadResult } from '../types/mysekai';
+import type { AppConfig, HarukiUploadResult, ServerRegion } from '../types/mysekai';
 import { toBeijingIsoString } from './timeFormat';
 
 export const DEFAULT_HARUKI_ENDPOINT = 'https://toolbox-api-cdn.haruki.seiunx.com';
 export const HARUKI_SCRIPT_VERSION = '1.1.2';
 export const HARUKI_CHUNK_SIZE = 1024 * 1024;
-const LS_HARUKI_STATE_KEY = 'mysekai_haruki_upload_state_v1';
+const uploadStateKeys = {
+  cn: 'mysekai_haruki_upload_state_v1',
+  jp: 'mysekai_haruki_upload_state_jp_v1',
+};
+
+type HarukiConfig = Pick<AppConfig, 'harukiUid' | 'harukiAutoUpload' | 'harukiUploadCode'>;
+
+export function getRegionHarukiConfig(cfg: AppConfig, region: ServerRegion): HarukiConfig {
+  if (region === 'jp') {
+    return {
+      harukiUid: cfg.jpHarukiUid ?? '',
+      harukiAutoUpload: cfg.jpHarukiAutoUpload ?? false,
+      harukiUploadCode: cfg.jpHarukiUploadCode ?? '',
+    };
+  }
+  const { harukiUid, harukiAutoUpload, harukiUploadCode } = cfg;
+  return { harukiUid, harukiAutoUpload, harukiUploadCode };
+}
+
+export function patchRegionHarukiConfig(cfg: AppConfig, region: ServerRegion, patch: Partial<HarukiConfig>): AppConfig {
+  if (region === 'cn') return { ...cfg, ...patch };
+  return {
+    ...cfg,
+    ...(patch.harukiUid !== undefined && { jpHarukiUid: patch.harukiUid }),
+    ...(patch.harukiAutoUpload !== undefined && { jpHarukiAutoUpload: patch.harukiAutoUpload }),
+    ...(patch.harukiUploadCode !== undefined && { jpHarukiUploadCode: patch.harukiUploadCode }),
+  };
+}
 
 export interface HarukiUploadState {
   sha256: string;
@@ -46,7 +73,8 @@ export function resolveSuiteUid(metaText: string, fallbackUid?: string): string 
   return /^\d+$/.test(trimmed) ? trimmed : null;
 }
 
-export function buildHarukiOriginalUrl(uid: string): string {
+export function buildHarukiOriginalUrl(uid: string, region: ServerRegion = 'cn'): string {
+  if (region === 'jp') return `https://production-game-api.sekai.colorfulpalette.org/api/suite/user/${uid}`;
   return `https://mkcn-prod-public-60001-1.dailygn.com/api/suite/user/${uid}`;
 }
 
@@ -193,6 +221,7 @@ export function interpretHarukiResponse(
   status: number,
   bodyText: string,
   isFinalChunk: boolean,
+  region: ServerRegion = 'cn',
 ): { ok: boolean; status: HarukiUploadResult['status']; message: string } {
   if (!isFinalChunk && status === 200) {
     return { ok: true, status: 'uploaded', message: '分片已接收' };
@@ -226,7 +255,7 @@ export function interpretHarukiResponse(
     return {
       ok: false,
       status: 'error',
-      message: '无权上传该账号数据，请确认国服 UID 已绑定到当前 Haruki 账号',
+      message: `无权上传该账号数据，请确认${region === 'jp' ? '日服' : '国服'} UID 已绑定到当前 Haruki 账号`,
     };
   }
   if (status === 413) {
@@ -260,6 +289,7 @@ function getHeaderCaseInsensitive(headers: Record<string, string>, name: string)
 }
 
 export async function uploadSuiteBytes(opts: {
+  region?: ServerRegion;
   bytes: Uint8Array;
   uid: string;
   uploadCode: string;
@@ -270,6 +300,7 @@ export async function uploadSuiteBytes(opts: {
   sleep?: (ms: number) => Promise<void>;
   uploadId?: string;
 }): Promise<{ result: HarukiUploadResult; nextState?: HarukiUploadState }> {
+  const { region = 'cn' } = opts;
   const code = (opts.uploadCode || '').trim();
   if (!code) {
     return { result: { status: 'error', message: '请先填写 Haruki 上传码' } };
@@ -282,7 +313,7 @@ export async function uploadSuiteBytes(opts: {
     return {
       result: {
         status: 'error',
-        message: '未能自动识别国服游戏 ID，请先同步一次数据，或在下方填写你的国服数字 ID',
+        message: `未能自动识别${region === 'jp' ? '日服' : '国服'}游戏 ID，请先同步一次数据，或在下方填写你的${region === 'jp' ? '日服' : '国服'}数字 ID`,
       },
     };
   }
@@ -306,7 +337,7 @@ export async function uploadSuiteBytes(opts: {
   }
 
   const url = buildHarukiUploadUrl(code, opts.endpoint);
-  const originalUrl = buildHarukiOriginalUrl(uid);
+  const originalUrl = buildHarukiOriginalUrl(uid, region);
   const uploadId = opts.uploadId || generateUploadId();
   const totalChunks = Math.ceil(opts.bytes.length / HARUKI_CHUNK_SIZE);
   const sleep = opts.sleep || ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -354,7 +385,7 @@ export async function uploadSuiteBytes(opts: {
       break;
     }
 
-    const interpreted = interpretHarukiResponse(resp.status, resp.bodyText, isFinal);
+    const interpreted = interpretHarukiResponse(resp.status, resp.bodyText, isFinal, region);
     if (!interpreted.ok) {
       return {
         result: {
@@ -390,17 +421,17 @@ export async function uploadSuiteBytes(opts: {
   };
 }
 
-export async function loadHarukiUploadState(): Promise<HarukiUploadState | null> {
+export async function loadHarukiUploadState(region: ServerRegion = 'cn'): Promise<HarukiUploadState | null> {
   if (Capacitor.isNativePlatform()) {
     try {
-      const res = await Preferences.get({ key: LS_HARUKI_STATE_KEY });
+      const res = await Preferences.get({ key: uploadStateKeys[region] });
       if (res.value) return JSON.parse(res.value) as HarukiUploadState;
     } catch {
       // fallback to localStorage
     }
   }
   try {
-    const raw = localStorage.getItem(LS_HARUKI_STATE_KEY);
+    const raw = localStorage.getItem(uploadStateKeys[region]);
     if (raw) return JSON.parse(raw) as HarukiUploadState;
   } catch {
     // ignore
@@ -408,17 +439,17 @@ export async function loadHarukiUploadState(): Promise<HarukiUploadState | null>
   return null;
 }
 
-export async function saveHarukiUploadState(state: HarukiUploadState): Promise<void> {
+export async function saveHarukiUploadState(state: HarukiUploadState, region: ServerRegion = 'cn'): Promise<void> {
   const serialized = JSON.stringify(state);
   if (Capacitor.isNativePlatform()) {
     try {
-      await Preferences.set({ key: LS_HARUKI_STATE_KEY, value: serialized });
+      await Preferences.set({ key: uploadStateKeys[region], value: serialized });
     } catch {
       // ignore
     }
   }
   try {
-    localStorage.setItem(LS_HARUKI_STATE_KEY, serialized);
+    localStorage.setItem(uploadStateKeys[region], serialized);
   } catch {
     // ignore
   }

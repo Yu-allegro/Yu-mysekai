@@ -4,6 +4,8 @@ import { findThemeSeed } from '../theme/seeds';
 import {
   assetUrl,
   DEFAULT_CONFIG,
+  loadSavedRegion,
+  saveRegion,
   platformAPI,
 } from '../lib/platform';
 import { computeProgressSnapshot, type ProgressSnapshot } from '../lib/progress';
@@ -11,6 +13,7 @@ import { toBeijingIsoString } from '../lib/timeFormat';
 import type {
   AppConfig,
   AppRuntimeInfo,
+  ServerRegion,
   CatalogData,
   HarvestSiteId,
   MasterData,
@@ -28,7 +31,7 @@ interface ThemePrefs {
 
 const LS_THEME_KEY = 'mysekai_theme_prefs_v1';
 const LS_ONBOARDING_KEY = 'mysekai_onboarding_done_v1';
-const LS_GATE_AUTO = 'mysekai_gate_auto_v1';
+const gateKeys = { cn: 'mysekai_gate_auto_v1', jp: 'mysekai_gate_auto_jp_v1' };
 
 const IMPORT_RESOURCE_ARRAY_KEYS = [
   'userMysekaiBlueprints',
@@ -44,9 +47,9 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
-function useHarvestSelection() {
+function useHarvestSelection(region: ServerRegion) {
   const [automatic, setAutomatic] = useState(() => {
-    try { return localStorage.getItem(LS_GATE_AUTO) !== 'off'; }
+    try { return localStorage.getItem(gateKeys[region]) !== 'off'; }
     catch { return true; }
   });
   // Absent site key follows the preference. An empty array is an explicit manual clear for that site.
@@ -54,9 +57,9 @@ function useHarvestSelection() {
   const setAuto = useCallback((enabled: boolean) => {
     setAutomatic(enabled);
     setManualBySite({});
-    try { localStorage.setItem(LS_GATE_AUTO, enabled ? 'on' : 'off'); }
+    try { localStorage.setItem(gateKeys[region], enabled ? 'on' : 'off'); }
     catch { /* Storage may be unavailable in a private session. */ }
-  }, []);
+  }, [region]);
   const setSiteManual = useCallback((site: HarvestSiteId, keys: string[] | null) => {
     setManualBySite((prev) => {
       if (keys === null) {
@@ -94,6 +97,9 @@ function loadInitialTheme(): ThemePrefs {
 }
 
 interface AppContextValue {
+  region: ServerRegion;
+  setRegion: (next: ServerRegion) => void;
+  regionLoading: boolean;
   harvest: ReturnType<typeof useHarvestSelection>;
   openGatePlan: () => void;
   showGatePlan: boolean;
@@ -132,28 +138,19 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [navTab, navigate] = useState<NavTab>('map');
-  const [showGatePlan, setShowGatePlan] = useState(false);
-  const setNavTab = useCallback((tab: NavTab) => {
-    setShowGatePlan(false);
-    navigate(tab);
-  }, []);
-  const openGatePlan = useCallback(() => {
-    setShowGatePlan(true);
-    navigate('fixtures');
-  }, []);
-  const harvest = useHarvestSelection();
+function useRegionData(region: ServerRegion, active: boolean, config: AppConfig) {
+  const harvest = useHarvestSelection(region);
   const { clearAllManual } = harvest;
   // Serialize local writes only. A pending download must never delay an import.
   const writes = useRef(Promise.resolve());
   const revision = useRef(0);
+  const snapshotRevision = useRef(0);
   const persistedSnapshot = useRef<MySekaiState | null>(null);
   const persistSnapshot = useCallback((state: MySekaiState) => {
-    const pending = writes.current.then(() => platformAPI.saveCachedState(state));
+    const pending = writes.current.then(() => platformAPI.saveCachedState(state, region));
     writes.current = pending.catch(() => {});
     return pending;
-  }, []);
+  }, [region]);
 
   const [master, setMaster] = useState<MasterData | null>(null);
   const [masterVersions, setMasterVersions] = useState<MasterVersions | null>(null);
@@ -167,104 +164,48 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG);
-  const [runtimeInfo, setRuntimeInfo] = useState<AppRuntimeInfo | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [lastSyncResult, setLastSyncResult] = useState<SyncResult | null>(null);
 
-  const [themePrefs, setThemePrefs] = useState<ThemePrefs>(loadInitialTheme);
-  const [effectiveTheme, setEffectiveTheme] = useState<'light' | 'dark'>('light');
-  const [onboardingOpen, setOnboardingOpen] = useState(false);
-
+  const bundle = useRef<Promise<[MasterData, MasterVersions | null, CatalogData, MySekaiState | null]> | null>(null);
   useEffect(() => {
-    const seed = findThemeSeed(themePrefs.seedId);
-    const eff = applyMd3Theme(seed.color, seed.id, themePrefs.mode);
-    setEffectiveTheme(eff);
-    try {
-      localStorage.setItem(LS_THEME_KEY, JSON.stringify(themePrefs));
-    } catch {
-      // ignore
-    }
-  }, [themePrefs]);
-
-  useEffect(() => {
-    if (themePrefs.mode !== 'system' || typeof window === 'undefined') return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = () => {
-      const seed = findThemeSeed(themePrefs.seedId);
-      setEffectiveTheme(applyMd3Theme(seed.color, seed.id, 'system'));
-    };
-    mq.addEventListener?.('change', handler);
-    return () => mq.removeEventListener?.('change', handler);
-  }, [themePrefs.mode, themePrefs.seedId]);
-
-  const refreshRuntimeInfo = useCallback(async () => {
-    const info = await platformAPI.getAppInfo();
-    setRuntimeInfo(info);
-  }, []);
-
-  useEffect(() => {
+    if (!active || master) return;
     let cancelled = false;
-    async function boot() {
-      setLoading(true);
-      setLoadError(null);
-      try {
-        const [masterRes, versionsRes, catalogRes, cachedState, loadedCfg, info] = await Promise.all([
-          fetch(assetUrl('master/master.json')).then((r) => {
-            if (!r.ok) throw new Error(`基础资源表加载失败（错误码 ${r.status}），请重新打开应用`);
-            return r.json() as Promise<MasterData>;
-          }),
-          fetch(assetUrl('master/versions.json'))
-            .then((r) => (r.ok ? (r.json() as Promise<MasterVersions>) : null))
-            .catch(() => null),
-          fetch(assetUrl('master/catalog-cn.min.json')).then((r) => {
-            if (!r.ok) throw new Error(`家具与对话目录加载失败（错误码 ${r.status}），请重新打开应用`);
-            return r.json() as Promise<CatalogData>;
-          }),
-          platformAPI.loadCachedState(),
-          platformAPI.loadConfig(),
-          platformAPI.getAppInfo(),
-        ]);
-        if (cancelled) return;
-        setMaster(masterRes);
-        setMasterVersions(versionsRes);
-        setCatalog(catalogRes);
-        if (!revision.current) {
-          persistedSnapshot.current = cachedState;
-          setMysekai(cachedState);
-        }
-        setConfig(loadedCfg);
-        setRuntimeInfo(info);
-        try {
-          if (!cachedState && localStorage.getItem(LS_ONBOARDING_KEY) !== '1') {
-            setOnboardingOpen(true);
-          }
-        } catch {
-          // ignore
-        }
-      } catch (e) {
-        if (!cancelled) {
-          setLoadError(e instanceof Error ? e.message : String(e));
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
+    setLoading(true);
+    setLoadError(null);
+    const suffix = region === 'jp' ? '-jp' : '';
+    bundle.current ??= Promise.all([
+      fetch(assetUrl(`master/master${suffix}.json`)).then((r) => {
+        if (!r.ok) throw new Error(`基础资源表加载失败（错误码 ${r.status}），请重新打开应用`);
+        return r.json() as Promise<MasterData>;
+      }),
+      fetch(assetUrl(`master/versions${suffix}.json`))
+        .then((r) => (r.ok ? (r.json() as Promise<MasterVersions>) : null))
+        .catch(() => null),
+      fetch(assetUrl(`master/catalog-${region}.min.json`)).then((r) => {
+        if (!r.ok) throw new Error(`家具与对话目录加载失败（错误码 ${r.status}），请重新打开应用`);
+        return r.json() as Promise<CatalogData>;
+      }),
+      platformAPI.loadCachedState(region),
+    ]);
+    bundle.current.then(([data, versions, items, cached]) => {
+      if (cancelled) return;
+      setMaster(data);
+      setMasterVersions(versions);
+      setCatalog(items);
+      if (!snapshotRevision.current) {
+        persistedSnapshot.current = cached;
+        setMysekai(cached);
       }
-    }
-    boot();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const progress = useMemo(() => {
-    if (!catalog) return null;
-    return computeProgressSnapshot(catalog, mysekai, master);
-  }, [catalog, mysekai, master]);
-
-  const saveConfig = useCallback(async (next: AppConfig) => {
-    setConfig(next);
-    await platformAPI.saveConfig(next);
-  }, []);
+      setLoading(false);
+    }, (error) => {
+      if (cancelled) return;
+      bundle.current = null;
+      setLoadError(error instanceof Error ? error.message : String(error));
+      setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [active, master, region, setMysekai]);
 
   const triggerSync = useCallback(
     async (overrideCfg?: AppConfig): Promise<SyncResult> => {
@@ -272,7 +213,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const request = ++revision.current;
       setSyncing(true);
       try {
-        const res = await platformAPI.syncFromServer(activeCfg)
+        const res = await platformAPI.syncFromServer(activeCfg, region)
           .catch((): SyncResult => ({ ok: false, error: '同步失败，请检查连接后重试' }));
         const shellClobbered = Boolean((res as SyncResult & { _shellClobbered?: boolean })._shellClobbered);
         if (request !== revision.current) {
@@ -287,6 +228,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         setLastSyncResult(res);
         if (res.ok && res.state) {
+          ++snapshotRevision.current;
           setMysekai(res.state);
           clearAllManual();
           // Electron commits the original JSON in the main process to preserve numeric IDs.
@@ -308,7 +250,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (request === revision.current) setSyncing(false);
       }
     },
-    [config, clearAllManual, setMysekai, persistSnapshot],
+    [config, region, clearAllManual, setMysekai, persistSnapshot],
   );
 
   const importJsonState = useCallback(
@@ -374,6 +316,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!hasFullHarvest && typeof incomingRes.now === 'number') nextState.updatedResources!.now = incomingRes.now;
       if (typeof parsed.now === 'number') nextState.now = parsed.now;
       const request = ++revision.current;
+      ++snapshotRevision.current;
       setSyncing(false);
       setMysekai(nextState);
       clearAllManual();
@@ -386,6 +329,112 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
     [clearAllManual, setMysekai, persistSnapshot],
   );
+
+  return {
+    master, masterVersions, catalog, harvest, mysekai, loading, loadError,
+    syncing, lastSyncResult, triggerSync, importJsonState,
+  };
+}
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [navTab, navigate] = useState<NavTab>('map');
+  const [showGatePlan, setShowGatePlan] = useState(false);
+  const setNavTab = useCallback((tab: NavTab) => {
+    setShowGatePlan(false);
+    navigate(tab);
+  }, []);
+  const openGatePlan = useCallback(() => {
+    setShowGatePlan(true);
+    navigate('fixtures');
+  }, []);
+  const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG);
+  const [runtimeInfo, setRuntimeInfo] = useState<AppRuntimeInfo | null>(null);
+  const [themePrefs, setThemePrefs] = useState<ThemePrefs>(loadInitialTheme);
+  const [effectiveTheme, setEffectiveTheme] = useState<'light' | 'dark'>('light');
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+
+  useEffect(() => {
+    const seed = findThemeSeed(themePrefs.seedId);
+    const eff = applyMd3Theme(seed.color, seed.id, themePrefs.mode);
+    setEffectiveTheme(eff);
+    try {
+      localStorage.setItem(LS_THEME_KEY, JSON.stringify(themePrefs));
+    } catch {
+      // ignore
+    }
+  }, [themePrefs]);
+
+  useEffect(() => {
+    if (themePrefs.mode !== 'system' || typeof window === 'undefined') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = () => {
+      const seed = findThemeSeed(themePrefs.seedId);
+      setEffectiveTheme(applyMd3Theme(seed.color, seed.id, 'system'));
+    };
+    mq.addEventListener?.('change', handler);
+    return () => mq.removeEventListener?.('change', handler);
+  }, [themePrefs.mode, themePrefs.seedId]);
+
+  const refreshRuntimeInfo = useCallback(async () => {
+    const info = await platformAPI.getAppInfo();
+    setRuntimeInfo(info);
+  }, []);
+
+  const [region, selectRegion] = useState(loadSavedRegion);
+  const setRegion = useCallback((next: ServerRegion) => {
+    saveRegion(next);
+    selectRegion(next);
+  }, []);
+  const cn = useRegionData('cn', region === 'cn', config);
+  const jp = useRegionData('jp', region === 'jp', config);
+  const {
+    master, masterVersions, catalog, harvest, mysekai, loading: regionLoading, loadError: regionError,
+    syncing, lastSyncResult, triggerSync, importJsonState,
+  } = region === 'jp' ? jp : cn;
+  const [booting, setBooting] = useState(true);
+  const [bootError, setBootError] = useState<string | null>(null);
+  const loading = booting || regionLoading;
+  const loadError = bootError || regionError;
+
+  useEffect(() => {
+    document.title = `烤森资源工具 · ${region === 'jp' ? '日服' : '国服'}`;
+  }, [region]);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([platformAPI.loadConfig(), platformAPI.getAppInfo()]).then(([cfg, info]) => {
+      if (cancelled) return;
+      setConfig(cfg);
+      setRuntimeInfo(info);
+      setBooting(false);
+    }, (error) => {
+      if (cancelled) return;
+      setBootError(error instanceof Error ? error.message : String(error));
+      setBooting(false);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const checkedOnboarding = useRef(false);
+  useEffect(() => {
+    if (loading || loadError || checkedOnboarding.current) return;
+    checkedOnboarding.current = true;
+    try {
+      if (!mysekai && localStorage.getItem(LS_ONBOARDING_KEY) !== '1') setOnboardingOpen(true);
+    } catch {
+      // Storage unavailable.
+    }
+  }, [loading, loadError, mysekai]);
+
+  const progress = useMemo(() => {
+    if (!catalog) return null;
+    return computeProgressSnapshot(catalog, mysekai, master, region);
+  }, [catalog, mysekai, master, region]);
+
+  const saveConfig = useCallback(async (next: AppConfig) => {
+    setConfig(next);
+    await platformAPI.saveConfig(next);
+  }, []);
 
   const setThemeSeed = useCallback((seedId: string) => {
     setThemePrefs((p) => ({ ...p, seedId }));
@@ -419,6 +468,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const contextValue = useMemo<AppContextValue>(
     () => ({
+      region,
+      setRegion,
+      regionLoading,
       harvest,
       openGatePlan,
       showGatePlan,
@@ -450,6 +502,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       closeOnboarding,
     }),
     [
+      region,
+      setRegion,
+      regionLoading,
       harvest,
       openGatePlan,
       showGatePlan,

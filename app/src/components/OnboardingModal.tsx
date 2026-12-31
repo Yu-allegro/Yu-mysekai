@@ -42,6 +42,7 @@ const QUICK_SEED_IDS = [
 
 export function OnboardingModal() {
   const {
+    region,
     onboardingOpen,
     closeOnboarding,
     mysekai,
@@ -225,7 +226,7 @@ export function OnboardingModal() {
           {step === 0 && (
             <div className="space-y-3">
               <div className="lg-tile rounded-2xl p-3.5 flex items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-[var(--lg-ink)]">当前数据状态</span>
+                <span className="font-semibold text-[var(--lg-ink)]">{region === 'jp' ? '日服' : '国服'}数据</span>
                 {mysekai ? (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--lg-jade-wash)] text-[var(--lg-jade)] font-semibold">
                     <CheckCircle2 className="w-3.5 h-3.5" />
@@ -300,7 +301,7 @@ export function OnboardingModal() {
                     </button>
                   </div>
                 </div>
-                <p className="text-xs text-[var(--lg-titanium)]">填写自建或群主提供的同步服务器信息</p>
+                <p className="text-xs text-[var(--lg-titanium)]">国服和日服共用服务器地址和登录账号。当前同步{region === 'jp' ? '日服' : '国服'}存档，可在页顶切换区服。</p>
                 {showTokenBox && (
                   <TokenImportBox
                     compact

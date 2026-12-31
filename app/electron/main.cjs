@@ -47,14 +47,25 @@ const appRoot = path.resolve(__dirname, '..');
 const bundledDistDir = path.join(appRoot, 'dist');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(appRoot, 'package.json'), 'utf-8'));
 
-function userPaths() {
+function validateRegion(region = 'cn') {
+  if (region !== 'cn' && region !== 'jp') throw new Error('无效的区服');
+  return region;
+}
+
+function regionHaruki(cfg, region) {
+  return region === 'jp'
+    ? { uid: cfg.jpHarukiUid, auto: cfg.jpHarukiAutoUpload, code: cfg.jpHarukiUploadCode }
+    : { uid: cfg.harukiUid, auto: cfg.harukiAutoUpload, code: cfg.harukiUploadCode };
+}
+
+function userPaths(region = 'cn') {
   const base = app.getPath('userData');
   return {
     base,
     configFile: path.join(base, 'config.json'),
     dataDir: path.join(base, 'data'),
-    stateFile: path.join(base, 'data', 'mysekai-state.json'),
-    harukiStateFile: path.join(base, 'data', 'haruki-upload-state.json'),
+    stateFile: path.join(base, 'data', region === 'jp' ? 'mysekai-state-jp.json' : 'mysekai-state.json'),
+    harukiStateFile: path.join(base, 'data', region === 'jp' ? 'haruki-upload-state-jp.json' : 'haruki-upload-state.json'),
     archivesDir: path.join(base, 'archives'),
     otaDir: path.join(base, 'ota'),
     otaMetaFile: path.join(base, 'ota', 'meta.json'),
@@ -114,6 +125,9 @@ function loadConfigFromDisk() {
     harukiUid: '',
     harukiAutoUpload: false,
     harukiUploadCode: '',
+    jpHarukiUid: '',
+    jpHarukiAutoUpload: false,
+    jpHarukiUploadCode: '',
   };
   try {
     if (!fs.existsSync(configFile)) return defaults;
@@ -126,11 +140,16 @@ function loadConfigFromDisk() {
     if (!harukiUploadCode && raw.harukiUploadCodeEnc && safeStorage.isEncryptionAvailable()) {
       harukiUploadCode = safeStorage.decryptString(Buffer.from(raw.harukiUploadCodeEnc, 'base64'));
     }
+    let jpHarukiUploadCode = raw.jpHarukiUploadCode || '';
+    if (!jpHarukiUploadCode && raw.jpHarukiUploadCodeEnc && safeStorage.isEncryptionAvailable()) {
+      jpHarukiUploadCode = safeStorage.decryptString(Buffer.from(raw.jpHarukiUploadCodeEnc, 'base64'));
+    }
     return {
       ...defaults,
       ...raw,
       password,
       harukiUploadCode,
+      jpHarukiUploadCode,
     };
   } catch {
     return defaults;
@@ -147,6 +166,8 @@ function saveConfigToDisk(cfg) {
     updateManifestUrl: cfg.updateManifestUrl || '',
     harukiUid: cfg.harukiUid || '',
     harukiAutoUpload: Boolean(cfg.harukiAutoUpload),
+    jpHarukiUid: cfg.jpHarukiUid || '',
+    jpHarukiAutoUpload: Boolean(cfg.jpHarukiAutoUpload),
   };
   if (cfg.password) {
     if (safeStorage.isEncryptionAvailable()) {
@@ -162,6 +183,15 @@ function saveConfigToDisk(cfg) {
         .toString('base64');
     } else {
       toSave.harukiUploadCode = cfg.harukiUploadCode;
+    }
+  }
+  if (cfg.jpHarukiUploadCode) {
+    if (safeStorage.isEncryptionAvailable()) {
+      toSave.jpHarukiUploadCodeEnc = safeStorage
+        .encryptString(cfg.jpHarukiUploadCode)
+        .toString('base64');
+    } else {
+      toSave.jpHarukiUploadCode = cfg.jpHarukiUploadCode;
     }
   }
   fs.writeFileSync(configFile, JSON.stringify(toSave, null, 2), 'utf-8');
@@ -188,11 +218,11 @@ function isValidCachedState(v) {
   return v.updatedResources === undefined || isPlainObject(v.updatedResources);
 }
 
-function pruneBackups(dataDir) {
+function pruneBackups(dataDir, stateFile) {
   try {
     const baks = fs
       .readdirSync(dataDir)
-      .filter((n) => n.startsWith('mysekai-state.json.bak-'))
+      .filter((n) => n.startsWith(path.basename(stateFile) + '.bak-'))
       .sort()
       .reverse();
     for (const old of baks.slice(10)) {
@@ -211,7 +241,7 @@ function createWindow() {
     height: 860,
     minWidth: 380,
     minHeight: 620,
-    title: '烤森资源工具 · 国服',
+    title: '烤森资源工具',
     icon: path.join(__dirname, 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
@@ -278,6 +308,7 @@ app.whenReady().then(() => {
     const { archivesDir } = userPaths();
     return {
       platform: 'electron',
+      capabilities: { jpSync: true, jpHarukiUpload: true },
       shellVersion: pkgJson.version || '1.0.0',
       webVersion: ota?.version || pkgJson.version || '1.0.0',
       otaActive: Boolean(ota),
@@ -324,8 +355,9 @@ app.whenReady().then(() => {
     }
   });
 
-  ipcMain.handle('state:load', () => {
-    const { stateFile } = userPaths();
+  ipcMain.handle('state:load', (_ev, requestedRegion) => {
+    const region = validateRegion(requestedRegion);
+    const { stateFile } = userPaths(region);
     if (fs.existsSync(stateFile)) {
       try {
         const parsed = JSON.parse(fs.readFileSync(stateFile, 'utf-8'));
@@ -334,7 +366,7 @@ app.whenReady().then(() => {
         return null;
       }
     }
-    if (!app.isPackaged) {
+    if (region === 'cn' && !app.isPackaged) {
       const devState = path.resolve(appRoot, '..', 'data', 'mysekai-state.json');
       if (fs.existsSync(devState)) {
         try {
@@ -349,15 +381,16 @@ app.whenReady().then(() => {
   });
 
   // Imports and newer pulls supersede pending downloads before they can replace the raw cache.
-  let stateRevision = 0;
-  ipcMain.handle('state:save', (_ev, stateObj) => {
+  const stateRevision = { cn: 0, jp: 0 };
+  ipcMain.handle('state:save', (_ev, stateObj, requestedRegion) => {
+    const region = validateRegion(requestedRegion);
     if (!isPlainObject(stateObj)) return { ok: false, error: '无效的游戏数据' };
-    ++stateRevision;
-    const { dataDir, stateFile } = userPaths();
+    ++stateRevision[region];
+    const { dataDir, stateFile } = userPaths(region);
     fs.mkdirSync(dataDir, { recursive: true });
     if (fs.existsSync(stateFile)) {
-      fs.copyFileSync(stateFile, path.join(dataDir, `mysekai-state.json.bak-${formatStamp()}`));
-      pruneBackups(dataDir);
+      fs.copyFileSync(stateFile, `${stateFile}.bak-${formatStamp()}`);
+      pruneBackups(dataDir, stateFile);
     }
     fs.writeFileSync(stateFile, JSON.stringify(stateObj), 'utf-8');
     return { ok: true };
@@ -369,9 +402,11 @@ app.whenReady().then(() => {
     await shell.openPath(fs.existsSync(archivesDir) ? archivesDir : base);
   });
 
-  ipcMain.handle('sync:pull', async (_ev, cfg) => {
-    const request = ++stateRevision;
-    const base = (cfg.serverUrl || '').trim().replace(/\/+$/, '');
+  ipcMain.handle('sync:pull', async (_ev, cfg, requestedRegion) => {
+    const region = validateRegion(requestedRegion);
+    const request = ++stateRevision[region];
+    const server = (cfg.serverUrl || '').trim().replace(/\/+$/, '');
+    const base = server && region === 'jp' ? server + '/jp' : server;
     if (!base) {
       return { ok: false, error: '请先填写同步服务器地址，或读取同步配置文件' };
     }
@@ -408,21 +443,22 @@ app.whenReady().then(() => {
         return { ok: false, error: `同步服务器响应异常（错误码 ${res.status}），请确认服务器运行正常后重试` };
       }
       const text = await res.text();
-      if (request !== stateRevision) return { ok: false, error: '已切换数据，本次同步结果已忽略' };
+      if (request !== stateRevision[region]) return { ok: false, error: '已切换数据，本次同步结果已忽略' };
       const parsed = JSON.parse(text);
       if (!parsed?.updatedResources || typeof parsed.updatedResources !== 'object' || Array.isArray(parsed.updatedResources)) {
         return { ok: false, error: '同步结果中缺少游戏数据，已保留上次存档' };
       }
-      const { dataDir, stateFile, harukiStateFile, archivesDir } = userPaths();
+      const { dataDir, stateFile, harukiStateFile, archivesDir } = userPaths(region);
       fs.mkdirSync(dataDir, { recursive: true });
       if (fs.existsSync(stateFile)) {
-        fs.copyFileSync(stateFile, path.join(dataDir, `mysekai-state.json.bak-${formatStamp()}`));
-        pruneBackups(dataDir);
+        fs.copyFileSync(stateFile, `${stateFile}.bak-${formatStamp()}`);
+        pruneBackups(dataDir, stateFile);
       }
       fs.writeFileSync(stateFile, text, 'utf-8');
 
-      const uploadCode = (cfg.harukiUploadCode || '').trim();
-      const shouldAutoUpload = Boolean(cfg.harukiAutoUpload && uploadCode);
+      const haruki = regionHaruki(cfg, region);
+      const uploadCode = (haruki.code || '').trim();
+      const shouldAutoUpload = Boolean(haruki.auto && uploadCode);
       const shouldFetchSuite = Boolean(cfg.archiveSuite || shouldAutoUpload);
 
       let suiteBuf = null;
@@ -440,7 +476,7 @@ app.whenReady().then(() => {
               suiteBuf = buf;
               if (cfg.archiveSuite) {
                 fs.mkdirSync(archivesDir, { recursive: true });
-                const full = resolveSafeArchivePath(archivesDir, uid, formatStamp());
+                const full = resolveSafeArchivePath(archivesDir, uid, formatStamp(), region);
                 fs.writeFileSync(full, buf);
                 suitePath = path.basename(full);
               }
@@ -458,8 +494,9 @@ app.whenReady().then(() => {
       let harukiUpload;
       if (shouldAutoUpload) {
         if (suiteBuf) {
-          const resolvedUid = resolveSuiteUid(metaText, cfg.harukiUid) || '';
+          const resolvedUid = resolveSuiteUid(metaText, haruki.uid) || '';
           harukiUpload = await uploadSuiteToHaruki({
+            region,
             bytes: suiteBuf,
             uid: resolvedUid,
             uploadCode,
@@ -481,14 +518,17 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('haruki:uploadSuite', async (_ev, cfg, opts) => {
-    const base = (cfg?.serverUrl || '').trim().replace(/\/+$/, '');
+    const region = validateRegion(opts?.region);
+    const server = (cfg?.serverUrl || '').trim().replace(/\/+$/, '');
+    const base = server && region === 'jp' ? server + '/jp' : server;
     if (!base) {
       return { status: 'error', message: '请先填写同步服务器地址，或读取同步配置文件' };
     }
     if (!validateHttpUrl(base)) {
       return { status: 'error', message: '同步服务器地址格式无效，仅支持 http:// 或 https://' };
     }
-    const uploadCode = (cfg?.harukiUploadCode || '').trim();
+    const haruki = regionHaruki(cfg, region);
+    const uploadCode = (haruki.code || '').trim();
     if (!uploadCode) {
       return { status: 'error', message: '请先填写 Haruki 上传码' };
     }
@@ -515,9 +555,10 @@ app.whenReady().then(() => {
         return { status: 'error', message: `从服务器获取完整游戏存档失败（错误码 ${sRes.status}）` };
       }
       const buf = Buffer.from(await sRes.arrayBuffer());
-      const resolvedUid = resolveSuiteUid(metaText, cfg?.harukiUid) || '';
-      const { harukiStateFile } = userPaths();
+      const resolvedUid = resolveSuiteUid(metaText, haruki.uid) || '';
+      const { harukiStateFile } = userPaths(region);
       return await uploadSuiteToHaruki({
+        region,
         bytes: buf,
         uid: resolvedUid,
         uploadCode,

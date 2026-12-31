@@ -1,4 +1,4 @@
-import type { HarvestSiteId, MasterData, MasterGateMaterialGroup, MySekaiState } from '../types/mysekai';
+import type { ServerRegion, HarvestSiteId, MasterData, MasterGateMaterialGroup, MySekaiState } from '../types/mysekai';
 import { unwrapResources, type GateUpgradeItem, type MasterIndex } from './progress';
 import { getMapForSite, HARVEST_SITES, resourceKey, summarizeSite } from './mapData';
 
@@ -83,12 +83,13 @@ export function buildGatePlan(
   index: MasterIndex,
   gates: GateUpgradeItem[],
   inventory: Map<number, number> | null,
+  region: ServerRegion = 'cn',
 ): GatePlan {
   const plan: GatePlan = { status: 'unsynced', missing: [], materials: [], sites: new Map() };
   if (!state || typeof state !== 'object' || Array.isArray(state)) return plan;
   plan.status = 'incomplete';
   const userGates = unwrapResources(state).userMysekaiGates;
-  const knownGateIds = new Set(gates.map(g => g.gateId));
+  const knownGateIds = new Set(master?.mysekaiGates?.map(g => g.id));
   const seenGateIds = new Set<number>();
   const hasInvalidGateList = Array.isArray(userGates) && userGates.some(g => {
     if (!g || typeof g !== 'object' || Array.isArray(g)) return true;
@@ -159,7 +160,7 @@ export function buildGatePlan(
   const keys = plan.materials.map(m => resourceKey({ resourceId: m.id }));
   for (const site of HARVEST_SITES) {
     if (!Array.isArray(getMapForSite(state, site)?.userMysekaiSiteHarvestResourceDrops)) continue;
-    const summary = summarizeSite(master, state, site, keys);
+    const summary = summarizeSite(master, state, site, keys, region);
     const candidates: Recommendation[] = [];
     for (const [i, m] of plan.materials.entries()) {
       const Q = summary.materialCounts[keys[i]] ?? 0;

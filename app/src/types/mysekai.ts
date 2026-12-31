@@ -1,3 +1,5 @@
+export type ServerRegion = 'cn' | 'jp';
+
 export type HarvestSiteId = 5 | 6 | 7 | 8;
 
 export interface HarvestFixtureNode {
@@ -23,6 +25,7 @@ export interface HarvestMapSite {
 }
 
 export interface MasterMaterial {
+  nameJp?: string;
   id: number;
   name: string;
   mysekaiMaterialType?: string;
@@ -58,6 +61,8 @@ export interface MasterBlueprintMaterialCost {
 }
 
 export interface MasterGate {
+  mysekaiGateType?: string;
+  nameJp?: string;
   id: number;
   unit: string;
   name: string;
@@ -101,6 +106,7 @@ export interface MasterData {
 }
 
 export interface CatalogBlueprint {
+  fixtureNameJp?: string;
   id: number;
   craftTargetId?: number;
   isEnableSketch?: boolean;
@@ -110,6 +116,7 @@ export interface CatalogBlueprint {
 }
 
 export interface CatalogFixture {
+  nameJp?: string;
   id: number;
   mysekaiFixtureType?: string;
   name: string;
@@ -137,10 +144,12 @@ export interface CatalogCharacterUnit {
 export interface CatalogCharacter {
   id: number;
   name: string;
+  nameJp?: string;
   unitVariants?: CatalogCharacterUnit[];
 }
 
 export interface CatalogGenre {
+  nameJp?: string;
   id: number;
   name: string;
 }
@@ -273,6 +282,9 @@ export interface AppConfig {
   harukiUid: string;
   harukiAutoUpload: boolean;
   harukiUploadCode: string;
+  jpHarukiUid?: string;
+  jpHarukiAutoUpload?: boolean;
+  jpHarukiUploadCode?: string;
 }
 
 export interface SyncResult {
@@ -310,6 +322,7 @@ export interface UpdateManifest {
 }
 
 export interface AppRuntimeInfo {
+  capabilities?: { jpSync?: boolean; jpHarukiUpload?: boolean };
   platform: 'electron' | 'capacitor' | 'web';
   shellVersion: string;
   webVersion: string;

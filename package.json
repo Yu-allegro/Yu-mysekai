@@ -6,6 +6,8 @@
   "scripts": {
     "test": "node scripts/verify.mjs --tests-only",
     "sync-master": "node prepare-master.js",
+    "sync-master:jp": "node prepare-master.js --region jp",
+    "sync-catalog:jp": "node scripts/build-catalog-jp.cjs",
     "sync-icons": "node dl_icons.js",
     "check:ui-copy": "node app/scripts/check-ui-copy.mjs",
     "verify": "node scripts/verify.mjs",

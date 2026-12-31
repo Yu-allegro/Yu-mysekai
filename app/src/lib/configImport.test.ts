@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { decodeConfigToken, encodeConfigToken, parseServerJsonObject } from './configImport';
+import { DEFAULT_CONFIG } from './platform';
+import { mergeImportedConfig, decodeConfigToken, encodeConfigToken, parseServerJsonObject } from './configImport';
 
 describe('configImport', () => {
   it('extracts only assets_http from server.json and ignores SSH credentials', () => {
@@ -63,4 +64,14 @@ describe('configImport', () => {
     expect(decoded.username).toBe('pjsk');
     expect(decoded.password).toBe('wrapped-password');
   });
+});
+
+it('round trips JP credentials and preserves them when importing a legacy CN token', () => {
+  const jp = { jpHarukiUid: '222', jpHarukiUploadCode: 'jp-demo', jpHarukiAutoUpload: false };
+  const cfg = { ...DEFAULT_CONFIG, serverUrl: 'https://example.org', harukiUid: '111', ...jp };
+  expect(decodeConfigToken(encodeConfigToken(cfg))).toMatchObject({ ...jp, harukiUid: '111' });
+  expect(parseServerJsonObject(cfg)).toMatchObject(jp);
+  const old = decodeConfigToken('mysekai-cfg:' + btoa('{"username":"old","harukiUid":"333"}'));
+  expect(old).toEqual({ username: 'old', harukiUid: '333' });
+  expect(mergeImportedConfig(cfg, old)).toMatchObject({ ...jp, harukiUid: '333' });
 });

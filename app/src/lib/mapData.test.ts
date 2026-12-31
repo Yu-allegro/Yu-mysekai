@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BG_CAL, colorForMaterial, dropQuantity, resourceKey, summarizeSite, TYPE_CN } from './mapData';
+import { getAllMaterials, BG_CAL, colorForMaterial, dropQuantity, resourceKey, summarizeSite, TYPE_CN } from './mapData';
 import type { MasterData, MySekaiState } from '../types/mysekai';
 
 describe('mapData', () => {
@@ -136,4 +136,12 @@ describe('mapData', () => {
       expect(() => summarizeSite(master, bad as unknown as MySekaiState, 5, ['mysekai_material:1'])).not.toThrow();
     }
   });
+});
+
+it('keeps CN event drops out of the JP material index for the same master', () => {
+  const master: MasterData = {};
+  const event = expect.objectContaining({ iconAssetbundleName: 'cn_event_melody_drop_201' });
+  expect(getAllMaterials(master)).toContainEqual(event);
+  expect(getAllMaterials(master, 'jp')).not.toContainEqual(event);
+  expect(getAllMaterials(master, 'cn')).toContainEqual(event);
 });

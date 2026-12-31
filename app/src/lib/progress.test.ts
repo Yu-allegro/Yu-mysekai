@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeProgressSnapshot,
+  getSearchText,
   computeVisitorPlacementPlan,
   matchesCharacterFilter,
 } from './progress';
@@ -388,4 +389,21 @@ describe('craftable blueprints, gate upgrades, live visitors, and Miku world fil
     expect(matchesCharacterFilter(talk1.characters, 'unit:31')).toBe(false);
     expect(matchesCharacterFilter(talk2.characters, 'unit:31')).toBe(true);
   });
+});
+
+it('indexes translated and original fixture, blueprint, material and character names', () => {
+  const catalog = structuredClone(mockCatalog);
+  catalog.characters.find(c => c.id === 1)!.nameJp = '星乃一歌JP';
+  catalog.fixtures.find(f => f.id === 102)!.nameJp = '椅子の家具';
+  catalog.blueprints.find(b => b.fixtureId === 102)!.fixtureNameJp = 'イスの設計図';
+  const snap = computeProgressSnapshot(catalog, mockState, {
+    mysekaiMaterials: [{ id: 1, name: '原木', nameJp: '丸太' }],
+    mysekaiBlueprintMysekaiMaterialCosts: [{ id: 1, mysekaiBlueprintId: 2, mysekaiMaterialId: 1, quantity: 2 }],
+  }, 'jp');
+  const bp = snap.blueprintFixtures.find(b => b.fixtureId === 102)!;
+  for (const name of [bp.fixtureName, '椅子の家具', 'イスの設計図', '原木', '丸太']) expect(getSearchText(bp)).toContain(name);
+  expect(getSearchText(snap.talkGroups.find(t => t.id === 2)!)).toContain('椅子の家具');
+  expect(getSearchText(snap.talkGroups.find(t => t.id === 2)!)).toContain('星乃一歌jp');
+  expect(getSearchText(snap.recommendations.find(f => f.fixtureId === 102)!)).toContain('椅子の家具');
+  expect(getSearchText(snap.recommendations.find(f => f.fixtureId === 102)!)).toContain('星乃一歌jp');
 });

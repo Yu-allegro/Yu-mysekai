@@ -3,6 +3,7 @@ import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Preferences } from '@capacitor/preferences';
 import type {
   AppConfig,
+  ServerRegion,
   AppRuntimeInfo,
   HarukiUploadResult,
   MySekaiState,
@@ -14,6 +15,7 @@ import {
   base64ToBytes,
   createCapacitorChunkPoster,
   loadHarukiUploadState,
+  getRegionHarukiConfig,
   resolveSuiteUid,
   saveHarukiUploadState,
   uploadSuiteBytes,
@@ -31,6 +33,9 @@ export const DEFAULT_CONFIG: AppConfig = {
   harukiUid: '',
   harukiAutoUpload: false,
   harukiUploadCode: '',
+  jpHarukiUid: '',
+  jpHarukiAutoUpload: false,
+  jpHarukiUploadCode: '',
 };
 
 interface MysekaiNativePlugin {
@@ -68,12 +73,12 @@ export interface ElectronDesktopAPI {
   loadConfig(): Promise<AppConfig>;
   saveConfig(cfg: AppConfig): Promise<{ ok: boolean }>;
   importServerJson(): Promise<ServerJsonImportResult>;
-  loadCachedState(): Promise<MySekaiState | null>;
-  saveCachedState(state: MySekaiState): Promise<{ ok: boolean }>;
-  syncFromServer(cfg: AppConfig): Promise<SyncResult>;
+  loadCachedState(region?: ServerRegion): Promise<MySekaiState | null>;
+  saveCachedState(state: MySekaiState, region?: ServerRegion): Promise<{ ok: boolean }>;
+  syncFromServer(cfg: AppConfig, region?: ServerRegion): Promise<SyncResult>;
   uploadSuiteToHaruki?: (
     cfg: AppConfig,
-    opts?: { force?: boolean },
+    opts?: { force?: boolean; region?: ServerRegion },
   ) => Promise<HarukiUploadResult>;
   openArchiveDir(): Promise<void>;
   checkUpdate(cfg: AppConfig): Promise<UpdateCheckResult>;
@@ -145,8 +150,24 @@ export function compareSemver(a: string, b: string): number {
 }
 
 const LS_CFG_KEY = 'mysekai_app_config_v1';
-const LS_STATE_KEY = 'mysekai_cached_state_v1';
-const CAP_STATE_FILE = 'mysekai-state-cache.json';
+const stateKeys = { cn: 'mysekai_cached_state_v1', jp: 'mysekai_cached_state_jp_v1' };
+const stateFiles = { cn: 'mysekai-state-cache.json', jp: 'mysekai-state-cache-jp.json' };
+const regionKey = 'mysekai_active_region_v1';
+
+export function loadSavedRegion(): ServerRegion {
+  try { return localStorage.getItem(regionKey) === 'jp' ? 'jp' : 'cn'; }
+  catch { return 'cn'; }
+}
+
+export function saveRegion(region: ServerRegion) {
+  try { localStorage.setItem(regionKey, region); }
+  catch { /* Private sessions may disable storage. */ }
+}
+
+function regionBase(cfg: AppConfig, region: ServerRegion) {
+  const base = normalizeServerUrl(cfg.serverUrl);
+  return base && region === 'jp' ? base + '/jp' : base;
+}
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -185,8 +206,12 @@ function serverAuthHeaders(cfg: AppConfig, targetUrl?: string): Record<string, s
   return auth ? { Authorization: auth } : {};
 }
 
-async function fetchCapMetaText(base: string, headers: Record<string, string>): Promise<string> {
+async function fetchMetaText(kind: 'web' | 'capacitor', base: string, headers: Record<string, string>): Promise<string> {
   try {
+    if (kind === 'web') {
+      const res = await fetch(`${base}/suite-meta.txt`, { headers, cache: 'no-store' });
+      return res.ok ? await res.text() : '';
+    }
     const res = await CapacitorHttp.get({
       url: `${base}/suite-meta.txt`,
       headers,
@@ -273,7 +298,7 @@ export const platformAPI = {
   async loadConfig(): Promise<AppConfig> {
     const kind = detectPlatform();
     if (kind === 'electron' && window.mysekaiDesktop) {
-      return window.mysekaiDesktop.loadConfig();
+      return { ...DEFAULT_CONFIG, ...await window.mysekaiDesktop.loadConfig() };
     }
     if (kind === 'capacitor') {
       try {
@@ -320,17 +345,35 @@ export const platformAPI = {
     return { ok: false, error: '当前页面不支持直接读取电脑文件，请手动选择文件或粘贴连接口令' };
   },
 
-  async loadCachedState(): Promise<MySekaiState | null> {
+  async loadCachedState(region: ServerRegion = 'cn'): Promise<MySekaiState | null> {
     const kind = detectPlatform();
-    if (kind === 'electron' && window.mysekaiDesktop) {
-      const cached = await window.mysekaiDesktop.loadCachedState();
+    if (kind === 'electron' && window.mysekaiDesktop &&
+        (region === 'cn' || (await window.mysekaiDesktop.getInfo()).capabilities?.jpSync)) {
+      const cached = await window.mysekaiDesktop.loadCachedState(region);
       if (isValidCachedState(cached)) return cached;
+      if (region === 'jp') {
+        try {
+          const raw = localStorage.getItem(stateKeys.jp);
+          if (raw) {
+            const parsed: unknown = JSON.parse(raw);
+            if (isValidCachedState(parsed)) {
+              const saved = await window.mysekaiDesktop.saveCachedState(parsed, 'jp');
+              if (saved && saved.ok !== false) {
+                try { localStorage.removeItem(stateKeys.jp); } catch { /* ignore */ }
+              }
+              return parsed;
+            }
+          }
+        } catch {
+          // ignore corrupt or unavailable localStorage during legacy JP migration
+        }
+      }
       return null;
     }
     if (kind === 'capacitor') {
       try {
         const res = await Filesystem.readFile({
-          path: CAP_STATE_FILE,
+          path: stateFiles[region],
           directory: Directory.Data,
           encoding: Encoding.UTF8,
         });
@@ -344,7 +387,7 @@ export const platformAPI = {
     }
     // Prefer persisted localStorage cache before falling back to static /data/mysekai-state.json on Web.
     try {
-      const raw = localStorage.getItem(LS_STATE_KEY);
+      const raw = localStorage.getItem(stateKeys[region]);
       if (raw) {
         const parsed: unknown = JSON.parse(raw);
         if (isValidCachedState(parsed)) return parsed;
@@ -352,7 +395,7 @@ export const platformAPI = {
     } catch {
       // ignore corrupt or unavailable localStorage
     }
-    if (kind === 'web') {
+    if (kind === 'web' && region === 'cn') {
       try {
         const r = await fetch('/data/mysekai-state.json', { cache: 'no-store' });
         if (r.ok) {
@@ -366,10 +409,11 @@ export const platformAPI = {
     return null;
   },
 
-  async saveCachedState(state: MySekaiState): Promise<void> {
+  async saveCachedState(state: MySekaiState, region: ServerRegion = 'cn'): Promise<void> {
     const kind = detectPlatform();
-    if (kind === 'electron' && window.mysekaiDesktop) {
-      const res = await window.mysekaiDesktop.saveCachedState(state);
+    if (kind === 'electron' && window.mysekaiDesktop &&
+        (region === 'cn' || (await window.mysekaiDesktop.getInfo()).capabilities?.jpSync)) {
+      const res = await window.mysekaiDesktop.saveCachedState(state, region);
       if (res && res.ok === false) {
         throw new Error('保存本地缓存失败');
       }
@@ -378,26 +422,29 @@ export const platformAPI = {
     const jsonText = JSON.stringify(state);
     if (kind === 'capacitor') {
       await Filesystem.writeFile({
-        path: CAP_STATE_FILE,
+        path: stateFiles[region],
         data: jsonText,
         directory: Directory.Data,
         encoding: Encoding.UTF8,
       });
       try {
-        localStorage.setItem(LS_STATE_KEY, jsonText);
+        localStorage.setItem(stateKeys[region], jsonText);
       } catch {
         // optional secondary copy on Capacitor
       }
       return;
     }
     // Propagate quota/private-mode write errors on Web so callers can warn the user.
-    localStorage.setItem(LS_STATE_KEY, jsonText);
+    localStorage.setItem(stateKeys[region], jsonText);
   },
 
-  async syncFromServer(cfg: AppConfig): Promise<SyncResult> {
+  async syncFromServer(cfg: AppConfig, region: ServerRegion = 'cn'): Promise<SyncResult> {
     const kind = detectPlatform();
-    if (kind === 'electron' && window.mysekaiDesktop) {
-      const res = await window.mysekaiDesktop.syncFromServer(cfg);
+    if (kind === 'electron') {
+      if (region === 'jp' && !(await window.mysekaiDesktop!.getInfo()).capabilities?.jpSync) {
+        return { ok: false, error: '当前电脑客户端版本较旧，不支持日服数据同步，请先在「同步与更新」页下载安装新版桌面客户端' };
+      }
+      const res = await window.mysekaiDesktop!.syncFromServer(cfg, region);
       if (res.ok && !hasValidUpdatedResources(res.state)) {
         return {
           ok: false,
@@ -408,13 +455,16 @@ export const platformAPI = {
       return res;
     }
 
-    const base = normalizeServerUrl(cfg.serverUrl);
+    const base = regionBase(cfg, region);
     if (!base) {
       return { ok: false, error: '请先填写服务器地址，或导入本地配置文件' };
     }
     const headers = serverAuthHeaders(cfg);
     try {
-      const metaText = kind === 'capacitor' ? await fetchCapMetaText(base, headers) : '';
+      const haruki = getRegionHarukiConfig(cfg, region);
+      const uploadCode = haruki.harukiUploadCode.trim();
+      const autoUpload = kind === 'capacitor' && haruki.harukiAutoUpload && Boolean(uploadCode);
+      const metaText = kind === 'capacitor' ? await fetchMetaText(kind, base, headers) : '';
       const parsed = await getJsonWithAuth<MySekaiState>(
         kind,
         `${base}/mysekai-state.json`,
@@ -427,13 +477,14 @@ export const platformAPI = {
         return { ok: false, error: '同步结果中缺少游戏数据，已保留上次存档' };
       }
       let harukiUpload: HarukiUploadResult | undefined;
-      const uploadCode = (cfg.harukiUploadCode || '').trim();
-      if (kind === 'capacitor' && cfg.harukiAutoUpload && uploadCode) {
-        harukiUpload = await uploadSuiteViaCapacitor({
+      if (autoUpload) {
+        harukiUpload = await uploadSuiteFromServer({
+          kind: 'capacitor',
+          region,
           base,
           headers,
           metaText,
-          fallbackUid: cfg.harukiUid,
+          fallbackUid: haruki.harukiUid,
           uploadCode,
           force: false,
         });
@@ -459,10 +510,14 @@ export const platformAPI = {
 
   async uploadSuiteToHaruki(
     cfg: AppConfig,
-    opts?: { force?: boolean },
+    opts?: { force?: boolean; region?: ServerRegion },
   ): Promise<HarukiUploadResult> {
     const kind = detectPlatform();
+    const region = opts?.region ?? 'cn';
     if (kind === 'electron') {
+      if (region === 'jp' && !(await platformAPI.getAppInfo()).capabilities?.jpHarukiUpload) {
+        return { status: 'error', message: '当前电脑客户端版本较旧，不支持日服存档上传，请先在「同步与更新」页下载安装新版桌面客户端' };
+      }
       if (window.mysekaiDesktop?.uploadSuiteToHaruki) {
         return window.mysekaiDesktop.uploadSuiteToHaruki(cfg, opts);
       }
@@ -473,21 +528,20 @@ export const platformAPI = {
     }
 
     if (kind === 'capacitor') {
-      const base = normalizeServerUrl(cfg.serverUrl);
+      const base = regionBase(cfg, region);
       if (!base) {
         return { status: 'error', message: '请先填写服务器地址，或导入连接口令 / 配置文件' };
       }
-      const uploadCode = (cfg.harukiUploadCode || '').trim();
+      const haruki = getRegionHarukiConfig(cfg, region);
+      const uploadCode = haruki.harukiUploadCode.trim();
       if (!uploadCode) {
         return { status: 'error', message: '请先填写 Haruki 上传码' };
       }
       const headers = serverAuthHeaders(cfg);
-      const metaText = await fetchCapMetaText(base, headers);
-      return uploadSuiteViaCapacitor({
-        base,
-        headers,
-        metaText,
-        fallbackUid: cfg.harukiUid,
+      const metaText = await fetchMetaText(kind, base, headers);
+      return uploadSuiteFromServer({
+        kind, region, base, headers, metaText,
+        fallbackUid: haruki.harukiUid,
         uploadCode,
         force: opts?.force !== false,
       });
@@ -583,7 +637,9 @@ export const platformAPI = {
   },
 };
 
-async function uploadSuiteViaCapacitor(opts: {
+async function uploadSuiteFromServer(opts: {
+  kind: 'web' | 'capacitor';
+  region: ServerRegion;
   base: string;
   headers: Record<string, string>;
   metaText: string;
@@ -591,39 +647,45 @@ async function uploadSuiteViaCapacitor(opts: {
   uploadCode: string;
   force: boolean;
 }): Promise<HarukiUploadResult> {
+  const { region, kind } = opts;
+  const label = region === 'jp' ? '日服' : '国服';
   const uid = resolveSuiteUid(opts.metaText, opts.fallbackUid) || '';
   if (!uid) {
     return {
       status: 'error',
-      message: '未能自动识别国服游戏 ID，请先同步一次数据，或在下方填写你的国服数字 ID',
+      message: `未能自动识别${label}游戏 ID，请先同步一次数据，或在下方填写你的${label}数字 ID`,
     };
   }
   try {
-    const sRes = await CapacitorHttp.get({
-      url: `${opts.base}/suite-latest.bin`,
-      headers: opts.headers,
-      responseType: 'arraybuffer',
-      connectTimeout: 20000,
-      readTimeout: 60000,
-    });
+    const url = `${opts.base}/suite-latest.bin`;
+    const sRes = kind === 'capacitor'
+      ? await CapacitorHttp.get({
+          url, headers: opts.headers, responseType: 'arraybuffer',
+          connectTimeout: 20000, readTimeout: 60000,
+        })
+      : await fetch(url, { headers: opts.headers, cache: 'no-store' });
     if (sRes.status < 200 || sRes.status >= 300) {
       return { status: 'error', message: `从服务器获取完整游戏存档失败（错误码 ${sRes.status}）` };
     }
-    if (typeof sRes.data !== 'string' || !sRes.data.length) {
+    const bytes = 'data' in sRes ? base64ToBytes(sRes.data) : new Uint8Array(await sRes.arrayBuffer());
+    if (!bytes.length) {
       return { status: 'error', message: '获取到的游戏存档内容为空，请先在游戏中触发一次数据同步' };
     }
-    const bytes = base64ToBytes(sRes.data);
-    const prevState = opts.force ? null : await loadHarukiUploadState();
+    const prevState = opts.force ? null : await loadHarukiUploadState(region);
     const { result, nextState } = await uploadSuiteBytes({
       bytes,
       uid,
       uploadCode: opts.uploadCode,
       force: opts.force,
       prevState,
-      postChunk: createCapacitorChunkPoster(),
+      region,
+      postChunk: kind === 'capacitor' ? createCapacitorChunkPoster() : async ({ url, headers, body }) => {
+        const response = await fetch(url, { method: 'POST', headers, body: body.slice() });
+        return { status: response.status, bodyText: await response.text(), headers: Object.fromEntries(response.headers) };
+      },
     });
     if (nextState) {
-      await saveHarukiUploadState(nextState);
+      await saveHarukiUploadState(nextState, region);
     }
     return result;
   } catch (e) {

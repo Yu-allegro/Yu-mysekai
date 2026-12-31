@@ -35,6 +35,7 @@ const NAV_ITEMS: Array<{
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const {
+    region, setRegion, regionLoading,
     navTab,
     setNavTab,
     mysekai,
@@ -59,7 +60,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const activeNav = NAV_ITEMS.find((n) => n.id === navTab);
   const isMapView = navTab === 'map';
   const syncStatus = mysekai ? `同步于 ${formatStateTimeShort(mysekai)}` : (
-    <button type="button" onClick={() => setNavTab('sync')} className="cursor-pointer hover:underline">
+    <button type="button" onClick={() => setNavTab('sync')} className="min-h-6 py-0.5 inline-flex items-center cursor-pointer hover:underline">
       尚未同步
     </button>
   );
@@ -86,7 +87,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   烤森资源工具
                 </div>
                 <div className="text-[11px] text-[var(--lg-titanium)] truncate tabular-nums">
-                  国服 · v{runtimeInfo?.webVersion || '1.0.0'}
+                  {region === 'jp' ? '日服' : '国服'} · v{runtimeInfo?.webVersion || '1.0.0'}
                 </div>
               </div>
             </div>
@@ -174,10 +175,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <img
                 src="./app-icon.png"
                 alt="烤森资源工具"
-                className="md:hidden w-5 h-5 rounded-lg object-cover shrink-0"
+                className="hidden sm:block md:hidden w-5 h-5 rounded-lg object-cover shrink-0"
               />
               <span className="text-sm font-semibold tracking-tight truncate">
-                {activeNav?.label}
+                <span className="sm:hidden">{activeNav?.shortLabel}</span>
+                <span className="hidden sm:inline">{activeNav?.label}</span>
               </span>
               <span className="hidden sm:inline-block h-3.5 w-px bg-[var(--lg-hair)]" />
               <span
@@ -206,22 +208,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span className="truncate">{syncStatus}</span>
               </div>
               <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight leading-tight text-[var(--lg-ink)] truncate">
-                {activeNav?.label}
+                <span className="sm:hidden">{activeNav?.shortLabel}</span>
+                <span className="hidden sm:inline">{activeNav?.label}</span>
               </h1>
             </div>
           )}
 
           {/* Top-Right Circular Liquid Glass Action Cluster */}
-          <div className="flex items-center gap-2 shrink-0 pointer-events-auto">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0 pointer-events-auto">
+            <div role="group" aria-label="切换游戏区服" className="lg-glass flex rounded-full p-0.5">
+              {(['cn', 'jp'] as const).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  data-region={id}
+                  aria-pressed={region === id}
+                  disabled={regionLoading}
+                  onClick={() => setRegion(id)}
+                  className={`lg-interactive h-11 sm:h-9 min-w-11 sm:px-3 rounded-full text-sm font-semibold cursor-pointer disabled:cursor-wait ${
+                    region === id
+                      ? 'bg-[var(--lg-accent-soft)] text-[var(--lg-accent-text)]'
+                      : 'text-[var(--lg-titanium)] hover:text-[var(--lg-ink)]'
+                  }`}
+                >
+                  {id === 'jp' ? '日服' : '国服'}
+                </button>
+              ))}
+            </div>
             {canQuickSync && (
               <GlassButton
                 size="md"
                 material="tinted"
                 onClick={() => void triggerSync()}
-                disabled={syncing}
+                disabled={syncing || regionLoading}
                 title={syncing ? '正在同步最新数据…' : '一键从服务器获取最新游戏数据'}
                 aria-label={syncing ? '正在同步' : '一键同步'}
-                className="w-10 !px-0 bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]"
+                className="w-10 max-sm:size-11! !px-0 bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]"
               >
                 <RefreshCw className={syncing ? 'animate-spin' : ''} />
               </GlassButton>
@@ -234,7 +256,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={openOnboarding}
               title="新手引导与使用帮助"
               aria-label="新手引导"
-              className="w-10 !px-0 bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]"
+              className="w-10 max-sm:size-11! !px-0 bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]"
             >
               <HelpCircle />
             </GlassButton>
@@ -246,7 +268,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={() => setThemeOpen(true)}
               title={`切换角色主题色（当前：${activeSeed.name}）`}
               aria-label={`切换角色主题色，当前 ${activeSeed.name}`}
-              className="w-10 !px-0 bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]"
+              className="w-10 max-sm:size-11! !px-0 bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]"
             >
               <span className="relative inline-flex items-center justify-center">
                 <Palette />
@@ -264,7 +286,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={toggleLightDark}
               aria-label={effectiveTheme === 'dark' ? '切换为浅色模式' : '切换为深色模式'}
               title={effectiveTheme === 'dark' ? '切换为浅色模式' : '切换为深色模式'}
-              className="w-10 !px-0 bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]"
+              className="w-10 max-sm:size-11! !px-0 bg-[var(--lg-surface-elevated)] text-[var(--lg-ink)]"
             >
               {effectiveTheme === 'dark' ? <Sun /> : <Moon />}
             </GlassButton>
@@ -272,7 +294,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Full-Height Viewport (Scrolls behind Top & Bottom Glass Layers) */}
-        <main className="h-full w-full relative overflow-hidden">{children}</main>
+        <main key={region} className="h-full w-full relative overflow-hidden">{children}</main>
 
         {/* Mobile Bottom Fade Scrim + Heavy Frosted Liquid Glass Dock */}
         {!isMapView && (

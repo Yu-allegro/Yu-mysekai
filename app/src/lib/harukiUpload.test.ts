@@ -2,6 +2,10 @@ import { createRequire } from 'node:module';
 import { describe, expect, it, vi } from 'vitest';
 import {
   base64ToBytes,
+  loadHarukiUploadState,
+  saveHarukiUploadState,
+  getRegionHarukiConfig,
+  patchRegionHarukiConfig,
   buildHarukiOriginalUrl,
   buildHarukiUploadUrl,
   bytesToBase64,
@@ -14,6 +18,8 @@ import {
   uploadSuiteBytes,
   type ChunkPostRequest,
 } from './harukiUpload';
+
+import { DEFAULT_CONFIG } from './platform';
 
 const desktop = createRequire(import.meta.url)('../../electron/harukiUpload.cjs');
 
@@ -239,4 +245,37 @@ describe('Haruki desktop and mobile contract', () => {
     expect(requests()).toEqual(mobile);
     expect(sleep.mock.calls.flat()).toEqual(delays);
   });
+});
+
+it('uses the JP origin and regional account errors on both platforms', async () => {
+  const origin = 'https://production-game-api.sekai.colorfulpalette.org/api/suite/user/123456789';
+  for (const region of ['cn', 'jp'] as const) {
+    expect(buildHarukiOriginalUrl('123456789', region)).toBe(desktop.buildHarukiOriginalUrl('123456789', region));
+    expect(interpretHarukiResponse(403, '', true, region)).toEqual(desktop.interpretHarukiResponse(403, '', true, region));
+  }
+  const postChunk = vi.fn().mockResolvedValue({ status: 403, bodyText: '', headers: {} });
+  const opts = { region: 'jp' as const, bytes: new Uint8Array(1200), uid: '123456789', uploadCode: 'demo', postChunk };
+  expect((await uploadSuiteBytes(opts)).result.message).toContain('日服');
+  expect(postChunk.mock.calls[0][0].headers['X-Original-Url']).toBe(origin);
+  expect((await uploadSuiteBytes({ ...opts, uid: '' })).result.message).toContain('日服');
+  expect(postChunk).toHaveBeenCalledTimes(1);
+});
+
+it('isolates Haruki config and upload history', async () => {
+  const cfg = patchRegionHarukiConfig({ ...DEFAULT_CONFIG, harukiUid: '1' }, 'jp', { harukiUid: '2' });
+  expect(getRegionHarukiConfig(cfg, 'jp').harukiUid).toBe('2');
+  expect(getRegionHarukiConfig(cfg, 'cn').harukiUid).toBe('1');
+  const store = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: store.get.bind(store), setItem: store.set.bind(store) });
+  try {
+    const state = { uid: '1', sha256: 'test', uploadedAt: '2026-01-01T00:00:00+08:00' };
+    await saveHarukiUploadState(state);
+    expect(await loadHarukiUploadState('jp')).toBeNull();
+    await saveHarukiUploadState({ ...state, uid: '2' }, 'jp');
+    expect(await loadHarukiUploadState()).toEqual(state);
+    expect((await loadHarukiUploadState('jp'))?.uid).toBe('2');
+    expect(store.has('mysekai_haruki_upload_state_jp_v1')).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

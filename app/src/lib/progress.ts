@@ -5,6 +5,7 @@ import type {
   MasterData,
   MasterGate,
   MasterGateLevel,
+  ServerRegion,
   MasterGateMaterialGroup,
   MasterMaterial,
   MySekaiResources,
@@ -46,6 +47,7 @@ export interface CharacterBadgeInfo {
   characterUnitId: number;
   name: string;
   baseName: string;
+  baseNameJp?: string;
   unit: string;
   sekaiUnit: string;
   sekaiLabel?: string;
@@ -67,6 +69,7 @@ export function matchesCharacterFilter(
 export interface MaterialRequirementCheck {
   materialId: number;
   materialName: string;
+  materialNameJp?: string;
   iconAssetbundleName?: string;
   required: number;
   owned: number;
@@ -84,6 +87,7 @@ export interface EnrichedTalkGroup {
   characters: CharacterBadgeInfo[];
   fixtures: Array<{
     id: number;
+    nameJp?: string;
     name: string;
     status: FixtureOwnershipStatus;
     craftedQty: number;
@@ -95,6 +99,8 @@ export interface EnrichedBlueprintFixture {
   blueprintId: number | null;
   fixtureId: number;
   fixtureName: string;
+  fixtureNameJp?: string;
+  nameJp?: string;
   status: FixtureOwnershipStatus;
   craftedQty: number;
   isPlaced: boolean;
@@ -156,6 +162,7 @@ export interface UnitProgressItem {
 export interface FixtureRecommendation {
   fixtureId: number;
   fixtureName: string;
+  fixtureNameJp?: string;
   status: FixtureOwnershipStatus;
   craftedQty: number;
   blueprintOwned: boolean;
@@ -466,6 +473,7 @@ function buildMaterialChecks(
     const owned = materialQtyById.get(materialId) || 0;
     out.push({
       materialId,
+      materialNameJp: meta?.nameJp,
       materialName: meta?.name || '未知材料',
       iconAssetbundleName: meta?.iconAssetbundleName,
       required,
@@ -482,6 +490,7 @@ export function computeGateUpgradeSummary(
   state: MySekaiState | null,
   unitNamesMap: Record<string, string>,
   preExtracted?: { hasMaterialInventory: boolean; materialQtyById: Map<number, number> },
+  region: ServerRegion = 'cn',
 ): GateUpgradeSummary {
   const src = unwrapResources(state);
   const inventory = preExtracted ?? extractStateSets(state);
@@ -503,7 +512,11 @@ export function computeGateUpgradeSummary(
   }
 
   let upgradableCount = 0;
-  const gates: GateUpgradeItem[] = mIdx.sortedGates.map((gate) => {
+  const gates: GateUpgradeItem[] = mIdx.sortedGates.filter((gate) => {
+    if (gate.mysekaiGateType === 'shuffle') return false;
+    if (gate.id === 6 && gate.unit === 'none' && !mIdx.maxLevelByGateId.has(gate.id)) return false;
+    return true;
+  }).map((gate) => {
     const userGate = duplicateGateIds.has(gate.id) ? undefined : userGateById.get(gate.id);
     const level = userGate?.mysekaiGateLevel;
     const currentLevel = level != null && Number.isSafeInteger(level) && level >= 0 ? level : null;
@@ -592,7 +605,7 @@ export function computeGateUpgradeSummary(
   });
 
   return {
-    plan: buildGatePlan(master ?? null, state, mIdx, gates, hasMaterialInventory ? materialQtyById : null),
+    plan: buildGatePlan(master ?? null, state, mIdx, gates, hasMaterialInventory ? materialQtyById : null, region),
     hasUserGateState,
     hasMaterialInventory,
     upgradableCount,
@@ -670,6 +683,7 @@ function getCatalogIndex(catalog: CatalogData): CatalogIndex {
       characterUnitId: cu.id,
       name: displayName,
       baseName: ch.name,
+      baseNameJp: ch.nameJp,
       unit: ch.id >= MIKU_CHARACTER_ID ? 'piapro' : cu.unit,
       sekaiUnit: cu.unit,
       sekaiLabel,
@@ -729,11 +743,11 @@ export function getSearchText(item: EnrichedTalkGroup | EnrichedBlueprintFixture
   let cached = searchTextCache.get(item);
   if (cached !== undefined) return cached;
   if ('talkCount' in item) {
-    cached = `${item.characters.map((c) => `${c.name} ${c.baseName} ${c.sekaiLabel || ''}`).join(' ')} ${item.fixtures.map((f) => f.name).join(' ')}`.toLowerCase();
+    cached = `${item.characters.map((c) => `${c.name} ${c.baseName} ${c.baseNameJp || ''} ${c.sekaiLabel || ''}`).join(' ')} ${item.fixtures.map((f) => [f.name, f.nameJp].join(' ')).join(' ')}`.toLowerCase();
   } else if ('materials' in item) {
-    cached = `${item.fixtureName} ${item.materials.map((m) => m.materialName).join(' ')}`.toLowerCase();
+    cached = `${item.fixtureName} ${item.fixtureNameJp || ''} ${item.nameJp || ''} ${item.materials.map((m) => [m.materialName, m.materialNameJp].join(' ')).join(' ')}`.toLowerCase();
   } else {
-    cached = `${item.fixtureName} ${item.characters.map((c) => `${c.name} ${c.baseName} ${c.sekaiLabel || ''}`).join(' ')}`.toLowerCase();
+    cached = `${item.fixtureName} ${item.fixtureNameJp || ''} ${item.characters.map((c) => `${c.name} ${c.baseName} ${c.baseNameJp || ''} ${c.sekaiLabel || ''}`).join(' ')}`.toLowerCase();
   }
   searchTextCache.set(item, cached);
   return cached;
@@ -743,6 +757,7 @@ export function computeProgressSnapshot(
   catalog: CatalogData,
   state: MySekaiState | null,
   master?: MasterData | null,
+  region: ServerRegion = 'cn',
 ): ProgressSnapshot {
   const sets = extractStateSets(state);
   const {
@@ -848,6 +863,7 @@ export function computeProgressSnapshot(
       totalTalkCountByFixture.set(fid, (totalTalkCountByFixture.get(fid) || 0) + 1);
       fixtures[j] = {
         id: fid,
+        nameJp: cIdx.fixtureById.get(fid)?.nameJp,
         name: cIdx.fixtureById.get(fid)?.name || `家具 #${fid}`,
         status: getStatusForFixture(fid),
         craftedQty: craftedQtyByFixture.get(fid) || 0,
@@ -932,6 +948,8 @@ export function computeProgressSnapshot(
     blueprintFixtures[i] = {
       blueprintId: b.id,
       fixtureId: b.fixtureId,
+      fixtureNameJp: b.fixtureNameJp,
+      nameJp: fix?.nameJp,
       fixtureName: b.fixtureName || fix?.name || `家具 #${b.fixtureId}`,
       status,
       craftedQty: craftedQtyByFixture.get(b.fixtureId) || 0,
@@ -970,6 +988,7 @@ export function computeProgressSnapshot(
     }
     recommendations.push({
       fixtureId: fid,
+      fixtureNameJp: fix?.nameJp,
       fixtureName: fix?.name || `家具 #${fid}`,
       status: getStatusForFixture(fid),
       craftedQty: craftedQtyByFixture.get(fid) || 0,
@@ -1030,7 +1049,7 @@ export function computeProgressSnapshot(
   const gateUpgrade = computeGateUpgradeSummary(master, state, cIdx.unitNamesMap, {
     hasMaterialInventory,
     materialQtyById,
-  });
+  }, region);
 
   const rawVisit = (isPlainObject(state) ? state.userMysekaiGateCharacterVisit : undefined) ?? src.userMysekaiGateCharacterVisit;
   const visit = isPlainObject(rawVisit) ? (rawVisit as MySekaiState['userMysekaiGateCharacterVisit']) : undefined;

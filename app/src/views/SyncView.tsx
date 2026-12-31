@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Checkbox } from '@/components/liquid-glass/controls/Checkbox';
 import { SecretInput, ServerAuthInputs, TokenImportBox } from '../components/ui';
+import { getRegionHarukiConfig, patchRegionHarukiConfig } from '../lib/harukiUpload';
 import { useApp } from '../context/AppContext';
 import {
   decodeConfigToken,
@@ -26,6 +27,7 @@ import type { AppConfig, HarukiUploadResult, UpdateCheckResult } from '../types/
 
 export function SyncView() {
   const {
+    region,
     config,
     saveConfig,
     runtimeInfo,
@@ -39,6 +41,12 @@ export function SyncView() {
   } = useApp();
 
   const [form, setForm] = useState<AppConfig>(config);
+  const regionName = region === 'jp' ? '日服' : '国服';
+  const haruki = getRegionHarukiConfig(form, region);
+  const legacyJpElectron =
+    runtimeInfo?.platform === 'electron' &&
+    region === 'jp' &&
+    !runtimeInfo.capabilities?.jpHarukiUpload;
   const [showHarukiCode, setShowHarukiCode] = useState(false);
   const [savedNotice, setSavedNotice] = useState('');
   const [syncFeedback, setSyncFeedback] = useState<'idle' | 'ok' | 'err'>('idle');
@@ -246,7 +254,7 @@ export function SyncView() {
     setUploadingHaruki(true);
     setHarukiUploadNotice(null);
     try {
-      const res = await platformAPI.uploadSuiteToHaruki(form, { force: true });
+      const res = await platformAPI.uploadSuiteToHaruki(form, { force: true, region });
       setHarukiUploadNotice(res);
     } finally {
       setUploadingHaruki(false);
@@ -267,10 +275,10 @@ export function SyncView() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold tracking-tight text-[var(--lg-ink)]">
-                服务器一键同步
+                服务器一键同步 · {regionName}
               </h2>
               <p className="text-xs text-[var(--lg-titanium)] mt-0.5">
-                一键从服务器获取最新烤森进度；账号密码仅加密保存在本机，不会外传
+                国服和日服共用服务器地址和登录账号。存档缓存、地图筛选偏好和 Haruki 上传设置按区服分别保存。
               </p>
             </div>
 
@@ -353,13 +361,16 @@ export function SyncView() {
                 <Checkbox
                   size="sm"
                   shape="circle"
-                  checked={form.harukiAutoUpload}
-                  onChange={(checked) => setForm({ ...form, harukiAutoUpload: checked })}
+                  checked={haruki.harukiAutoUpload}
+                  disabled={legacyJpElectron}
+                  onChange={(checked) => setForm(patchRegionHarukiConfig(form, region, { harukiAutoUpload: checked }))}
                   label="同步后自动上传游戏存档到 Haruki 工具箱"
                   description={
-                    form.harukiAutoUpload && !form.harukiUploadCode.trim()
-                      ? '需在下方填写 Haruki 上传码'
-                      : undefined
+                    legacyJpElectron
+                      ? '请先在下方升级桌面客户端后再开启日服自动上传'
+                      : haruki.harukiAutoUpload && !haruki.harukiUploadCode.trim()
+                        ? '需在下方填写 Haruki 上传码'
+                        : undefined
                   }
                 />
               </div>
@@ -440,7 +451,7 @@ export function SyncView() {
         <section className="lg-card rounded-3xl p-5 space-y-4">
           <div>
             <h2 className="text-base font-semibold tracking-tight text-[var(--lg-ink)]">
-              手动导入数据与 Haruki 工具箱
+              手动导入数据与 Haruki 工具箱 · {regionName}
             </h2>
             <p className="text-xs text-[var(--lg-titanium)] mt-0.5">
               支持导入本地保存的烤森数据文件，或从 Haruki 工具箱下载的数据文件（.json）
@@ -481,18 +492,24 @@ export function SyncView() {
                 上传存档到 Haruki 工具箱（使用上传码，全平台通用）
               </div>
               <p className="text-[var(--lg-titanium)] mt-0.5">
-                在 Haruki 工具箱「上传数据 → iOS 模块」复制上传码（国服账号需先在 Haruki 绑定）；仅当存档有变化时才上传，自动避免重复提交
+                在 Haruki 工具箱「上传数据 → iOS 模块」复制上传码。请先绑定{regionName}游戏账号。自动上传仅在存档发生变化时进行。
               </p>
             </div>
+
+            {legacyJpElectron && (
+              <div className="rounded-xl px-3 py-2 bg-[var(--lg-amber-wash)] text-[var(--lg-amber)] font-semibold">
+                当前电脑客户端版本较旧，暂不支持保存日服上传设置或上传日服存档。请先在下方「应用内自更新」下载安装新版桌面客户端。
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="flex-1 min-w-[220px] max-w-md">
                 <SecretInput
-                  value={form.harukiUploadCode}
-                  onChange={(harukiUploadCode) => setForm({ ...form, harukiUploadCode })}
+                  value={haruki.harukiUploadCode}
+                  onChange={(harukiUploadCode) => setForm(patchRegionHarukiConfig(form, region, { harukiUploadCode }))}
                   shown={showHarukiCode}
                   onToggleShown={() => setShowHarukiCode((v) => !v)}
-                  placeholder="粘贴 Haruki 上传码（仅加密保存在本机）"
+                  placeholder="粘贴 Haruki 上传码（加密保存）"
                   autoComplete="off"
                   toggleAriaLabel="显示或隐藏 Haruki 上传码"
                   inputClassName="w-full h-10 pl-3.5 pr-11 rounded-xl text-sm! lg-tile border border-[var(--lg-hair)] text-[var(--lg-ink)] placeholder:text-[var(--lg-titanium-2)] focus:bg-[var(--lg-surface)] focus:border-[var(--lg-accent)] transition"
@@ -500,11 +517,22 @@ export function SyncView() {
                 />
               </div>
 
+              <input
+                type="text"
+                inputMode="numeric"
+                disabled={legacyJpElectron}
+                aria-label={`${regionName}游戏 ID（选填）`}
+                placeholder={`${regionName}游戏 ID（选填，默认自动识别）`}
+                value={haruki.harukiUid}
+                onChange={(e) => setForm(patchRegionHarukiConfig(form, region, { harukiUid: e.target.value.trim() }))}
+                className="flex-1 min-w-[220px] max-w-md h-11 sm:h-10 px-3.5 rounded-xl text-sm lg-tile border border-[var(--lg-hair)] focus:border-[var(--lg-accent)] disabled:opacity-50"
+              />
+
               <button
                 type="button"
                 onClick={() => void handleUploadHarukiNow()}
-                disabled={uploadingHaruki}
-                className="lg-btn-primary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-10 px-4"
+                disabled={uploadingHaruki || legacyJpElectron}
+                className="lg-btn-primary lg-interactive rounded-full text-sm! font-semibold! cursor-pointer inline-flex items-center justify-center gap-1.5 min-h-10 px-4 disabled:opacity-50"
               >
                 <RefreshCw className={`w-4 h-4 ${uploadingHaruki ? 'animate-spin' : ''}`} />
                 {uploadingHaruki ? '正在上传…' : '立即上传存档到 Haruki'}
@@ -547,7 +575,7 @@ export function SyncView() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {[
               {
-                label: '游戏资料版本',
+                label: `${regionName}资料版本`,
                 value: masterVersions?.data_version ? `v${masterVersions.data_version}` : '默认资料',
               },
               {

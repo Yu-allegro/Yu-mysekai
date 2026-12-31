@@ -13,7 +13,13 @@ const ICON_CDN_BASES = [
   'https://storage.exmeaning.com/sekai-cn-assets/mysekai/thumbnail/material/',
 ];
 
-const DEFAULT_MASTER_PATH = path.join(__dirname, 'public', 'master', 'master.json');
+const JP_ICON_CDN_BASES = [
+  'https://storage.pjsk.moe/jp/mysekai/thumbnail/material/',
+  'https://storage.exmeaning.com/jp/mysekai/thumbnail/material/',
+  'https://storage.pjsk.moe/sekai-jp-assets/mysekai/thumbnail/material/',
+  ICON_CDN_BASES[0],
+];
+const ICON_CDN_BASES_BY_REGION = { cn: ICON_CDN_BASES, jp: JP_ICON_CDN_BASES };
 const DEFAULT_OUT_DIR = path.join(__dirname, 'public', 'icons', 'material');
 
 /** Return true if buf is a non-trivial PNG payload. */
@@ -34,9 +40,9 @@ function hasValidExistingIcon(filePath) {
 }
 
 /** Fetch a single icon buffer across Moesekai CDN bases in order. */
-async function fetchIconWithFallback(name) {
+async function fetchIconWithFallback(name, cdnBases) {
   const errors = [];
-  for (const base of ICON_CDN_BASES) {
+  for (const base of cdnBases) {
     const url = `${base}${name}.png`;
     try {
       const res = await fetch(url, {
@@ -63,9 +69,10 @@ async function fetchIconWithFallback(name) {
 /**
  * Download missing material icons for all mysekaiMaterials entries.
  * @param {object} master - Parsed master.json object containing mysekaiMaterials.
- * @param {{ outDir?: string, force?: boolean, concurrency?: number }} [options]
+ * @param {{ outDir?: string, force?: boolean, concurrency?: number, region?: 'cn'|'jp', cdnBases?: string[] }} [options]
  */
 async function downloadMissingIcons(master, options = {}) {
+  const { region = 'cn', cdnBases = ICON_CDN_BASES_BY_REGION[region] } = options;
   const outDir = options.outDir || DEFAULT_OUT_DIR;
   const force = Boolean(options.force);
   const concurrency = Math.max(1, options.concurrency || 4);
@@ -106,7 +113,7 @@ async function downloadMissingIcons(master, options = {}) {
         continue;
       }
       try {
-        const { buf } = await fetchIconWithFallback(name);
+        const { buf } = await fetchIconWithFallback(name, cdnBases);
         const tmp = `${fp}.${process.pid}.tmp`;
         fs.writeFileSync(tmp, buf);
         fs.renameSync(tmp, fp);
@@ -130,13 +137,17 @@ async function downloadMissingIcons(master, options = {}) {
   };
 }
 
-module.exports = { downloadMissingIcons, ICON_CDN_BASES, isValidPng };
+module.exports = { downloadMissingIcons, ICON_CDN_BASES, JP_ICON_CDN_BASES, ICON_CDN_BASES_BY_REGION, isValidPng };
 
 if (require.main === module) {
   (async () => {
     const force = process.argv.includes('--force');
-    const master = JSON.parse(fs.readFileSync(DEFAULT_MASTER_PATH, 'utf8'));
-    const res = await downloadMissingIcons(master, { force });
+    const index = process.argv.indexOf('--region');
+    const region = index === -1 ? 'cn' : process.argv[index + 1];
+    if (!Object.hasOwn(ICON_CDN_BASES_BY_REGION, region)) throw new Error('Expected --region cn|jp');
+    const masterPath = path.join(__dirname, 'public', 'master', region === 'jp' ? 'master-jp.json' : 'master.json');
+    const master = JSON.parse(fs.readFileSync(masterPath, 'utf8'));
+    const res = await downloadMissingIcons(master, { force, region });
     console.log(
       `icons: total=${res.total} downloaded=${res.downloaded} skipped=${res.skipped} failed=${res.failed} filesInDir=${res.filesInDir}`
     );

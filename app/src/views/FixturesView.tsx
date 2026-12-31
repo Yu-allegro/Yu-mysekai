@@ -86,7 +86,7 @@ function MaterialRow({
 }
 
 export function FixturesView() {
-  const { progress, catalog, setNavTab, showGatePlan } = useApp();
+  const { region, progress, catalog, setNavTab, showGatePlan } = useApp();
   const isNarrow = useIsNarrow();
 
   const [subTab, selectTab] = useState<FixtureSubTab>(showGatePlan ? 'gates' : 'catalog');
@@ -392,7 +392,7 @@ export function FixturesView() {
                 <SearchPillInput
                   value={query}
                   onChange={updateQuery}
-                  placeholder="搜索家具名称或所需材料…"
+                  placeholder={region === 'jp' ? '搜索家具或材料（支持中日文）…' : '搜索家具名称或所需材料…'}
                 />
               </div>
             </div>
@@ -438,7 +438,7 @@ export function FixturesView() {
                 <SearchPillInput
                   value={query}
                   onChange={updateQuery}
-                  placeholder="搜索可做家具名称或材料…"
+                  placeholder={region === 'jp' ? '搜索家具或材料（支持中日文）…' : '搜索可做家具名称或材料…'}
                 />
               </div>
             </div>

@@ -40,8 +40,10 @@ import {
 type TalkSubTab = 'recommend' | 'visitor' | 'unread' | 'characters' | 'all';
 
 const PAGE_SIZE = 60;
-const VISITOR_CHARS_STORAGE_NAME = 'mysekai_visitor_chars_v1';
-const VISITOR_AUTO_SIG_STORAGE_NAME = 'mysekai_visitor_auto_sig_v1';
+const visitorKeys = {
+  cn: { chars: 'mysekai_visitor_chars_v1', sig: 'mysekai_visitor_auto_sig_v1' },
+  jp: { chars: 'mysekai_visitor_chars_jp_v1', sig: 'mysekai_visitor_auto_sig_jp_v1' },
+};
 
 const LEGACY_VS_CHAR_TO_UNIT: Record<number, number> = {
   22: 33,
@@ -51,9 +53,9 @@ const LEGACY_VS_CHAR_TO_UNIT: Record<number, number> = {
   26: 55,
 };
 
-function loadSavedVisitorIds(): number[] {
+function loadSavedVisitorIds(key: string): number[] {
   try {
-    const raw = localStorage.getItem(VISITOR_CHARS_STORAGE_NAME);
+    const raw = localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
@@ -248,7 +250,8 @@ export function resolveVisitorPickerUnitMap(
 }
 
 export function TalksView() {
-  const { progress, catalog } = useApp();
+  const { region, progress, catalog } = useApp();
+  const keys = visitorKeys[region];
   const isNarrow = useIsNarrow();
   const [subTab, setSubTab] = useState<TalkSubTab>('recommend');
   const [recFilter, setRecFilter] = useState<'all' | FixtureOwnershipStatus>('all');
@@ -259,7 +262,7 @@ export function TalksView() {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [expandedRecId, setExpandedRecId] = useState<number | null>(null);
 
-  const [selectedVisitorIds, setSelectedVisitorIds] = useState<number[]>(loadSavedVisitorIds);
+  const [selectedVisitorIds, setSelectedVisitorIds] = useState(() => loadSavedVisitorIds(keys.chars));
   const [pickerExpanded, setPickerExpanded] = useState<boolean | null>(null);
   const pickerOpen = pickerExpanded ?? selectedVisitorIds.length === 0;
   const [visitorScope, setVisitorScope] = useState<VisitorFixtureScope>('crafted');
@@ -289,7 +292,7 @@ export function TalksView() {
   const lastAutoSigRef = useRef<string>(
     (() => {
       try {
-        return localStorage.getItem(VISITOR_AUTO_SIG_STORAGE_NAME) || '';
+        return localStorage.getItem(keys.sig) || '';
       } catch {
         return '';
       }
@@ -304,22 +307,22 @@ export function TalksView() {
     if (sig !== lastAutoSigRef.current) {
       lastAutoSigRef.current = sig;
       try {
-        localStorage.setItem(VISITOR_AUTO_SIG_STORAGE_NAME, sig);
+        localStorage.setItem(keys.sig, sig);
       } catch {
         // ignore
       }
       setSelectedVisitorIds(ids);
       setPickerExpanded(false);
     }
-  }, [progress?.detectedVisit]);
+  }, [progress?.detectedVisit, keys.sig]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(VISITOR_CHARS_STORAGE_NAME, JSON.stringify(selectedVisitorIds));
+      localStorage.setItem(keys.chars, JSON.stringify(selectedVisitorIds));
     } catch {
       // ignore
     }
-  }, [selectedVisitorIds]);
+  }, [selectedVisitorIds, keys.chars]);
 
   const toggleVisitorChar = (id: number) => {
     setPickerExpanded(true);
@@ -618,7 +621,7 @@ export function TalksView() {
                       setQuery(next);
                       setLimit(PAGE_SIZE);
                     }}
-                    placeholder="搜索角色、世界或关联家具…"
+                    placeholder={region === 'jp' ? '搜索角色、世界或家具（支持中日文）…' : '搜索角色、世界或关联家具…'}
                   />
                 </div>
               </div>

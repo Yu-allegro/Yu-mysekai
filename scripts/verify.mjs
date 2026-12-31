@@ -42,6 +42,7 @@ runStep('[3/5] Electron, security & master-data unit tests (node:test)', 'node',
   '--test',
   'app/electron/harukiUpload.test.mjs',
   'scripts/test-prepare-master.cjs',
+  'scripts/test-build-catalog-jp.cjs',
   'scripts/security-hardening.test.mjs',
 ]);
 if (args.has('--tests-only')) {

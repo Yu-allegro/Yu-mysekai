@@ -41,11 +41,13 @@ const state = { updatedResources: {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
 
+    const jpRequests = [];
     const backgrounds = new Set();
     const feed = { cached: state, response: null };
     await page.setRequestInterception(true);
     page.on('request', (req) => {
       const url = req.url();
+      if (/\/(master-jp|catalog-jp\.min)\.json$/.test(url)) jpRequests.push(url);
       if (url === `${origin}/data/mysekai-state.json`) {
         return req.respond({ contentType: 'application/json', body: JSON.stringify(feed.cached) });
       }
@@ -58,6 +60,7 @@ const state = { updatedResources: {
     });
     await page.goto(origin, { waitUntil: 'networkidle0' });
     await page.waitForSelector('[data-site="5"]');
+    assert.deepEqual(jpRequests, [], 'CN startup must not load JP data');
     assert.deepEqual([...backgrounds], ['5.png'], 'Only the displayed background should load on startup');
 
     // 0. Verify Windows-friendly font family (no thin MiSans) & Onboarding wizard
@@ -261,6 +264,114 @@ const state = { updatedResources: {
       `PASS Sync & Update view + v2 assets (materials=${assetAudit.materials}, fixtures=${assetAudit.fixtures}, icons=${assetAudit.loadedIcons}/${assetAudit.totalIcons}, master=${assetAudit.dataVersion})`,
     );
 
+    // Boot with simulated quick sync and a distinct JP save. Never send credentials.
+    await page.evaluate((save) => {
+      localStorage.setItem('mysekai_app_config_v1', JSON.stringify({
+        serverUrl: location.origin, username: 'simulation', password: crypto.randomUUID(),
+        harukiUid: '111111111', jpHarukiUid: '222222222',
+      }));
+      // Isolate manual selection from automatic gate recommendations.
+      localStorage.setItem('mysekai_gate_auto_jp_v1', 'off');
+      save.updatedResources.userMysekaiGates = [1, 2, 3, 4, 5, 6].map(mysekaiGateId =>
+        ({ mysekaiGateId, mysekaiGateLevel: 1 }));
+      save.updatedResources.userMysekaiHarvestMaps[0].userMysekaiSiteHarvestResourceDrops.push(
+        { resourceId: 2, positionX: 0, positionZ: 0, quantity: 8 },
+        { resourceType: 'material', resourceId: 201, positionX: 0, positionZ: 0, quantity: 1 },
+      );
+      localStorage.setItem('mysekai_cached_state_jp_v1', JSON.stringify(save));
+    }, state);
+    await page.reload({ waitUntil: 'networkidle0' });
+    await page.waitForSelector('#matList button');
+    await page.click('#matList button');
+    const cnMaterials = await page.$eval('#matList', el => el.innerText);
+    assert.deepEqual(jpRequests, []);
+    const [jpMaster, jpCatalog] = await Promise.all([
+      ...['master-jp.json', 'catalog-jp.min.json'].map(file =>
+        page.waitForResponse(r => r.url().endsWith('/static/master/' + file) && r.ok())),
+      page.click('[data-region="jp"]'),
+    ]);
+    assert.equal((await jpCatalog.json()).lang, 'jp');
+    const { mysekaiMaterials } = await jpMaster.json();
+    assert.ok(mysekaiMaterials.length > 75);
+    await page.evaluate(async materials => {
+      await Promise.all(materials.map(async material => {
+        const img = new Image();
+        img.src = '/static/icons/material/' + material.iconAssetbundleName + '.png';
+        await img.decode();
+        if (!img.naturalWidth) throw Error(img.src);
+      }));
+    }, mysekaiMaterials);
+    await page.waitForSelector('[data-region="jp"][aria-pressed="true"]:enabled');
+    await page.waitForSelector('#matList button');
+    const jpMaterials = await page.$eval('#matList', el => el.innerText);
+    assert.match(jpMaterials, /硬质木材/);
+    assert.doesNotMatch(jpMaterials, /苍蓝旋律水滴/);
+    assert.equal(await page.$('#matList [aria-pressed="true"]'), null);
+    async function query(selector, term) {
+      await page.$eval(selector, el => el.select());
+      await page.keyboard.press('Backspace');
+      await page.keyboard.sendCharacter(term);
+    }
+    for (const term of ['心愿木材', '想いの木材']) {
+      await query('#materialSearch', term);
+      const rows = await page.$$eval('#matList button', els => els.map(el => el.innerText));
+      assert.equal(rows.length, 1);
+      assert.match(rows[0], /心愿木材/);
+    }
+    await page.click('[data-nav="fixtures"]');
+    await page.waitForSelector(search);
+    await query(search, 'no-match-99999');
+    assert.match(await page.$eval('main', el => el.innerText), /共 0 件/);
+    for (const term of ['璀璨流星', 'きらめく']) {
+      await query(search, term);
+      assert.match(await page.$eval('main', el => el.innerText), /璀璨流星/);
+    }
+    await page.click('[data-fixtab="gates"]');
+    await page.waitForSelector('[data-gate-card]');
+    const gates = await page.$$eval('[data-gate-card]', els =>
+      els.map(el => [el.dataset.gateCard, el.innerText.includes('Lv.1 → Lv.2')]));
+    assert.deepEqual(gates, ['1', '2', '3', '4', '5'].map(id => [id, true]));
+    await page.click('[data-nav="talks"]');
+    await page.waitForSelector('[data-talktab="visitor"]');
+    await page.click('[data-talktab="visitor"]');
+    await page.click('[data-visitor-char="1"]');
+    await page.click('[data-nav="sync"]');
+    const uid = 'input[aria-label*="游戏 ID"]';
+    await page.waitForSelector(uid);
+    assert.equal(await page.$eval(uid, el => el.value), '222222222');
+    await page.click('[data-region="cn"]');
+    await page.waitForSelector('[data-region="cn"][aria-pressed="true"]');
+    assert.equal(await page.$eval(uid, el => el.value), '111111111');
+    assert.match(await page.$eval('main', el => el.innerText), /国服资料版本/);
+    await page.click('[data-nav="talks"]');
+    await page.click('[data-talktab="visitor"]');
+    assert.equal(await page.$eval('[data-visitor-char="1"]', el => el.ariaPressed), 'false');
+    await page.click('[data-nav="map"]');
+    await page.waitForSelector('#matList button[aria-pressed="true"]');
+    assert.equal(await page.$eval('#matList', el => el.innerText), cnMaterials);
+    await page.click('#clearHighlights');
+    console.log('PASS JP lazy loading, icons, bilingual search, gates and region isolation');
+
+    async function checkHeader(safeTop) {
+      const layout = await page.evaluate((top) => {
+        const header = document.querySelector('header');
+        const controls = [header.firstElementChild, ...header.querySelectorAll('button')];
+        const boxes = controls.map(el => el.getBoundingClientRect());
+        return controls.length === 7 && document.documentElement.scrollWidth <= innerWidth &&
+          boxes.every((box, i) => box.top >= top && box.right <= innerWidth &&
+            box.left >= (i ? boxes[i - 1].right : 0) &&
+            (!i || innerWidth >= 640 || (box.width >= 44 && box.height >= 44)));
+      }, safeTop);
+      assert.ok(layout, 'Header overlap, overflow or undersized target at ' + page.viewport().width);
+    }
+    for (const [width, height] of [[1280, 900], [1024, 768], [960, 720]]) {
+      await page.setViewport({ width, height });
+      await checkHeader(0);
+      await page.click('#themeModeBtn');
+      await checkHeader(0);
+      await page.click('#themeModeBtn');
+    }
+
     // 6. Verify Mobile Layout (390x844) with simulated Android edge-to-edge safe-area insets
     await page.setViewport({ width: 390, height: 844 });
     await page.evaluate(() => {
@@ -274,6 +385,10 @@ const state = { updatedResources: {
     if (hasAside) await page.click('#drawerToggleBtn');
     await page.waitForSelector('#world img[src*="bg/5.png"]:not([hidden])');
 
+    await checkHeader(44);
+    await page.click('#themeModeBtn');
+    await checkHeader(44);
+    await page.click('#themeModeBtn');
     const mobileLayoutCheck = await page.evaluate(() => {
       const headerCapsule = document.querySelector('header > div');
       const nav = document.querySelector('nav[aria-label="移动端底部导航"]');

@@ -103,3 +103,24 @@ test('electron harukiUpload uploads multi-chunk binary faithfully and deduplicat
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('JP uses its own origin and dedup file even for identical bytes and UID', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'haruki-regions-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const origins = [];
+  const upload = (region) => uploadSuiteToHaruki({
+    region, bytes: Buffer.alloc(1500), uid: '123456789', uploadCode: 'demo',
+    stateFile: path.join(dir, region === 'jp' ? 'haruki-upload-state-jp.json' : 'haruki-upload-state.json'),
+    postChunk: async ({ headers }) => {
+      origins.push(headers['X-Original-Url']);
+      return { status: 200, bodyText: '{}' };
+    },
+  });
+  assert.equal((await upload('cn')).status, 'uploaded');
+  assert.equal((await upload('jp')).status, 'uploaded');
+  assert.equal((await upload('jp')).status, 'skipped');
+  assert.deepEqual(origins, [
+    'https://mkcn-prod-public-60001-1.dailygn.com/api/suite/user/123456789',
+    'https://production-game-api.sekai.colorfulpalette.org/api/suite/user/123456789',
+  ]);
+});
